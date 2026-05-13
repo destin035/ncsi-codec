@@ -1,0 +1,177 @@
+# NC-SI Codec
+
+This context defines a reusable Python library and equivalent command-line interface for encoding and decoding NC-SI protocol frames.
+
+## Language
+
+**NC-SI Codec**:
+A reusable Python library that converts between NC-SI protocol frames and structured Python values.
+_Avoid_: standalone analyzer, packet generator, NC-SI client
+
+**Codec CLI**:
+A command-line interface that exposes the same encoding and decoding effects as the **NC-SI Codec**.
+_Avoid_: partial CLI, demo CLI, transport client, JSON-only CLI
+
+**Human-readable Decode Output**:
+A command-line decode rendering optimized for a person inspecting NC-SI payload fields.
+_Avoid_: lossy decode, table-only output
+
+**JSON Decode Output**:
+A command-line decode rendering that preserves the structured information returned by the **NC-SI Codec**.
+_Avoid_: default decode output
+
+**Command Encode Subcommand**:
+A **Codec CLI** subcommand dedicated to encoding one strongly modeled **Control Command**.
+_Avoid_: generic command type flag
+
+**Raw Encode Subcommand**:
+A **Codec CLI** subcommand for encoding an explicitly unmodeled or malformed payload body.
+_Avoid_: normal command subcommand
+
+**Payload Input**:
+A command-line source of NC-SI payload bytes such as a hex string, file, or standard input.
+_Avoid_: packet capture input
+
+**Ethernet Unwrap**:
+The **Codec CLI** operation that extracts an **NC-SI Payload** from an **Ethernet Frame** before decoding.
+_Avoid_: packet capture parsing
+
+**Ethernet Wrap**:
+The **Codec CLI** operation that embeds an encoded **NC-SI Payload** into an **Ethernet Frame**.
+_Avoid_: packet transmission
+
+**Target Specification**:
+The DMTF DSP0222 NC-SI 1.2.x protocol semantics used to interpret modeled fields.
+_Avoid_: implementation version
+
+**NC-SI Payload**:
+The NC-SI protocol bytes carried after an Ethernet header with EtherType `0x88F8`.
+_Avoid_: Ethernet frame, raw packet
+
+**Ethernet Frame**:
+A layer-2 frame that may carry exactly one **NC-SI Payload**.
+_Avoid_: NC-SI payload
+
+**Control Command**:
+An NC-SI payload sent by a management controller to request a package or channel operation.
+_Avoid_: request packet
+
+**Control Response**:
+An NC-SI payload sent by an NC-SI device in reply to a **Control Command**.
+_Avoid_: response packet
+
+**Asynchronous Event Notification**:
+An NC-SI payload sent by an NC-SI device without a matching **Control Command** to report an event.
+_Avoid_: AEN body, interrupt
+
+**Raw Body**:
+Uninterpreted bytes preserved for a supported payload kind whose body has not yet been modeled.
+_Avoid_: unsupported payload
+
+**Bring-up Command Set**:
+The first-version set of strongly modeled NC-SI control commands needed for discovery, channel setup, link status, statistics, and AEN enablement.
+_Avoid_: common commands, basic commands
+
+**Modeled AEN Set**:
+The first-version set of strongly modeled asynchronous events: link status change, configuration required, and host network controller driver status change.
+_Avoid_: all AENs
+
+**OEM Extension**:
+A vendor-specific NC-SI payload interpretation outside the **Target Specification** but still carried in NC-SI wire format.
+_Avoid_: standard command, registered extension
+
+**OEM Envelope**:
+The modeled vendor-identifying fields of an **OEM Extension**, such as an IANA enterprise number.
+_Avoid_: raw OEM payload
+
+**IANA Enterprise Number**:
+A 24-bit vendor identifier carried in an **OEM Envelope**.
+_Avoid_: vendor id, manufacturer id
+
+**Response Result**:
+The NC-SI response code and reason code that describe the outcome of a **Control Command**.
+_Avoid_: status bytes, error tuple
+
+**Command-specific Response Body**:
+The response payload fields whose meaning depends on the matching **Control Command**.
+_Avoid_: response blob
+
+**Strict Decode**:
+A decoding mode that rejects malformed NC-SI payloads instead of returning a partial interpretation.
+_Avoid_: normal decode
+
+**Lenient Decode**:
+A decoding mode that preserves the best available interpretation of a malformed NC-SI payload together with validation diagnostics.
+_Avoid_: permissive parse, sloppy decode
+
+**Validation Diagnostic**:
+A reported protocol issue such as an invalid checksum, inconsistent payload length, or illegal field value.
+_Avoid_: warning, parse note
+
+**Wire Checksum**:
+The checksum value carried in an NC-SI payload and used to validate its wire representation.
+_Avoid_: user checksum, hash
+
+**Checksum Override**:
+An explicit low-level choice to encode a non-derived **Wire Checksum** for test fixtures or malformed-payload reproduction.
+_Avoid_: normal checksum input
+
+**Package**:
+An NC-SI device package addressable by a package identifier in the payload header.
+_Avoid_: device, controller
+
+**Channel**:
+An NC-SI communication endpoint within a **Package** addressable by a channel identifier in the payload header.
+_Avoid_: port, interface
+
+**Instance ID**:
+The NC-SI header value used by a management controller to correlate a **Control Response** with a **Control Command**.
+_Avoid_: sequence number, transaction id
+
+## Relationships
+
+- The **NC-SI Codec** encodes and decodes **NC-SI Payloads**, not full **Ethernet Frames**.
+- The **Codec CLI** provides command-line access to the same encoding and decoding behavior as the **NC-SI Codec**.
+- The **Codec CLI** may explicitly unwrap an **Ethernet Frame** before decoding its **NC-SI Payload**.
+- The **Codec CLI** accepts parameterized subcommands as its primary input style.
+- The **Codec CLI** uses **Human-readable Decode Output** by default and **JSON Decode Output** when explicitly requested.
+- **Human-readable Decode Output** is complete rather than lossy: it includes decoded fields, raw wire values, checksum status, raw bodies, and validation diagnostics when present.
+- Each strongly modeled **Control Command** has a **Command Encode Subcommand**.
+- A **Raw Encode Subcommand** is used when the caller needs an unmodeled command body or deliberate malformed payload.
+- The **Codec CLI** decodes **Payload Input** from hex strings, files, or standard input.
+- Packet capture formats are outside the first-version **Codec CLI** scope.
+- **Ethernet Unwrap** supports untagged Ethernet frames and single 802.1Q VLAN-tagged Ethernet frames.
+- QinQ and multi-tag Ethernet frames are outside the first-version **Ethernet Unwrap** scope.
+- **Ethernet Wrap** is explicit and supports untagged Ethernet frames and single 802.1Q VLAN-tagged Ethernet frames.
+- Encoding defaults to an **NC-SI Payload**, not an **Ethernet Frame**.
+- The first version interprets modeled fields according to the **Target Specification**.
+- A decoded **NC-SI Payload** is a **Control Command**, **Control Response**, or **Asynchronous Event Notification**.
+- A payload kind can be recognized even when its body is represented as a **Raw Body**.
+- The **Bring-up Command Set** includes `Clear Initial State`, `Select Package`, `Deselect Package`, `Enable Channel`, `Disable Channel`, `Reset Channel`, `Get Version ID`, `Get Capabilities`, `Get Parameters`, `Get Controller Packet Statistics`, `Get NC-SI Statistics`, `Set Link`, `Get Link Status`, `Disable Channel Network TX`, `Enable Channel Network TX`, and `AEN Enable`.
+- **Control Commands** outside the **Bring-up Command Set** are decoded with a **Raw Body** in the first version.
+- The **Modeled AEN Set** includes link status change, configuration required, and host network controller driver status change.
+- AEN types outside the **Modeled AEN Set** are decoded with a **Raw Body** in the first version.
+- An **OEM Extension** has an **OEM Envelope** and an uninterpreted **Raw Body** for OEM **Control Commands** and OEM **Control Responses**.
+- OEM **Asynchronous Event Notifications** are not strongly modeled in the first version.
+- An **OEM Envelope** contains an **IANA Enterprise Number**.
+- First-version strong modeling covers both **Control Commands** and matching **Control Responses** for the **Bring-up Command Set**.
+- A **Control Response** contains a **Response Result** and may contain a **Command-specific Response Body**.
+- **Strict Decode** is the default decoding behavior for the **NC-SI Codec** and **Codec CLI**.
+- **Lenient Decode** is explicit and returns **Validation Diagnostics** alongside any decoded structure.
+- **Strict Decode** rejects malformed payloads but still returns a **Raw Body** for unknown payload types whose wire representation is valid.
+- Normal encoding derives the **Wire Checksum** from the payload contents.
+- Decoding preserves the observed **Wire Checksum** and whether it validated.
+- **Checksum Override** is reserved for low-level use and is not part of ordinary strongly modeled encoding.
+- A **Package** contains zero or more **Channels**.
+- Most **Control Commands** target either a **Package** or a specific **Channel**.
+- An **Instance ID** is supplied by the caller when encoding a **Control Command**.
+- The **NC-SI Codec** does not allocate **Instance IDs** or manage command sessions.
+
+## Example dialogue
+
+> **Dev:** "Should this project send NC-SI traffic or parse whole Ethernet frames?"
+> **Domain expert:** "No, protocol behavior belongs in the **NC-SI Codec** and applies to **NC-SI Payloads**. The **Codec CLI** exposes the same codec behavior from the command line, and unknown payload bodies should remain available as **Raw Body** bytes."
+
+## Flagged ambiguities
+
+- "frame" can mean either **Ethernet Frame** or **NC-SI Payload**; resolved: use the precise term instead of bare "frame".

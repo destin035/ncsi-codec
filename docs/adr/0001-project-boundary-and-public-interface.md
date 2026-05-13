@@ -1,0 +1,3 @@
+# Project Boundary and Public Interface
+
+Accepted: The project is a Python 3.9, standard-library-only NC-SI codec with both a reusable API and an equivalent parameterized CLI. The core codec encodes and decodes NC-SI payloads, not transport sessions; Ethernet wrap and unwrap are auxiliary helpers, and OEM command/response support models only the standard vendor envelope while preserving vendor-specific bytes as raw payload. This keeps the project useful for pytest and command-line workflows without taking on raw sockets, session state, third-party dependencies, or vendor-specific protocol registries.
