@@ -1,0 +1,147 @@
+import argparse
+import json
+import sys
+
+from .codec import decode_payload, encode_payload
+from .errors import NcsiCodecError
+from .models import ChannelId, GetVersionIdCommand, GetVersionIdResponse, InstanceId, PackageId
+
+
+def main(argv=None):
+    parser = _build_parser()
+    args = parser.parse_args(argv)
+    try:
+        if args.action == "encode":
+            output = _run_encode(args)
+        elif args.action == "decode":
+            output = _run_decode(args)
+        else:
+            parser.error("missing action")
+        print(output)
+        return 0
+    except (NcsiCodecError, ValueError) as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
+
+
+def _build_parser():
+    parser = argparse.ArgumentParser(prog="ncsi-codec")
+    actions = parser.add_subparsers(dest="action", required=True)
+
+    encode = actions.add_parser("encode")
+    encode_commands = encode.add_subparsers(dest="command", required=True)
+    get_version_id = encode_commands.add_parser("get-version-id")
+    get_version_id.add_argument("--package-id", type=int, required=True)
+    get_version_id.add_argument("--channel-id", type=int, required=True)
+    get_version_id.add_argument("--instance-id", type=int, required=True)
+
+    decode = actions.add_parser("decode")
+    decode.add_argument("--hex", dest="hex_input", required=True)
+    decode.add_argument("--json", action="store_true")
+
+    return parser
+
+
+def _run_encode(args):
+    if args.command != "get-version-id":
+        raise ValueError("unsupported encode command")
+    command = GetVersionIdCommand(
+        package_id=PackageId(args.package_id),
+        channel_id=ChannelId(args.channel_id),
+        instance_id=InstanceId(args.instance_id),
+    )
+    return encode_payload(command).hex()
+
+
+def _run_decode(args):
+    payload = decode_payload(_parse_hex(args.hex_input))
+    if args.json:
+        return json.dumps(_decoded_to_json_dict(payload), sort_keys=True)
+    return _decoded_to_human_text(payload)
+
+
+def _parse_hex(value):
+    compact = "".join(value.replace("0x", "").replace("0X", "").split())
+    compact = compact.replace(":", "").replace("-", "")
+    return bytes.fromhex(compact)
+
+
+def _decoded_to_json_dict(decoded):
+    payload = decoded.payload
+    result = {
+        "package_id": payload.package_id.value,
+        "channel_id": payload.channel_id.value,
+        "instance_id": payload.instance_id.value,
+        "raw_hex": decoded.raw.hex(),
+        "wire_checksum": {
+            "value": decoded.wire_checksum.value,
+            "hex": _u32_hex(decoded.wire_checksum.value),
+            "calculated_hex": _u32_hex(decoded.wire_checksum.calculated),
+            "valid": decoded.wire_checksum.valid,
+        },
+        "diagnostics": list(decoded.diagnostics),
+        "trailing_bytes_hex": decoded.trailing_bytes.hex(),
+    }
+    if isinstance(payload, GetVersionIdCommand):
+        result.update({"kind": "control_command", "name": "Get Version ID"})
+    elif isinstance(payload, GetVersionIdResponse):
+        result.update(
+            {
+                "kind": "control_response",
+                "name": "Get Version ID",
+                "response_result": {
+                    "code": payload.response_result.code,
+                    "reason": payload.response_result.reason,
+                },
+                "version": {
+                    "major": payload.major,
+                    "minor": payload.minor,
+                    "update": payload.update,
+                    "alpha1": payload.alpha1,
+                    "alpha2": payload.alpha2,
+                },
+                "firmware_name_hex": payload.firmware_name.hex(),
+                "firmware_version": payload.firmware_version,
+                "pci_vendor_id": payload.pci_vendor_id,
+                "pci_device_id": payload.pci_device_id,
+                "pci_subsystem_vendor_id": payload.pci_subsystem_vendor_id,
+                "pci_subsystem_id": payload.pci_subsystem_id,
+                "manufacturer_id": payload.manufacturer_id,
+            }
+        )
+    return result
+
+
+def _decoded_to_human_text(decoded):
+    payload = decoded.payload
+    lines = []
+    if isinstance(payload, GetVersionIdCommand):
+        lines.append("Control Command: Get Version ID")
+    else:
+        lines.append("Control Response: Get Version ID")
+    lines.extend(
+        [
+            "Package ID: %d" % payload.package_id.value,
+            "Channel ID: %d" % payload.channel_id.value,
+            "Instance ID: %d" % payload.instance_id.value,
+            "Wire Checksum: 0x%s (%s)"
+            % (_u32_hex(decoded.wire_checksum.value), "valid" if decoded.wire_checksum.valid else "invalid"),
+            "Raw Payload: %s" % decoded.raw.hex(),
+        ]
+    )
+    if isinstance(payload, GetVersionIdResponse):
+        lines.extend(
+            [
+                "Response Code: %d" % payload.response_result.code,
+                "Reason Code: %d" % payload.response_result.reason,
+                "Version: %d.%d.%d" % (payload.major, payload.minor, payload.update),
+                "Firmware Name: %s" % payload.firmware_name.decode("ascii", "replace"),
+                "Firmware Version: 0x%08x" % payload.firmware_version,
+                "Manufacturer ID: %d" % payload.manufacturer_id,
+            ]
+        )
+    return "\n".join(lines)
+
+
+def _u32_hex(value):
+    return "%08x" % value

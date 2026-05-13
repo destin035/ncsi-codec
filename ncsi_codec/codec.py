@@ -1,0 +1,197 @@
+from struct import pack, unpack
+
+from .errors import DecodeError, EncodeError, ValidationError
+from .models import (
+    ChannelId,
+    DecodedPayload,
+    GetVersionIdCommand,
+    GetVersionIdResponse,
+    InstanceId,
+    PackageId,
+    PacketType,
+    ResponseResult,
+    WireChecksum,
+)
+
+HEADER_LENGTH = 16
+CHECKSUM_LENGTH = 4
+REVISION = 0x01
+
+
+def encode_payload(payload):
+    if isinstance(payload, GetVersionIdCommand):
+        return _encode_get_version_id_command(payload)
+    if isinstance(payload, GetVersionIdResponse):
+        return _encode_get_version_id_response(payload)
+    raise EncodeError("unsupported payload model")
+
+
+def decode_payload(data, *, strict=True):
+    if len(data) < HEADER_LENGTH + CHECKSUM_LENGTH:
+        raise DecodeError("NC-SI Payload is too short")
+
+    header = data[:HEADER_LENGTH]
+    mc_id, revision, reserved, instance, packet_type, channel_byte, payload_length = unpack(
+        "!BBBBBBH", header[:8]
+    )
+    reserved_tail = header[8:16]
+    checksum_offset = HEADER_LENGTH + _align4(payload_length)
+    expected_length = checksum_offset + CHECKSUM_LENGTH
+    if len(data) != expected_length:
+        raise ValidationError("NC-SI Payload length does not match the header")
+    if revision != REVISION:
+        raise ValidationError("unsupported NC-SI packet revision")
+    if mc_id != 0 or reserved != 0 or reserved_tail != b"\x00" * 8:
+        raise ValidationError("reserved NC-SI header fields must be zero")
+
+    payload_bytes = data[HEADER_LENGTH : HEADER_LENGTH + payload_length]
+    wire_checksum_value = int.from_bytes(
+        data[checksum_offset : checksum_offset + CHECKSUM_LENGTH], "big"
+    )
+    calculated_checksum = _calculate_checksum(data[: HEADER_LENGTH + payload_length])
+    wire_checksum = WireChecksum(
+        value=wire_checksum_value,
+        calculated=calculated_checksum,
+        valid=wire_checksum_value == calculated_checksum,
+    )
+    if strict and not wire_checksum.valid:
+        raise ValidationError("NC-SI Payload checksum is invalid")
+
+    package_id = PackageId((channel_byte >> 5) & 0x7)
+    channel_id = ChannelId(channel_byte & 0x1F)
+    instance_id = InstanceId(instance)
+
+    if packet_type == PacketType.GET_VERSION_ID_COMMAND:
+        if payload_length != 0:
+            raise ValidationError("Get Version ID Control Command payload must be empty")
+        payload = GetVersionIdCommand(package_id, channel_id, instance_id)
+    elif packet_type == PacketType.GET_VERSION_ID_RESPONSE:
+        payload = _decode_get_version_id_response(
+            package_id, channel_id, instance_id, payload_bytes
+        )
+    else:
+        raise DecodeError("unsupported NC-SI payload type")
+
+    return DecodedPayload(
+        payload=payload,
+        raw=data,
+        wire_checksum=wire_checksum,
+        diagnostics=(),
+        trailing_bytes=b"",
+    )
+
+
+def _encode_get_version_id_command(command):
+    header = _build_header(
+        command.instance_id,
+        PacketType.GET_VERSION_ID_COMMAND,
+        command.package_id,
+        command.channel_id,
+        0,
+    )
+    return _append_checksum(header, b"")
+
+
+def _encode_get_version_id_response(response):
+    firmware_name = response.firmware_name
+    if len(firmware_name) > 12:
+        raise EncodeError("firmware_name must be at most 12 bytes")
+    body = pack(
+        "!HHBBBB3xB12sIHHHHI",
+        response.response_result.code,
+        response.response_result.reason,
+        response.major,
+        response.minor,
+        response.update,
+        response.alpha1,
+        response.alpha2,
+        firmware_name.ljust(12, b"\x00"),
+        response.firmware_version,
+        response.pci_vendor_id,
+        response.pci_device_id,
+        response.pci_subsystem_vendor_id,
+        response.pci_subsystem_id,
+        response.manufacturer_id,
+    )
+    header = _build_header(
+        response.instance_id,
+        PacketType.GET_VERSION_ID_RESPONSE,
+        response.package_id,
+        response.channel_id,
+        len(body),
+    )
+    return _append_checksum(header, body)
+
+
+def _decode_get_version_id_response(package_id, channel_id, instance_id, payload_bytes):
+    if len(payload_bytes) != 40:
+        raise ValidationError("Get Version ID Control Response payload must be 40 bytes")
+    (
+        response_code,
+        reason_code,
+        major,
+        minor,
+        update,
+        alpha1,
+        alpha2,
+        firmware_name,
+        firmware_version,
+        pci_vendor_id,
+        pci_device_id,
+        pci_subsystem_vendor_id,
+        pci_subsystem_id,
+        manufacturer_id,
+    ) = unpack("!HHBBBB3xB12sIHHHHI", payload_bytes)
+    return GetVersionIdResponse(
+        package_id=package_id,
+        channel_id=channel_id,
+        instance_id=instance_id,
+        response_result=ResponseResult(response_code, reason_code),
+        major=major,
+        minor=minor,
+        update=update,
+        alpha1=alpha1,
+        alpha2=alpha2,
+        firmware_name=firmware_name.rstrip(b"\x00"),
+        firmware_version=firmware_version,
+        pci_vendor_id=pci_vendor_id,
+        pci_device_id=pci_device_id,
+        pci_subsystem_vendor_id=pci_subsystem_vendor_id,
+        pci_subsystem_id=pci_subsystem_id,
+        manufacturer_id=manufacturer_id,
+    )
+
+
+def _build_header(instance_id, packet_type, package_id, channel_id, payload_length):
+    channel_byte = (package_id.value << 5) | channel_id.value
+    return pack(
+        "!BBBBBBHII",
+        0,
+        REVISION,
+        0,
+        instance_id.value,
+        int(packet_type),
+        channel_byte,
+        payload_length,
+        0,
+        0,
+    )
+
+
+def _append_checksum(header, body):
+    padding = b"\x00" * (_align4(len(body)) - len(body))
+    checksum = _calculate_checksum(header + body)
+    return header + body + padding + checksum.to_bytes(CHECKSUM_LENGTH, "big")
+
+
+def _calculate_checksum(data):
+    if len(data) % 2:
+        data += b"\x00"
+    total = 0
+    for index in range(0, len(data), 2):
+        total = (total + int.from_bytes(data[index : index + 2], "big")) & 0xFFFFFFFF
+    return ((~total + 1) & 0xFFFFFFFF)
+
+
+def _align4(value):
+    return (value + 3) & ~3

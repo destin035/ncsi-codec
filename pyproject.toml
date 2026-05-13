@@ -3,3 +3,6 @@ name = "ncsi-codec"
 version = "0.1.0"
 requires-python = ">=3.9"
 dependencies = []
+
+[project.scripts]
+ncsi-codec = "ncsi_codec.cli:main"
