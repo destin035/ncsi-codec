@@ -83,6 +83,8 @@ class RawPayload:
     packet_type: int
     name: str
     raw_body: bytes
+    response_result: ResponseResult = None
+    aen_type: int = None
 
 
 Payload = Union[GetVersionIdCommand, GetVersionIdResponse, RawPayload]

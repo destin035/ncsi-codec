@@ -24,6 +24,8 @@ def encode_payload(payload, *, checksum_override=None):
         return _encode_get_version_id_command(payload, checksum_override)
     if isinstance(payload, GetVersionIdResponse):
         return _encode_get_version_id_response(payload, checksum_override)
+    if isinstance(payload, RawPayload):
+        return _encode_raw_payload(payload, checksum_override)
     raise EncodeError("unsupported payload model")
 
 
@@ -96,7 +98,44 @@ def decode_payload(data, *, strict=True):
                 raw_body=payload_bytes,
             )
     else:
-        raise DecodeError("unsupported NC-SI payload type")
+        if packet_type < 0x80:
+            payload = RawPayload(
+                package_id=package_id,
+                channel_id=channel_id,
+                instance_id=instance_id,
+                packet_type=packet_type,
+                name="Unknown Control Command",
+                raw_body=payload_bytes,
+            )
+        elif packet_type == 0xFF:
+            if payload_length < 4:
+                raise ValidationError("AEN payload must include an AEN header")
+            if payload_bytes[:3] != b"\x00\x00\x00":
+                if strict:
+                    raise ValidationError("AEN reserved fields must be zero")
+                diagnostics.append("reserved AEN fields")
+            payload = RawPayload(
+                package_id=package_id,
+                channel_id=channel_id,
+                instance_id=instance_id,
+                packet_type=packet_type,
+                name="Unknown AEN",
+                raw_body=payload_bytes[4:],
+                aen_type=payload_bytes[3],
+            )
+        else:
+            if payload_length < 4:
+                raise ValidationError("Unknown Control Response payload must include Response Result")
+            response_code, reason_code = unpack("!HH", payload_bytes[:4])
+            payload = RawPayload(
+                package_id=package_id,
+                channel_id=channel_id,
+                instance_id=instance_id,
+                packet_type=packet_type,
+                name="Unknown Control Response",
+                raw_body=payload_bytes[4:],
+                response_result=ResponseResult(response_code, reason_code),
+            )
 
     return DecodedPayload(
         payload=payload,
@@ -144,6 +183,27 @@ def _encode_get_version_id_response(response, checksum_override):
         PacketType.GET_VERSION_ID_RESPONSE,
         response.package_id,
         response.channel_id,
+        len(body),
+    )
+    return _append_checksum(header, body, checksum_override)
+
+
+def _encode_raw_payload(payload, checksum_override):
+    packet_type = _validate_byte("packet_type", payload.packet_type)
+    body = payload.raw_body
+    if packet_type == 0xFF:
+        if payload.aen_type is None:
+            raise EncodeError("raw AEN payload requires aen_type")
+        body = b"\x00\x00\x00" + bytes([_validate_byte("aen_type", payload.aen_type)]) + body
+    elif packet_type >= 0x80:
+        if payload.response_result is None:
+            raise EncodeError("raw Control Response requires response_result")
+        body = pack("!HH", payload.response_result.code, payload.response_result.reason) + body
+    header = _build_header(
+        payload.instance_id,
+        packet_type,
+        payload.package_id,
+        payload.channel_id,
         len(body),
     )
     return _append_checksum(header, body, checksum_override)
@@ -217,6 +277,12 @@ def _validate_checksum_override(value):
         return None
     if not 0 <= value <= 0xFFFFFFFF:
         raise EncodeError("checksum_override must be in range 0..0xffffffff")
+    return value
+
+
+def _validate_byte(name, value):
+    if not 0 <= value <= 0xFF:
+        raise EncodeError("%s must be in range 0..255" % name)
     return value
 
 

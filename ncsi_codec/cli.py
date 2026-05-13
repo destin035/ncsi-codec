@@ -4,7 +4,15 @@ import sys
 
 from .codec import decode_payload, encode_payload
 from .errors import NcsiCodecError
-from .models import ChannelId, GetVersionIdCommand, GetVersionIdResponse, InstanceId, PackageId, RawPayload
+from .models import (
+    ChannelId,
+    GetVersionIdCommand,
+    GetVersionIdResponse,
+    InstanceId,
+    PackageId,
+    RawPayload,
+    ResponseResult,
+)
 
 
 def main(argv=None):
@@ -36,6 +44,32 @@ def _build_parser():
     get_version_id.add_argument("--instance-id", type=int, required=True)
     get_version_id.add_argument("--checksum-override", type=_parse_int)
 
+    raw_command = encode_commands.add_parser("raw-command")
+    raw_command.add_argument("--type", type=_parse_int, required=True)
+    raw_command.add_argument("--package-id", type=int, required=True)
+    raw_command.add_argument("--channel-id", type=int, required=True)
+    raw_command.add_argument("--instance-id", type=int, required=True)
+    raw_command.add_argument("--body", required=True)
+    raw_command.add_argument("--checksum-override", type=_parse_int)
+
+    raw_response = encode_commands.add_parser("raw-response")
+    raw_response.add_argument("--type", type=_parse_int, required=True)
+    raw_response.add_argument("--package-id", type=int, required=True)
+    raw_response.add_argument("--channel-id", type=int, required=True)
+    raw_response.add_argument("--instance-id", type=int, required=True)
+    raw_response.add_argument("--response-code", type=_parse_int, required=True)
+    raw_response.add_argument("--reason-code", type=_parse_int, required=True)
+    raw_response.add_argument("--body", required=True)
+    raw_response.add_argument("--checksum-override", type=_parse_int)
+
+    raw_aen = encode_commands.add_parser("raw-aen")
+    raw_aen.add_argument("--aen-type", type=_parse_int, required=True)
+    raw_aen.add_argument("--package-id", type=int, required=True)
+    raw_aen.add_argument("--channel-id", type=int, required=True)
+    raw_aen.add_argument("--instance-id", type=int, required=True)
+    raw_aen.add_argument("--body", required=True)
+    raw_aen.add_argument("--checksum-override", type=_parse_int)
+
     decode = actions.add_parser("decode")
     decode.add_argument("--hex", dest="hex_input", required=True)
     decode.add_argument("--json", action="store_true")
@@ -45,14 +79,44 @@ def _build_parser():
 
 
 def _run_encode(args):
-    if args.command != "get-version-id":
+    if args.command == "get-version-id":
+        payload = GetVersionIdCommand(
+            package_id=PackageId(args.package_id),
+            channel_id=ChannelId(args.channel_id),
+            instance_id=InstanceId(args.instance_id),
+        )
+    elif args.command == "raw-command":
+        payload = RawPayload(
+            package_id=PackageId(args.package_id),
+            channel_id=ChannelId(args.channel_id),
+            instance_id=InstanceId(args.instance_id),
+            packet_type=args.type,
+            name="Unknown Control Command",
+            raw_body=_parse_hex(args.body),
+        )
+    elif args.command == "raw-response":
+        payload = RawPayload(
+            package_id=PackageId(args.package_id),
+            channel_id=ChannelId(args.channel_id),
+            instance_id=InstanceId(args.instance_id),
+            packet_type=args.type,
+            name="Unknown Control Response",
+            raw_body=_parse_hex(args.body),
+            response_result=ResponseResult(args.response_code, args.reason_code),
+        )
+    elif args.command == "raw-aen":
+        payload = RawPayload(
+            package_id=PackageId(args.package_id),
+            channel_id=ChannelId(args.channel_id),
+            instance_id=InstanceId(args.instance_id),
+            packet_type=0xFF,
+            name="Unknown AEN",
+            raw_body=_parse_hex(args.body),
+            aen_type=args.aen_type,
+        )
+    else:
         raise ValueError("unsupported encode command")
-    command = GetVersionIdCommand(
-        package_id=PackageId(args.package_id),
-        channel_id=ChannelId(args.channel_id),
-        instance_id=InstanceId(args.instance_id),
-    )
-    return encode_payload(command, checksum_override=args.checksum_override).hex()
+    return encode_payload(payload, checksum_override=args.checksum_override).hex()
 
 
 def _run_decode(args):
@@ -116,14 +180,20 @@ def _decoded_to_json_dict(decoded):
             }
         )
     elif isinstance(payload, RawPayload):
-        result.update(
-            {
-                "kind": "raw_payload",
-                "name": payload.name,
-                "packet_type": payload.packet_type,
-                "raw_body_hex": payload.raw_body.hex(),
+        raw = {
+            "kind": "raw_payload",
+            "name": payload.name,
+            "packet_type": payload.packet_type,
+            "raw_body_hex": payload.raw_body.hex(),
+        }
+        if payload.response_result is not None:
+            raw["response_result"] = {
+                "code": payload.response_result.code,
+                "reason": payload.response_result.reason,
             }
-        )
+        if payload.aen_type is not None:
+            raw["aen_type"] = payload.aen_type
+        result.update(raw)
     return result
 
 

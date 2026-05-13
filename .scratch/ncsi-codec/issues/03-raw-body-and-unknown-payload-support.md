@@ -1,6 +1,6 @@
 # Raw Body and Unknown Payload Support
 
-Status: ready-for-agent
+Status: ready-for-human
 
 ## Parent
 
@@ -12,15 +12,15 @@ Support wire-valid but unmodeled NC-SI Payloads without losing information. Unkn
 
 ## Acceptance criteria
 
-- [ ] Wire-valid unknown Control Commands decode successfully in Strict Decode with Raw Body.
-- [ ] Wire-valid unknown Control Responses decode successfully in Strict Decode with Response Result where applicable and Raw Body.
-- [ ] Wire-valid unknown Asynchronous Event Notifications decode successfully in Strict Decode with Raw Body.
-- [ ] Known payloads with invalid known-body lengths still fail in Strict Decode rather than silently downgrading to Raw Body.
-- [ ] Raw integer wire values are preserved separately from enum interpretation.
-- [ ] Bitfield interpretation preserves raw values, known flags, and unknown masks where relevant to implemented payloads.
-- [ ] API exposes explicit raw encode models or functions for unmodeled and deliberately malformed payloads.
-- [ ] CLI exposes Raw Encode Subcommands or equivalent explicit low-level subcommands.
-- [ ] Tests cover unknown command, response, and AEN decode; raw encode; unknown flag preservation; known-body length failures; and CLI/API equivalence.
+- [x] Wire-valid unknown Control Commands decode successfully in Strict Decode with Raw Body.
+- [x] Wire-valid unknown Control Responses decode successfully in Strict Decode with Response Result where applicable and Raw Body.
+- [x] Wire-valid unknown Asynchronous Event Notifications decode successfully in Strict Decode with Raw Body.
+- [x] Known payloads with invalid known-body lengths still fail in Strict Decode rather than silently downgrading to Raw Body.
+- [x] Raw integer wire values are preserved separately from enum interpretation.
+- [x] Bitfield interpretation preserves raw values, known flags, and unknown masks where relevant to implemented payloads.
+- [x] API exposes explicit raw encode models or functions for unmodeled and deliberately malformed payloads.
+- [x] CLI exposes Raw Encode Subcommands or equivalent explicit low-level subcommands.
+- [x] Tests cover unknown command, response, and AEN decode; raw encode; unknown flag preservation; known-body length failures; and CLI/API equivalence.
 
 ## Blocked by
 

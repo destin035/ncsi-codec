@@ -53,6 +53,76 @@ class CliTracerTests(unittest.TestCase):
             "0001002a15220000000000000000000012345678",
         )
 
+    def test_cli_encodes_raw_command(self):
+        result = self.run_cli(
+            "encode",
+            "raw-command",
+            "--type",
+            "0x30",
+            "--package-id",
+            "1",
+            "--channel-id",
+            "2",
+            "--instance-id",
+            "42",
+            "--body",
+            "de ad be ef",
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(
+            result.stdout.strip(),
+            "0001002a302200040000000000000000deadbeeffffe3213",
+        )
+
+    def test_cli_encodes_raw_response(self):
+        result = self.run_cli(
+            "encode",
+            "raw-response",
+            "--type",
+            "0xb0",
+            "--package-id",
+            "1",
+            "--channel-id",
+            "2",
+            "--instance-id",
+            "42",
+            "--response-code",
+            "1",
+            "--reason-code",
+            "2",
+            "--body",
+            "deadbeef",
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(
+            result.stdout.strip(),
+            "0001002ab0220008000000000000000000010002deadbeeffffdb20c",
+        )
+
+    def test_cli_encodes_raw_aen(self):
+        result = self.run_cli(
+            "encode",
+            "raw-aen",
+            "--aen-type",
+            "0x99",
+            "--package-id",
+            "1",
+            "--channel-id",
+            "2",
+            "--instance-id",
+            "42",
+            "--body",
+            "aabbccdd",
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(
+            result.stdout.strip(),
+            "0001002aff220008000000000000000000000099aabbccddfffd887a",
+        )
+
     def test_cli_decodes_get_version_id_command_as_json(self):
         result = self.run_cli(
             "decode",
@@ -129,6 +199,53 @@ class CliTracerTests(unittest.TestCase):
             decoded["raw_body_hex"],
             "00000000010203000000000066772d312e3000000000000001020304123456789abcdef0",
         )
+
+    def test_cli_decodes_unknown_command_as_raw_payload_json(self):
+        result = self.run_cli(
+            "decode",
+            "--hex",
+            "0001002a302200040000000000000000deadbeeffffe3213",
+            "--json",
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        decoded = json.loads(result.stdout)
+        self.assertEqual(decoded["kind"], "raw_payload")
+        self.assertEqual(decoded["name"], "Unknown Control Command")
+        self.assertEqual(decoded["packet_type"], 0x30)
+        self.assertEqual(decoded["raw_body_hex"], "deadbeef")
+
+    def test_cli_decodes_unknown_response_as_raw_payload_json(self):
+        result = self.run_cli(
+            "decode",
+            "--hex",
+            "0001002ab0220008000000000000000000010002deadbeeffffdb20c",
+            "--json",
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        decoded = json.loads(result.stdout)
+        self.assertEqual(decoded["kind"], "raw_payload")
+        self.assertEqual(decoded["name"], "Unknown Control Response")
+        self.assertEqual(decoded["packet_type"], 0xB0)
+        self.assertEqual(decoded["response_result"], {"code": 1, "reason": 2})
+        self.assertEqual(decoded["raw_body_hex"], "deadbeef")
+
+    def test_cli_decodes_unknown_aen_as_raw_payload_json(self):
+        result = self.run_cli(
+            "decode",
+            "--hex",
+            "0001002aff220008000000000000000000000099aabbccddfffd887a",
+            "--json",
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        decoded = json.loads(result.stdout)
+        self.assertEqual(decoded["kind"], "raw_payload")
+        self.assertEqual(decoded["name"], "Unknown AEN")
+        self.assertEqual(decoded["packet_type"], 0xFF)
+        self.assertEqual(decoded["aen_type"], 0x99)
+        self.assertEqual(decoded["raw_body_hex"], "aabbccdd")
 
 
 if __name__ == "__main__":
