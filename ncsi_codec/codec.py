@@ -9,6 +9,7 @@ from .models import (
     InstanceId,
     PackageId,
     PacketType,
+    RawPayload,
     ResponseResult,
     WireChecksum,
 )
@@ -18,11 +19,11 @@ CHECKSUM_LENGTH = 4
 REVISION = 0x01
 
 
-def encode_payload(payload):
+def encode_payload(payload, *, checksum_override=None):
     if isinstance(payload, GetVersionIdCommand):
-        return _encode_get_version_id_command(payload)
+        return _encode_get_version_id_command(payload, checksum_override)
     if isinstance(payload, GetVersionIdResponse):
-        return _encode_get_version_id_response(payload)
+        return _encode_get_version_id_response(payload, checksum_override)
     raise EncodeError("unsupported payload model")
 
 
@@ -37,18 +38,28 @@ def decode_payload(data, *, strict=True):
     reserved_tail = header[8:16]
     checksum_offset = HEADER_LENGTH + _align4(payload_length)
     expected_length = checksum_offset + CHECKSUM_LENGTH
-    if len(data) != expected_length:
+    if len(data) < expected_length:
         raise ValidationError("NC-SI Payload length does not match the header")
+    if strict and len(data) != expected_length:
+        raise ValidationError("NC-SI Payload length does not match the header")
+    trailing_bytes = data[expected_length:]
+    diagnostics = []
     if revision != REVISION:
-        raise ValidationError("unsupported NC-SI packet revision")
+        if strict:
+            raise ValidationError("unsupported NC-SI packet revision")
+        diagnostics.append("unsupported revision")
     if mc_id != 0 or reserved != 0 or reserved_tail != b"\x00" * 8:
-        raise ValidationError("reserved NC-SI header fields must be zero")
+        if strict:
+            raise ValidationError("reserved NC-SI header fields must be zero")
+        diagnostics.append("reserved header fields")
 
     payload_bytes = data[HEADER_LENGTH : HEADER_LENGTH + payload_length]
     wire_checksum_value = int.from_bytes(
         data[checksum_offset : checksum_offset + CHECKSUM_LENGTH], "big"
     )
     calculated_checksum = _calculate_checksum(data[: HEADER_LENGTH + payload_length])
+    if trailing_bytes:
+        diagnostics.append("trailing bytes")
     wire_checksum = WireChecksum(
         value=wire_checksum_value,
         calculated=calculated_checksum,
@@ -56,6 +67,8 @@ def decode_payload(data, *, strict=True):
     )
     if strict and not wire_checksum.valid:
         raise ValidationError("NC-SI Payload checksum is invalid")
+    if not wire_checksum.valid:
+        diagnostics.append("invalid checksum")
 
     package_id = PackageId((channel_byte >> 5) & 0x7)
     channel_id = ChannelId(channel_byte & 0x1F)
@@ -66,9 +79,22 @@ def decode_payload(data, *, strict=True):
             raise ValidationError("Get Version ID Control Command payload must be empty")
         payload = GetVersionIdCommand(package_id, channel_id, instance_id)
     elif packet_type == PacketType.GET_VERSION_ID_RESPONSE:
-        payload = _decode_get_version_id_response(
-            package_id, channel_id, instance_id, payload_bytes
-        )
+        try:
+            payload = _decode_get_version_id_response(
+                package_id, channel_id, instance_id, payload_bytes
+            )
+        except ValidationError:
+            if strict:
+                raise
+            diagnostics.append("invalid known body length")
+            payload = RawPayload(
+                package_id=package_id,
+                channel_id=channel_id,
+                instance_id=instance_id,
+                packet_type=packet_type,
+                name="Get Version ID",
+                raw_body=payload_bytes,
+            )
     else:
         raise DecodeError("unsupported NC-SI payload type")
 
@@ -76,12 +102,12 @@ def decode_payload(data, *, strict=True):
         payload=payload,
         raw=data,
         wire_checksum=wire_checksum,
-        diagnostics=(),
-        trailing_bytes=b"",
+        diagnostics=tuple(diagnostics),
+        trailing_bytes=trailing_bytes,
     )
 
 
-def _encode_get_version_id_command(command):
+def _encode_get_version_id_command(command, checksum_override):
     header = _build_header(
         command.instance_id,
         PacketType.GET_VERSION_ID_COMMAND,
@@ -89,10 +115,10 @@ def _encode_get_version_id_command(command):
         command.channel_id,
         0,
     )
-    return _append_checksum(header, b"")
+    return _append_checksum(header, b"", checksum_override)
 
 
-def _encode_get_version_id_response(response):
+def _encode_get_version_id_response(response, checksum_override):
     firmware_name = response.firmware_name
     if len(firmware_name) > 12:
         raise EncodeError("firmware_name must be at most 12 bytes")
@@ -120,7 +146,7 @@ def _encode_get_version_id_response(response):
         response.channel_id,
         len(body),
     )
-    return _append_checksum(header, body)
+    return _append_checksum(header, body, checksum_override)
 
 
 def _decode_get_version_id_response(package_id, channel_id, instance_id, payload_bytes):
@@ -178,10 +204,20 @@ def _build_header(instance_id, packet_type, package_id, channel_id, payload_leng
     )
 
 
-def _append_checksum(header, body):
+def _append_checksum(header, body, checksum_override):
     padding = b"\x00" * (_align4(len(body)) - len(body))
-    checksum = _calculate_checksum(header + body)
+    checksum = _validate_checksum_override(checksum_override)
+    if checksum is None:
+        checksum = _calculate_checksum(header + body)
     return header + body + padding + checksum.to_bytes(CHECKSUM_LENGTH, "big")
+
+
+def _validate_checksum_override(value):
+    if value is None:
+        return None
+    if not 0 <= value <= 0xFFFFFFFF:
+        raise EncodeError("checksum_override must be in range 0..0xffffffff")
+    return value
 
 
 def _calculate_checksum(data):

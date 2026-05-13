@@ -33,6 +33,26 @@ class CliTracerTests(unittest.TestCase):
         )
         self.assertEqual(result.stderr, "")
 
+    def test_cli_encode_supports_explicit_checksum_override(self):
+        result = self.run_cli(
+            "encode",
+            "get-version-id",
+            "--package-id",
+            "1",
+            "--channel-id",
+            "2",
+            "--instance-id",
+            "42",
+            "--checksum-override",
+            "0x12345678",
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(
+            result.stdout.strip(),
+            "0001002a15220000000000000000000012345678",
+        )
+
     def test_cli_decodes_get_version_id_command_as_json(self):
         result = self.run_cli(
             "decode",
@@ -65,6 +85,50 @@ class CliTracerTests(unittest.TestCase):
         self.assertIn("Channel ID: 2", result.stdout)
         self.assertIn("Instance ID: 42", result.stdout)
         self.assertIn("Wire Checksum: 0xffffeab3 (valid)", result.stdout)
+
+    def test_cli_strict_decode_reports_protocol_errors_on_stderr(self):
+        result = self.run_cli(
+            "decode",
+            "--hex",
+            "0001002a152200000000000000000000ffffea00",
+        )
+
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.stdout, "")
+        self.assertIn("checksum", result.stderr)
+
+    def test_cli_lenient_decode_returns_diagnostics(self):
+        result = self.run_cli(
+            "decode",
+            "--hex",
+            "0001002a152200000000000000000000ffffea00",
+            "--lenient",
+            "--json",
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        decoded = json.loads(result.stdout)
+        self.assertEqual(decoded["diagnostics"], ["invalid checksum"])
+        self.assertFalse(decoded["wire_checksum"]["valid"])
+
+    def test_cli_lenient_decode_can_render_raw_known_body(self):
+        malformed = (
+            "0001002a952200240000000000000000"
+            "00000000010203000000000066772d312e30000000000000"
+            "01020304123456789abcdef0ffff0000"
+        )
+
+        result = self.run_cli("decode", "--hex", malformed, "--lenient", "--json")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        decoded = json.loads(result.stdout)
+        self.assertEqual(decoded["kind"], "raw_payload")
+        self.assertEqual(decoded["name"], "Get Version ID")
+        self.assertEqual(decoded["diagnostics"], ["invalid checksum", "invalid known body length"])
+        self.assertEqual(
+            decoded["raw_body_hex"],
+            "00000000010203000000000066772d312e3000000000000001020304123456789abcdef0",
+        )
 
 
 if __name__ == "__main__":

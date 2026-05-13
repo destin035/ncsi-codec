@@ -75,7 +75,17 @@ class GetVersionIdResponse:
     manufacturer_id: int
 
 
-Payload = Union[GetVersionIdCommand, GetVersionIdResponse]
+@dataclass(frozen=True)
+class RawPayload:
+    package_id: PackageId
+    channel_id: ChannelId
+    instance_id: InstanceId
+    packet_type: int
+    name: str
+    raw_body: bytes
+
+
+Payload = Union[GetVersionIdCommand, GetVersionIdResponse, RawPayload]
 
 
 @dataclass(frozen=True)

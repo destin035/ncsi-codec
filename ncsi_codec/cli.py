@@ -4,7 +4,7 @@ import sys
 
 from .codec import decode_payload, encode_payload
 from .errors import NcsiCodecError
-from .models import ChannelId, GetVersionIdCommand, GetVersionIdResponse, InstanceId, PackageId
+from .models import ChannelId, GetVersionIdCommand, GetVersionIdResponse, InstanceId, PackageId, RawPayload
 
 
 def main(argv=None):
@@ -34,10 +34,12 @@ def _build_parser():
     get_version_id.add_argument("--package-id", type=int, required=True)
     get_version_id.add_argument("--channel-id", type=int, required=True)
     get_version_id.add_argument("--instance-id", type=int, required=True)
+    get_version_id.add_argument("--checksum-override", type=_parse_int)
 
     decode = actions.add_parser("decode")
     decode.add_argument("--hex", dest="hex_input", required=True)
     decode.add_argument("--json", action="store_true")
+    decode.add_argument("--lenient", action="store_true")
 
     return parser
 
@@ -50,11 +52,11 @@ def _run_encode(args):
         channel_id=ChannelId(args.channel_id),
         instance_id=InstanceId(args.instance_id),
     )
-    return encode_payload(command).hex()
+    return encode_payload(command, checksum_override=args.checksum_override).hex()
 
 
 def _run_decode(args):
-    payload = decode_payload(_parse_hex(args.hex_input))
+    payload = decode_payload(_parse_hex(args.hex_input), strict=not args.lenient)
     if args.json:
         return json.dumps(_decoded_to_json_dict(payload), sort_keys=True)
     return _decoded_to_human_text(payload)
@@ -64,6 +66,10 @@ def _parse_hex(value):
     compact = "".join(value.replace("0x", "").replace("0X", "").split())
     compact = compact.replace(":", "").replace("-", "")
     return bytes.fromhex(compact)
+
+
+def _parse_int(value):
+    return int(value, 0)
 
 
 def _decoded_to_json_dict(decoded):
@@ -109,6 +115,15 @@ def _decoded_to_json_dict(decoded):
                 "manufacturer_id": payload.manufacturer_id,
             }
         )
+    elif isinstance(payload, RawPayload):
+        result.update(
+            {
+                "kind": "raw_payload",
+                "name": payload.name,
+                "packet_type": payload.packet_type,
+                "raw_body_hex": payload.raw_body.hex(),
+            }
+        )
     return result
 
 
@@ -117,8 +132,10 @@ def _decoded_to_human_text(decoded):
     lines = []
     if isinstance(payload, GetVersionIdCommand):
         lines.append("Control Command: Get Version ID")
-    else:
+    elif isinstance(payload, GetVersionIdResponse):
         lines.append("Control Response: Get Version ID")
+    else:
+        lines.append("Raw Payload: %s" % payload.name)
     lines.extend(
         [
             "Package ID: %d" % payload.package_id.value,
@@ -140,6 +157,10 @@ def _decoded_to_human_text(decoded):
                 "Manufacturer ID: %d" % payload.manufacturer_id,
             ]
         )
+    elif isinstance(payload, RawPayload):
+        lines.append("Raw Body: %s" % payload.raw_body.hex())
+    if decoded.diagnostics:
+        lines.append("Diagnostics: %s" % ", ".join(decoded.diagnostics))
     return "\n".join(lines)
 
 
