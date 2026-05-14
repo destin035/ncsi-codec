@@ -122,6 +122,28 @@ class AenModeFlags:
 
 
 @dataclass(frozen=True)
+class HostDriverStatusFlags:
+    raw: int
+
+    @property
+    def known_flags(self):
+        flags = []
+        if self.raw & 0x00000001:
+            flags.append("host_driver_ready")
+        return tuple(flags)
+
+    @property
+    def unknown_mask(self):
+        return self.raw & ~0x00000001
+
+
+class AenType(IntEnum):
+    LINK_STATUS_CHANGE = 0x00
+    CONFIGURATION_REQUIRED = 0x01
+    HOST_NETWORK_CONTROLLER_DRIVER_STATUS_CHANGE = 0x02
+
+
+@dataclass(frozen=True)
 class ClearInitialStateCommand:
     package_id: PackageId
     channel_id: ChannelId
@@ -453,6 +475,30 @@ class GetParametersResponse:
 
 
 @dataclass(frozen=True)
+class LinkStatusChangeAen:
+    package_id: PackageId
+    channel_id: ChannelId
+    instance_id: InstanceId
+    link_status: LinkStatusFlags
+    oem_link_status: int
+
+
+@dataclass(frozen=True)
+class ConfigurationRequiredAen:
+    package_id: PackageId
+    channel_id: ChannelId
+    instance_id: InstanceId
+
+
+@dataclass(frozen=True)
+class HostNetworkControllerDriverStatusChangeAen:
+    package_id: PackageId
+    channel_id: ChannelId
+    instance_id: InstanceId
+    host_driver_status: HostDriverStatusFlags
+
+
+@dataclass(frozen=True)
 class RawPayload:
     package_id: PackageId
     channel_id: ChannelId
@@ -497,6 +543,9 @@ Payload = Union[
     GetVersionIdResponse,
     GetCapabilitiesResponse,
     GetParametersResponse,
+    LinkStatusChangeAen,
+    ConfigurationRequiredAen,
+    HostNetworkControllerDriverStatusChangeAen,
     RawPayload,
 ]
 

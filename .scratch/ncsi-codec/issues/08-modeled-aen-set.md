@@ -1,6 +1,6 @@
 # Modeled AEN Set
 
-Status: ready-for-agent
+Status: ready-for-human
 
 ## Parent
 
@@ -12,13 +12,13 @@ Add strong API and Codec CLI support for the first-version Modeled AEN Set. Link
 
 ## Acceptance criteria
 
-- [ ] Strong immutable models exist for Link Status Change, Configuration Required, and Host Network Controller Driver Status Change Asynchronous Event Notifications.
-- [ ] API supports encoding and decoding modeled Asynchronous Event Notifications.
-- [ ] CLI supports encoding and decoding modeled Asynchronous Event Notifications.
-- [ ] Unmodeled AEN types continue to decode as Raw Body when wire-valid.
-- [ ] AEN bitfields expose raw values, known flags, and unknown masks where applicable.
-- [ ] CLI decode human and JSON output include AEN type, modeled fields, raw wire values, raw bodies when present, checksum status, and diagnostics when present.
-- [ ] Tests cover API encode/decode, CLI encode/decode, raw fallback, bitfield interpretation, unknown bit preservation, static vectors, and round trips for the Modeled AEN Set.
+- [x] Strong immutable models exist for Link Status Change, Configuration Required, and Host Network Controller Driver Status Change Asynchronous Event Notifications.
+- [x] API supports encoding and decoding modeled Asynchronous Event Notifications.
+- [x] CLI supports encoding and decoding modeled Asynchronous Event Notifications.
+- [x] Unmodeled AEN types continue to decode as Raw Body when wire-valid.
+- [x] AEN bitfields expose raw values, known flags, and unknown masks where applicable.
+- [x] CLI decode human and JSON output include AEN type, modeled fields, raw wire values, raw bodies when present, checksum status, and diagnostics when present.
+- [x] Tests cover API encode/decode, CLI encode/decode, raw fallback, bitfield interpretation, unknown bit preservation, static vectors, and round trips for the Modeled AEN Set.
 
 ## Blocked by
 

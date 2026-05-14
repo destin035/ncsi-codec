@@ -11,6 +11,7 @@ from .models import (
     ChannelId,
     ClearInitialStateCommand,
     ClearInitialStateResponse,
+    ConfigurationRequiredAen,
     DeselectPackageCommand,
     DeselectPackageResponse,
     DisableChannelCommand,
@@ -33,6 +34,10 @@ from .models import (
     GetParametersResponse,
     GetVersionIdCommand,
     GetVersionIdResponse,
+    HostDriverStatusFlags,
+    HostNetworkControllerDriverStatusChangeAen,
+    LinkStatusChangeAen,
+    LinkStatusFlags,
     InstanceId,
     PackageId,
     RawPayload,
@@ -110,6 +115,15 @@ def _build_parser():
 
     _add_identifiers(encode_commands.add_parser("get-controller-packet-statistics"))
     _add_identifiers(encode_commands.add_parser("get-ncsi-statistics"))
+
+    link_status_change_aen = encode_commands.add_parser("link-status-change-aen")
+    _add_identifiers(link_status_change_aen)
+    link_status_change_aen.add_argument("--link-status", type=_parse_int, required=True)
+    link_status_change_aen.add_argument("--oem-link-status", type=_parse_int, required=True)
+    _add_identifiers(encode_commands.add_parser("configuration-required-aen"))
+    host_driver_status_change_aen = encode_commands.add_parser("host-driver-status-change-aen")
+    _add_identifiers(host_driver_status_change_aen)
+    host_driver_status_change_aen.add_argument("--host-driver-status", type=_parse_int, required=True)
 
     raw_command = encode_commands.add_parser("raw-command")
     raw_command.add_argument("--type", type=_parse_int, required=True)
@@ -254,6 +268,27 @@ def _run_encode(args):
             package_id=PackageId(args.package_id),
             channel_id=ChannelId(args.channel_id),
             instance_id=InstanceId(args.instance_id),
+        )
+    elif args.command == "link-status-change-aen":
+        payload = LinkStatusChangeAen(
+            package_id=PackageId(args.package_id),
+            channel_id=ChannelId(args.channel_id),
+            instance_id=InstanceId(args.instance_id),
+            link_status=LinkStatusFlags(args.link_status),
+            oem_link_status=args.oem_link_status,
+        )
+    elif args.command == "configuration-required-aen":
+        payload = ConfigurationRequiredAen(
+            package_id=PackageId(args.package_id),
+            channel_id=ChannelId(args.channel_id),
+            instance_id=InstanceId(args.instance_id),
+        )
+    elif args.command == "host-driver-status-change-aen":
+        payload = HostNetworkControllerDriverStatusChangeAen(
+            package_id=PackageId(args.package_id),
+            channel_id=ChannelId(args.channel_id),
+            instance_id=InstanceId(args.instance_id),
+            host_driver_status=HostDriverStatusFlags(args.host_driver_status),
         )
     elif args.command == "raw-command":
         payload = RawPayload(
@@ -450,6 +485,33 @@ def _decoded_to_json_dict(decoded):
         result.update(_statistics_response_to_json(payload, "Get Controller Packet Statistics", _CONTROLLER_STATISTICS_FIELDS))
     elif isinstance(payload, GetNcsiStatisticsResponse):
         result.update(_statistics_response_to_json(payload, "Get NC-SI Statistics", _NCSI_STATISTICS_FIELDS))
+    elif isinstance(payload, LinkStatusChangeAen):
+        result.update(
+            {
+                "kind": "asynchronous_event_notification",
+                "name": "Link Status Change",
+                "aen_type": 0,
+                "link_status": _bitfield_to_json(payload.link_status),
+                "oem_link_status": payload.oem_link_status,
+            }
+        )
+    elif isinstance(payload, ConfigurationRequiredAen):
+        result.update(
+            {
+                "kind": "asynchronous_event_notification",
+                "name": "Configuration Required",
+                "aen_type": 1,
+            }
+        )
+    elif isinstance(payload, HostNetworkControllerDriverStatusChangeAen):
+        result.update(
+            {
+                "kind": "asynchronous_event_notification",
+                "name": "Host Network Controller Driver Status Change",
+                "aen_type": 2,
+                "host_driver_status": _bitfield_to_json(payload.host_driver_status),
+            }
+        )
     elif isinstance(payload, _LINK_SIMPLE_RESPONSE_MODELS):
         result.update(
             {
@@ -527,6 +589,12 @@ def _decoded_to_human_text(decoded):
         lines.append("Control Response: Get Controller Packet Statistics")
     elif isinstance(payload, GetNcsiStatisticsResponse):
         lines.append("Control Response: Get NC-SI Statistics")
+    elif isinstance(payload, LinkStatusChangeAen):
+        lines.append("Asynchronous Event Notification: Link Status Change")
+    elif isinstance(payload, ConfigurationRequiredAen):
+        lines.append("Asynchronous Event Notification: Configuration Required")
+    elif isinstance(payload, HostNetworkControllerDriverStatusChangeAen):
+        lines.append("Asynchronous Event Notification: Host Network Controller Driver Status Change")
     elif isinstance(payload, _LINK_SIMPLE_RESPONSE_MODELS):
         lines.append("Control Response: %s" % _LINK_NAMES[type(payload)])
     elif isinstance(payload, _LIFECYCLE_RESPONSE_MODELS):
@@ -621,6 +689,27 @@ def _decoded_to_human_text(decoded):
         lines.extend(_statistics_response_to_human(payload, _CONTROLLER_STATISTICS_FIELDS))
     elif isinstance(payload, GetNcsiStatisticsResponse):
         lines.extend(_statistics_response_to_human(payload, _NCSI_STATISTICS_FIELDS))
+    elif isinstance(payload, LinkStatusChangeAen):
+        lines.extend(
+            [
+                "AEN Type: 0",
+                "Link Status: 0x%08x" % payload.link_status.raw,
+                "Known Link Status Flags: %s" % _format_flags(payload.link_status.known_flags),
+                "Unknown Link Status Mask: 0x%08x" % payload.link_status.unknown_mask,
+                "OEM Link Status: 0x%08x" % payload.oem_link_status,
+            ]
+        )
+    elif isinstance(payload, ConfigurationRequiredAen):
+        lines.append("AEN Type: 1")
+    elif isinstance(payload, HostNetworkControllerDriverStatusChangeAen):
+        lines.extend(
+            [
+                "AEN Type: 2",
+                "Host Driver Status: 0x%08x" % payload.host_driver_status.raw,
+                "Known Host Driver Status Flags: %s" % _format_flags(payload.host_driver_status.known_flags),
+                "Unknown Host Driver Status Mask: 0x%08x" % payload.host_driver_status.unknown_mask,
+            ]
+        )
     elif isinstance(payload, _LINK_SIMPLE_RESPONSE_MODELS):
         lines.extend(
             [

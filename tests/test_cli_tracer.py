@@ -162,6 +162,57 @@ class CliTracerTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(result.stdout.strip(), expected_hex)
 
+    def test_cli_encodes_link_status_change_aen_as_normalized_hex(self):
+        result = self.run_cli(
+            "encode",
+            "link-status-change-aen",
+            "--package-id",
+            "1",
+            "--channel-id",
+            "2",
+            "--instance-id",
+            "42",
+            "--link-status",
+            "0x80000001",
+            "--oem-link-status",
+            "0x11223344",
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), "0001002aff22000c0000000000000000000000008000000111223344fffe3c40")
+
+    def test_cli_encodes_configuration_required_aen_as_normalized_hex(self):
+        result = self.run_cli(
+            "encode",
+            "configuration-required-aen",
+            "--package-id",
+            "1",
+            "--channel-id",
+            "2",
+            "--instance-id",
+            "42",
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), "0001002aff220004000000000000000000000001ffff00ae")
+
+    def test_cli_encodes_host_driver_status_change_aen_as_normalized_hex(self):
+        result = self.run_cli(
+            "encode",
+            "host-driver-status-change-aen",
+            "--package-id",
+            "1",
+            "--channel-id",
+            "2",
+            "--instance-id",
+            "42",
+            "--host-driver-status",
+            "0x80000001",
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), "0001002aff22000800000000000000000000000280000001fffe80a8")
+
     def test_cli_encodes_get_capabilities_command_as_normalized_hex(self):
         result = self.run_cli(
             "encode",
@@ -603,6 +654,53 @@ class CliTracerTests(unittest.TestCase):
         self.assertEqual(decoded["packet_type"], 0xFF)
         self.assertEqual(decoded["aen_type"], 0x99)
         self.assertEqual(decoded["raw_body_hex"], "aabbccdd")
+
+    def test_cli_decodes_link_status_change_aen_as_json(self):
+        result = self.run_cli(
+            "decode",
+            "--hex",
+            "0001002aff22000c0000000000000000000000008000000111223344fffe3c40",
+            "--json",
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        decoded = json.loads(result.stdout)
+        self.assertEqual(decoded["kind"], "asynchronous_event_notification")
+        self.assertEqual(decoded["name"], "Link Status Change")
+        self.assertEqual(decoded["aen_type"], 0)
+        self.assertEqual(decoded["link_status"], {"raw": 0x80000001, "known_flags": ["link_up"], "unknown_mask": 0x80000000})
+        self.assertEqual(decoded["oem_link_status"], 0x11223344)
+        self.assertTrue(decoded["wire_checksum"]["valid"])
+
+    def test_cli_decodes_configuration_required_aen_as_json(self):
+        result = self.run_cli(
+            "decode",
+            "--hex",
+            "0001002aff220004000000000000000000000001ffff00ae",
+            "--json",
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        decoded = json.loads(result.stdout)
+        self.assertEqual(decoded["kind"], "asynchronous_event_notification")
+        self.assertEqual(decoded["name"], "Configuration Required")
+        self.assertEqual(decoded["aen_type"], 1)
+        self.assertTrue(decoded["wire_checksum"]["valid"])
+
+    def test_cli_decodes_host_driver_status_change_aen_as_human_readable_output(self):
+        result = self.run_cli(
+            "decode",
+            "--hex",
+            "0001002aff22000800000000000000000000000280000001fffe80a8",
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Asynchronous Event Notification: Host Network Controller Driver Status Change", result.stdout)
+        self.assertIn("AEN Type: 2", result.stdout)
+        self.assertIn("Host Driver Status: 0x80000001", result.stdout)
+        self.assertIn("Known Host Driver Status Flags: host_driver_ready", result.stdout)
+        self.assertIn("Unknown Host Driver Status Mask: 0x80000000", result.stdout)
+        self.assertIn("Wire Checksum: 0xfffe80a8 (valid)", result.stdout)
 
 
 if __name__ == "__main__":

@@ -8,6 +8,7 @@ from .models import (
     ChannelId,
     ClearInitialStateCommand,
     ClearInitialStateResponse,
+    ConfigurationRequiredAen,
     DecodedPayload,
     DeselectPackageCommand,
     DeselectPackageResponse,
@@ -27,11 +28,14 @@ from .models import (
     GetNcsiStatisticsResponse,
     GetVersionIdCommand,
     GetVersionIdResponse,
+    HostDriverStatusFlags,
+    HostNetworkControllerDriverStatusChangeAen,
     GetCapabilitiesCommand,
     GetCapabilitiesResponse,
     GetParametersCommand,
     GetParametersResponse,
     InstanceId,
+    LinkStatusChangeAen,
     LinkStatusFlags,
     PackageId,
     PacketType,
@@ -44,6 +48,7 @@ from .models import (
     SetLinkCommand,
     SetLinkResponse,
     WireChecksum,
+    AenType,
 )
 
 HEADER_LENGTH = 16
@@ -132,6 +137,17 @@ def encode_payload(payload, *, checksum_override=None):
         return _encode_get_capabilities_response(payload, checksum_override)
     if isinstance(payload, GetParametersResponse):
         return _encode_get_parameters_response(payload, checksum_override)
+    if isinstance(payload, LinkStatusChangeAen):
+        return _encode_link_status_change_aen(payload, checksum_override)
+    if isinstance(payload, ConfigurationRequiredAen):
+        return _encode_aen(payload, AenType.CONFIGURATION_REQUIRED, b"", checksum_override)
+    if isinstance(payload, HostNetworkControllerDriverStatusChangeAen):
+        return _encode_aen(
+            payload,
+            AenType.HOST_NETWORK_CONTROLLER_DRIVER_STATUS_CHANGE,
+            pack("!I", payload.host_driver_status.raw),
+            checksum_override,
+        )
     if isinstance(payload, RawPayload):
         return _encode_raw_payload(payload, checksum_override)
     raise EncodeError("unsupported payload model")
@@ -406,15 +422,29 @@ def decode_payload(data, *, strict=True):
                 if strict:
                     raise ValidationError("AEN reserved fields must be zero")
                 diagnostics.append("reserved AEN fields")
-            payload = RawPayload(
-                package_id=package_id,
-                channel_id=channel_id,
-                instance_id=instance_id,
-                packet_type=packet_type,
-                name="Unknown AEN",
-                raw_body=payload_bytes[4:],
-                aen_type=payload_bytes[3],
-            )
+            aen_type = payload_bytes[3]
+            aen_body = payload_bytes[4:]
+            if aen_type == AenType.LINK_STATUS_CHANGE:
+                payload = _decode_link_status_change_aen(package_id, channel_id, instance_id, aen_body)
+            elif aen_type == AenType.CONFIGURATION_REQUIRED:
+                payload = _decode_configuration_required_aen(package_id, channel_id, instance_id, aen_body)
+            elif aen_type == AenType.HOST_NETWORK_CONTROLLER_DRIVER_STATUS_CHANGE:
+                payload = _decode_host_driver_status_change_aen(
+                    package_id,
+                    channel_id,
+                    instance_id,
+                    aen_body,
+                )
+            else:
+                payload = RawPayload(
+                    package_id=package_id,
+                    channel_id=channel_id,
+                    instance_id=instance_id,
+                    packet_type=packet_type,
+                    name="Unknown AEN",
+                    raw_body=aen_body,
+                    aen_type=aen_type,
+                )
         else:
             if payload_length < 4:
                 raise ValidationError("Unknown Control Response payload must include Response Result")
@@ -655,6 +685,60 @@ def _encode_raw_payload(payload, checksum_override):
         len(body),
     )
     return _append_checksum(header, body, checksum_override)
+
+
+def _encode_link_status_change_aen(aen, checksum_override):
+    return _encode_aen(
+        aen,
+        AenType.LINK_STATUS_CHANGE,
+        pack(
+        "!II",
+        aen.link_status.raw,
+        aen.oem_link_status,
+        ),
+        checksum_override,
+    )
+
+
+def _encode_aen(aen, aen_type, aen_body, checksum_override):
+    body = b"\x00\x00\x00" + bytes([aen_type]) + aen_body
+    header = _build_header(aen.instance_id, 0xFF, aen.package_id, aen.channel_id, len(body))
+    return _append_checksum(header, body, checksum_override)
+
+
+def _decode_link_status_change_aen(package_id, channel_id, instance_id, aen_body):
+    if len(aen_body) != 8:
+        raise ValidationError("Link Status Change AEN body must be 8 bytes")
+    link_status, oem_link_status = unpack("!II", aen_body)
+    return LinkStatusChangeAen(
+        package_id=package_id,
+        channel_id=channel_id,
+        instance_id=instance_id,
+        link_status=LinkStatusFlags(link_status),
+        oem_link_status=oem_link_status,
+    )
+
+
+def _decode_configuration_required_aen(package_id, channel_id, instance_id, aen_body):
+    if aen_body:
+        raise ValidationError("Configuration Required AEN body must be empty")
+    return ConfigurationRequiredAen(
+        package_id=package_id,
+        channel_id=channel_id,
+        instance_id=instance_id,
+    )
+
+
+def _decode_host_driver_status_change_aen(package_id, channel_id, instance_id, aen_body):
+    if len(aen_body) != 4:
+        raise ValidationError("Host Network Controller Driver Status Change AEN body must be 4 bytes")
+    (host_driver_status,) = unpack("!I", aen_body)
+    return HostNetworkControllerDriverStatusChangeAen(
+        package_id=package_id,
+        channel_id=channel_id,
+        instance_id=instance_id,
+        host_driver_status=HostDriverStatusFlags(host_driver_status),
+    )
 
 
 def _decode_get_version_id_response(package_id, channel_id, instance_id, payload_bytes):
