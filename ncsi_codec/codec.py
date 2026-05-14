@@ -1,6 +1,10 @@
 from struct import pack, unpack
 
-from ._payload_descriptors import descriptor_for_model, descriptor_for_packet_type
+from ._payload_descriptors import (
+    descriptor_for_model,
+    descriptor_for_model_or_none,
+    descriptor_for_packet_type_or_none,
+)
 from .errors import DecodeError, EncodeError, ValidationError
 from .models import (
     AenEnableCommand,
@@ -93,8 +97,8 @@ REVISION = 0x01
 
 
 def encode_payload(payload, *, checksum_override=None):
-    if isinstance(payload, ClearInitialStateCommand):
-        return _encode_empty_command(payload, PacketType.CLEAR_INITIAL_STATE_COMMAND, checksum_override)
+    if descriptor_for_model_or_none(type(payload)) is not None:
+        return _encode_descriptor_payload(payload, checksum_override)
     if isinstance(payload, SelectPackageCommand):
         return _encode_single_byte_command(
             payload,
@@ -103,10 +107,6 @@ def encode_payload(payload, *, checksum_override=None):
             "hardware_arbitration",
             checksum_override,
         )
-    if isinstance(payload, DeselectPackageCommand):
-        return _encode_empty_command(payload, PacketType.DESELECT_PACKAGE_COMMAND, checksum_override)
-    if isinstance(payload, EnableChannelCommand):
-        return _encode_empty_command(payload, PacketType.ENABLE_CHANNEL_COMMAND, checksum_override)
     if isinstance(payload, DisableChannelCommand):
         return _encode_single_byte_command(
             payload,
@@ -183,8 +183,6 @@ def encode_payload(payload, *, checksum_override=None):
         )
     if isinstance(payload, GetPackageStatusCommand):
         return _encode_empty_command(payload, PacketType.GET_PACKAGE_STATUS_COMMAND, checksum_override)
-    if isinstance(payload, GetVersionIdCommand):
-        return _encode_descriptor_payload(payload, checksum_override)
     if isinstance(payload, GetCapabilitiesCommand):
         return _encode_empty_command(payload, PacketType.GET_CAPABILITIES_COMMAND, checksum_override)
     if isinstance(payload, GetParametersCommand):
@@ -215,46 +213,8 @@ def encode_payload(payload, *, checksum_override=None):
             "Send NC PLDM Reply",
             checksum_override,
         )
-    if isinstance(payload, ClearInitialStateResponse):
-        return _encode_simple_response(payload, PacketType.CLEAR_INITIAL_STATE_RESPONSE, checksum_override)
-    if isinstance(payload, SelectPackageResponse):
-        return _encode_simple_response(payload, PacketType.SELECT_PACKAGE_RESPONSE, checksum_override)
-    if isinstance(payload, DeselectPackageResponse):
-        return _encode_simple_response(payload, PacketType.DESELECT_PACKAGE_RESPONSE, checksum_override)
-    if isinstance(payload, EnableChannelResponse):
-        return _encode_simple_response(payload, PacketType.ENABLE_CHANNEL_RESPONSE, checksum_override)
-    if isinstance(payload, DisableChannelResponse):
-        return _encode_simple_response(payload, PacketType.DISABLE_CHANNEL_RESPONSE, checksum_override)
-    if isinstance(payload, ResetChannelResponse):
-        return _encode_simple_response(payload, PacketType.RESET_CHANNEL_RESPONSE, checksum_override)
-    if isinstance(payload, EnableChannelNetworkTxResponse):
-        return _encode_simple_response(payload, PacketType.ENABLE_CHANNEL_NETWORK_TX_RESPONSE, checksum_override)
-    if isinstance(payload, DisableChannelNetworkTxResponse):
-        return _encode_simple_response(payload, PacketType.DISABLE_CHANNEL_NETWORK_TX_RESPONSE, checksum_override)
-    if isinstance(payload, AenEnableResponse):
-        return _encode_simple_response(payload, PacketType.AEN_ENABLE_RESPONSE, checksum_override)
-    if isinstance(payload, SetLinkResponse):
-        return _encode_simple_response(payload, PacketType.SET_LINK_RESPONSE, checksum_override)
     if isinstance(payload, GetLinkStatusResponse):
         return _encode_get_link_status_response(payload, checksum_override)
-    if isinstance(payload, SetVlanFilterResponse):
-        return _encode_simple_response(payload, PacketType.SET_VLAN_FILTER_RESPONSE, checksum_override)
-    if isinstance(payload, EnableVlanResponse):
-        return _encode_simple_response(payload, PacketType.ENABLE_VLAN_RESPONSE, checksum_override)
-    if isinstance(payload, DisableVlanResponse):
-        return _encode_simple_response(payload, PacketType.DISABLE_VLAN_RESPONSE, checksum_override)
-    if isinstance(payload, SetMacAddressResponse):
-        return _encode_simple_response(payload, PacketType.SET_MAC_ADDRESS_RESPONSE, checksum_override)
-    if isinstance(payload, EnableBroadcastFilteringResponse):
-        return _encode_simple_response(payload, PacketType.ENABLE_BROADCAST_FILTERING_RESPONSE, checksum_override)
-    if isinstance(payload, DisableBroadcastFilteringResponse):
-        return _encode_simple_response(payload, PacketType.DISABLE_BROADCAST_FILTERING_RESPONSE, checksum_override)
-    if isinstance(payload, EnableGlobalMulticastFilteringResponse):
-        return _encode_simple_response(payload, PacketType.ENABLE_GLOBAL_MULTICAST_FILTERING_RESPONSE, checksum_override)
-    if isinstance(payload, DisableGlobalMulticastFilteringResponse):
-        return _encode_simple_response(payload, PacketType.DISABLE_GLOBAL_MULTICAST_FILTERING_RESPONSE, checksum_override)
-    if isinstance(payload, SetNcsiFlowControlResponse):
-        return _encode_simple_response(payload, PacketType.SET_NCSI_FLOW_CONTROL_RESPONSE, checksum_override)
     if isinstance(payload, GetControllerPacketStatisticsResponse):
         return _encode_get_controller_packet_statistics_response(payload, checksum_override)
     if isinstance(payload, GetNcsiStatisticsResponse):
@@ -263,8 +223,6 @@ def encode_payload(payload, *, checksum_override=None):
         return _encode_get_ncsi_pass_through_statistics_response(payload, checksum_override)
     if isinstance(payload, GetPackageStatusResponse):
         return _encode_get_package_status_response(payload, checksum_override)
-    if isinstance(payload, GetVersionIdResponse):
-        return _encode_descriptor_payload(payload, checksum_override)
     if isinstance(payload, GetCapabilitiesResponse):
         return _encode_get_capabilities_response(payload, checksum_override)
     if isinstance(payload, GetParametersResponse):
@@ -355,11 +313,38 @@ def decode_payload(data, *, strict=True):
     channel_id = ChannelId(channel_byte & 0x1F)
     instance_id = InstanceId(instance)
 
-    if packet_type == PacketType.CLEAR_INITIAL_STATE_COMMAND:
-        if payload_length != 0:
-            raise ValidationError("Clear Initial State Control Command payload must be empty")
-        payload = ClearInitialStateCommand(package_id, channel_id, instance_id)
-    elif packet_type == PacketType.SELECT_PACKAGE_COMMAND:
+    descriptor = descriptor_for_packet_type_or_none(packet_type)
+    if descriptor is not None:
+        try:
+            payload = descriptor.decode_body(
+                package_id,
+                channel_id,
+                instance_id,
+                payload_bytes,
+                strict=strict,
+                diagnostics=diagnostics,
+            )
+        except ValidationError:
+            if strict:
+                raise
+            diagnostics.append("invalid known body length")
+            payload = RawPayload(
+                package_id=package_id,
+                channel_id=channel_id,
+                instance_id=instance_id,
+                packet_type=packet_type,
+                name=descriptor.name,
+                raw_body=payload_bytes,
+            )
+        return DecodedPayload(
+            payload=payload,
+            raw=data,
+            wire_checksum=wire_checksum,
+            diagnostics=tuple(diagnostics),
+            trailing_bytes=trailing_bytes,
+        )
+
+    if packet_type == PacketType.SELECT_PACKAGE_COMMAND:
         payload = _decode_single_byte_command(
             SelectPackageCommand,
             "Select Package",
@@ -369,14 +354,6 @@ def decode_payload(data, *, strict=True):
             instance_id,
             payload_bytes,
         )
-    elif packet_type == PacketType.DESELECT_PACKAGE_COMMAND:
-        if payload_length != 0:
-            raise ValidationError("Deselect Package Control Command payload must be empty")
-        payload = DeselectPackageCommand(package_id, channel_id, instance_id)
-    elif packet_type == PacketType.ENABLE_CHANNEL_COMMAND:
-        if payload_length != 0:
-            raise ValidationError("Enable Channel Control Command payload must be empty")
-        payload = EnableChannelCommand(package_id, channel_id, instance_id)
     elif packet_type == PacketType.DISABLE_CHANNEL_COMMAND:
         payload = _decode_single_byte_command(
             DisableChannelCommand,
@@ -519,15 +496,6 @@ def decode_payload(data, *, strict=True):
         if payload_length != 0:
             raise ValidationError("Get Package Status Control Command payload must be empty")
         payload = GetPackageStatusCommand(package_id, channel_id, instance_id)
-    elif packet_type == PacketType.GET_VERSION_ID_COMMAND:
-        payload = descriptor_for_packet_type(packet_type).decode_body(
-            package_id,
-            channel_id,
-            instance_id,
-            payload_bytes,
-            strict=strict,
-            diagnostics=diagnostics,
-        )
     elif packet_type == PacketType.GET_CAPABILITIES_COMMAND:
         if payload_length != 0:
             raise ValidationError("Get Capabilities Control Command payload must be empty")
@@ -568,197 +536,8 @@ def decode_payload(data, *, strict=True):
             instance_id,
             payload_bytes,
         )
-    elif packet_type == PacketType.CLEAR_INITIAL_STATE_RESPONSE:
-        payload = _decode_simple_response(
-            ClearInitialStateResponse,
-            "Clear Initial State",
-            package_id,
-            channel_id,
-            instance_id,
-            payload_bytes,
-        )
-    elif packet_type == PacketType.SELECT_PACKAGE_RESPONSE:
-        payload = _decode_simple_response(
-            SelectPackageResponse,
-            "Select Package",
-            package_id,
-            channel_id,
-            instance_id,
-            payload_bytes,
-        )
-    elif packet_type == PacketType.DESELECT_PACKAGE_RESPONSE:
-        payload = _decode_simple_response(
-            DeselectPackageResponse,
-            "Deselect Package",
-            package_id,
-            channel_id,
-            instance_id,
-            payload_bytes,
-        )
-    elif packet_type == PacketType.ENABLE_CHANNEL_RESPONSE:
-        payload = _decode_simple_response(
-            EnableChannelResponse,
-            "Enable Channel",
-            package_id,
-            channel_id,
-            instance_id,
-            payload_bytes,
-        )
-    elif packet_type == PacketType.DISABLE_CHANNEL_RESPONSE:
-        payload = _decode_simple_response(
-            DisableChannelResponse,
-            "Disable Channel",
-            package_id,
-            channel_id,
-            instance_id,
-            payload_bytes,
-        )
-    elif packet_type == PacketType.RESET_CHANNEL_RESPONSE:
-        payload = _decode_simple_response(
-            ResetChannelResponse,
-            "Reset Channel",
-            package_id,
-            channel_id,
-            instance_id,
-            payload_bytes,
-        )
-    elif packet_type == PacketType.ENABLE_CHANNEL_NETWORK_TX_RESPONSE:
-        payload = _decode_simple_response(
-            EnableChannelNetworkTxResponse,
-            "Enable Channel Network TX",
-            package_id,
-            channel_id,
-            instance_id,
-            payload_bytes,
-        )
-    elif packet_type == PacketType.DISABLE_CHANNEL_NETWORK_TX_RESPONSE:
-        payload = _decode_simple_response(
-            DisableChannelNetworkTxResponse,
-            "Disable Channel Network TX",
-            package_id,
-            channel_id,
-            instance_id,
-            payload_bytes,
-        )
-    elif packet_type == PacketType.AEN_ENABLE_RESPONSE:
-        payload = _decode_simple_response(
-            AenEnableResponse,
-            "AEN Enable",
-            package_id,
-            channel_id,
-            instance_id,
-            payload_bytes,
-        )
-    elif packet_type == PacketType.SET_LINK_RESPONSE:
-        payload = _decode_simple_response(
-            SetLinkResponse,
-            "Set Link",
-            package_id,
-            channel_id,
-            instance_id,
-            payload_bytes,
-        )
     elif packet_type == PacketType.GET_LINK_STATUS_RESPONSE:
         payload = _decode_get_link_status_response(package_id, channel_id, instance_id, payload_bytes)
-    elif packet_type == PacketType.SET_VLAN_FILTER_RESPONSE:
-        payload = _decode_simple_response(
-            SetVlanFilterResponse,
-            "Set VLAN Filter",
-            package_id,
-            channel_id,
-            instance_id,
-            payload_bytes,
-            strict=strict,
-            diagnostics=diagnostics,
-        )
-    elif packet_type == PacketType.ENABLE_VLAN_RESPONSE:
-        payload = _decode_simple_response(
-            EnableVlanResponse,
-            "Enable VLAN",
-            package_id,
-            channel_id,
-            instance_id,
-            payload_bytes,
-            strict=strict,
-            diagnostics=diagnostics,
-        )
-    elif packet_type == PacketType.DISABLE_VLAN_RESPONSE:
-        payload = _decode_simple_response(
-            DisableVlanResponse,
-            "Disable VLAN",
-            package_id,
-            channel_id,
-            instance_id,
-            payload_bytes,
-            strict=strict,
-            diagnostics=diagnostics,
-        )
-    elif packet_type == PacketType.SET_MAC_ADDRESS_RESPONSE:
-        payload = _decode_simple_response(
-            SetMacAddressResponse,
-            "Set MAC Address",
-            package_id,
-            channel_id,
-            instance_id,
-            payload_bytes,
-            strict=strict,
-            diagnostics=diagnostics,
-        )
-    elif packet_type == PacketType.ENABLE_BROADCAST_FILTERING_RESPONSE:
-        payload = _decode_simple_response(
-            EnableBroadcastFilteringResponse,
-            "Enable Broadcast Filtering",
-            package_id,
-            channel_id,
-            instance_id,
-            payload_bytes,
-            strict=strict,
-            diagnostics=diagnostics,
-        )
-    elif packet_type == PacketType.DISABLE_BROADCAST_FILTERING_RESPONSE:
-        payload = _decode_simple_response(
-            DisableBroadcastFilteringResponse,
-            "Disable Broadcast Filtering",
-            package_id,
-            channel_id,
-            instance_id,
-            payload_bytes,
-            strict=strict,
-            diagnostics=diagnostics,
-        )
-    elif packet_type == PacketType.ENABLE_GLOBAL_MULTICAST_FILTERING_RESPONSE:
-        payload = _decode_simple_response(
-            EnableGlobalMulticastFilteringResponse,
-            "Enable Global Multicast Filtering",
-            package_id,
-            channel_id,
-            instance_id,
-            payload_bytes,
-            strict=strict,
-            diagnostics=diagnostics,
-        )
-    elif packet_type == PacketType.DISABLE_GLOBAL_MULTICAST_FILTERING_RESPONSE:
-        payload = _decode_simple_response(
-            DisableGlobalMulticastFilteringResponse,
-            "Disable Global Multicast Filtering",
-            package_id,
-            channel_id,
-            instance_id,
-            payload_bytes,
-            strict=strict,
-            diagnostics=diagnostics,
-        )
-    elif packet_type == PacketType.SET_NCSI_FLOW_CONTROL_RESPONSE:
-        payload = _decode_simple_response(
-            SetNcsiFlowControlResponse,
-            "Set NC-SI Flow Control",
-            package_id,
-            channel_id,
-            instance_id,
-            payload_bytes,
-            strict=strict,
-            diagnostics=diagnostics,
-        )
     elif packet_type == PacketType.GET_CONTROLLER_PACKET_STATISTICS_RESPONSE:
         payload = _decode_get_controller_packet_statistics_response(
             package_id, channel_id, instance_id, payload_bytes
@@ -774,28 +553,6 @@ def decode_payload(data, *, strict=True):
         )
     elif packet_type == PacketType.GET_PACKAGE_STATUS_RESPONSE:
         payload = _decode_get_package_status_response(package_id, channel_id, instance_id, payload_bytes)
-    elif packet_type == PacketType.GET_VERSION_ID_RESPONSE:
-        try:
-            payload = descriptor_for_packet_type(packet_type).decode_body(
-                package_id,
-                channel_id,
-                instance_id,
-                payload_bytes,
-                strict=strict,
-                diagnostics=diagnostics,
-            )
-        except ValidationError:
-            if strict:
-                raise
-            diagnostics.append("invalid known body length")
-            payload = RawPayload(
-                package_id=package_id,
-                channel_id=channel_id,
-                instance_id=instance_id,
-                packet_type=packet_type,
-                name=descriptor_for_packet_type(packet_type).name,
-                raw_body=payload_bytes,
-            )
     elif packet_type == PacketType.GET_CAPABILITIES_RESPONSE:
         payload = _decode_get_capabilities_response(package_id, channel_id, instance_id, payload_bytes)
     elif packet_type == PacketType.GET_PARAMETERS_RESPONSE:
@@ -989,18 +746,6 @@ def _encode_set_mac_address_command(command, checksum_override):
         PacketType.SET_MAC_ADDRESS_COMMAND,
         command.package_id,
         command.channel_id,
-        len(body),
-    )
-    return _append_checksum(header, body, checksum_override)
-
-
-def _encode_simple_response(response, packet_type, checksum_override):
-    body = pack("!HH", response.response_result.code, response.response_result.reason)
-    header = _build_header(
-        response.instance_id,
-        packet_type,
-        response.package_id,
-        response.channel_id,
         len(body),
     )
     return _append_checksum(header, body, checksum_override)
@@ -1481,33 +1226,6 @@ def _decode_host_driver_status_change_aen(package_id, channel_id, instance_id, a
         channel_id=channel_id,
         instance_id=instance_id,
         host_driver_status=HostDriverStatusFlags(host_driver_status),
-    )
-
-
-def _decode_simple_response(
-    model,
-    name,
-    package_id,
-    channel_id,
-    instance_id,
-    payload_bytes,
-    *,
-    strict=True,
-    diagnostics=None,
-):
-    if len(payload_bytes) < 4:
-        raise ValidationError("%s Control Response payload must be 4 bytes" % name)
-    if len(payload_bytes) != 4:
-        if strict:
-            raise ValidationError("%s Control Response payload must be 4 bytes" % name)
-        if diagnostics is not None:
-            diagnostics.append("invalid known body length")
-    response_code, reason_code = unpack("!HH", payload_bytes[:4])
-    return model(
-        package_id=package_id,
-        channel_id=channel_id,
-        instance_id=instance_id,
-        response_result=ResponseResult(response_code, reason_code),
     )
 
 

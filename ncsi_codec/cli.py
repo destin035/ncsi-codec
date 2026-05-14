@@ -113,43 +113,32 @@ def _build_parser():
 
     encode = actions.add_parser("encode")
     encode_commands = encode.add_subparsers(dest="command", required=True)
-    _add_identifiers(encode_commands.add_parser("clear-initial-state"))
-    _add_simple_response_parser(encode_commands, "clear-initial-state-response")
+    for descriptor in descriptors():
+        _add_descriptor_encode_parser(encode_commands, descriptor)
 
     select_package = encode_commands.add_parser("select-package")
     _add_identifiers(select_package)
     select_package.add_argument("--hardware-arbitration", type=_parse_int, required=True)
-    _add_simple_response_parser(encode_commands, "select-package-response")
 
-    _add_identifiers(encode_commands.add_parser("deselect-package"))
-    _add_simple_response_parser(encode_commands, "deselect-package-response")
-    _add_identifiers(encode_commands.add_parser("enable-channel"))
-    _add_simple_response_parser(encode_commands, "enable-channel-response")
 
     disable_channel = encode_commands.add_parser("disable-channel")
     _add_identifiers(disable_channel)
     disable_channel.add_argument("--allow-link-down", type=_parse_int, required=True)
-    _add_simple_response_parser(encode_commands, "disable-channel-response")
 
     _add_identifiers(encode_commands.add_parser("reset-channel"))
-    _add_simple_response_parser(encode_commands, "reset-channel-response")
 
     _add_identifiers(encode_commands.add_parser("enable-channel-network-tx"))
-    _add_simple_response_parser(encode_commands, "enable-channel-network-tx-response")
     _add_identifiers(encode_commands.add_parser("disable-channel-network-tx"))
-    _add_simple_response_parser(encode_commands, "disable-channel-network-tx-response")
 
     aen_enable = encode_commands.add_parser("aen-enable")
     _add_identifiers(aen_enable)
     aen_enable.add_argument("--mc-id", type=_parse_int, required=True)
     aen_enable.add_argument("--mode", type=_parse_int, required=True)
-    _add_simple_response_parser(encode_commands, "aen-enable-response")
 
     set_link = encode_commands.add_parser("set-link")
     _add_identifiers(set_link)
     set_link.add_argument("--link-mode", type=_parse_int, required=True)
     set_link.add_argument("--oem-link-mode", type=_parse_int, required=True)
-    _add_simple_response_parser(encode_commands, "set-link-response")
 
     _add_identifiers(encode_commands.add_parser("get-link-status"))
     get_link_status_response = encode_commands.add_parser("get-link-status-response")
@@ -172,21 +161,6 @@ def _build_parser():
 
     _add_identifiers(encode_commands.add_parser("disable-vlan"))
 
-    set_vlan_filter_response = encode_commands.add_parser("set-vlan-filter-response")
-    _add_identifiers(set_vlan_filter_response)
-    set_vlan_filter_response.add_argument("--response-code", type=_parse_int, required=True)
-    set_vlan_filter_response.add_argument("--reason-code", type=_parse_int, required=True)
-
-    enable_vlan_response = encode_commands.add_parser("enable-vlan-response")
-    _add_identifiers(enable_vlan_response)
-    enable_vlan_response.add_argument("--response-code", type=_parse_int, required=True)
-    enable_vlan_response.add_argument("--reason-code", type=_parse_int, required=True)
-
-    disable_vlan_response = encode_commands.add_parser("disable-vlan-response")
-    _add_identifiers(disable_vlan_response)
-    disable_vlan_response.add_argument("--response-code", type=_parse_int, required=True)
-    disable_vlan_response.add_argument("--reason-code", type=_parse_int, required=True)
-
     set_mac_address = encode_commands.add_parser("set-mac-address")
     _add_identifiers(set_mac_address)
     set_mac_address.add_argument("--mac-address", required=True)
@@ -205,42 +179,9 @@ def _build_parser():
 
     _add_identifiers(encode_commands.add_parser("disable-global-multicast-filtering"))
 
-    set_mac_address_response = encode_commands.add_parser("set-mac-address-response")
-    _add_identifiers(set_mac_address_response)
-    set_mac_address_response.add_argument("--response-code", type=_parse_int, required=True)
-    set_mac_address_response.add_argument("--reason-code", type=_parse_int, required=True)
-
-    enable_broadcast_filtering_response = encode_commands.add_parser("enable-broadcast-filtering-response")
-    _add_identifiers(enable_broadcast_filtering_response)
-    enable_broadcast_filtering_response.add_argument("--response-code", type=_parse_int, required=True)
-    enable_broadcast_filtering_response.add_argument("--reason-code", type=_parse_int, required=True)
-
-    disable_broadcast_filtering_response = encode_commands.add_parser("disable-broadcast-filtering-response")
-    _add_identifiers(disable_broadcast_filtering_response)
-    disable_broadcast_filtering_response.add_argument("--response-code", type=_parse_int, required=True)
-    disable_broadcast_filtering_response.add_argument("--reason-code", type=_parse_int, required=True)
-
-    enable_global_multicast_filtering_response = encode_commands.add_parser("enable-global-multicast-filtering-response")
-    _add_identifiers(enable_global_multicast_filtering_response)
-    enable_global_multicast_filtering_response.add_argument("--response-code", type=_parse_int, required=True)
-    enable_global_multicast_filtering_response.add_argument("--reason-code", type=_parse_int, required=True)
-
-    disable_global_multicast_filtering_response = encode_commands.add_parser("disable-global-multicast-filtering-response")
-    _add_identifiers(disable_global_multicast_filtering_response)
-    disable_global_multicast_filtering_response.add_argument("--response-code", type=_parse_int, required=True)
-    disable_global_multicast_filtering_response.add_argument("--reason-code", type=_parse_int, required=True)
-
     set_ncsi_flow_control = encode_commands.add_parser("set-ncsi-flow-control")
     _add_identifiers(set_ncsi_flow_control)
     set_ncsi_flow_control.add_argument("--mode", type=_parse_int, required=True)
-
-    set_ncsi_flow_control_response = encode_commands.add_parser("set-ncsi-flow-control-response")
-    _add_identifiers(set_ncsi_flow_control_response)
-    set_ncsi_flow_control_response.add_argument("--response-code", type=_parse_int, required=True)
-    set_ncsi_flow_control_response.add_argument("--reason-code", type=_parse_int, required=True)
-
-    for descriptor in descriptors():
-        _add_descriptor_encode_parser(encode_commands, descriptor)
 
     get_capabilities = encode_commands.add_parser("get-capabilities")
     _add_identifiers(get_capabilities)
@@ -435,13 +376,6 @@ def _add_identifiers(command):
     command.add_argument("--pretty", action="store_true")
 
 
-def _add_simple_response_parser(commands, name):
-    response = commands.add_parser(name)
-    _add_identifiers(response)
-    response.add_argument("--response-code", type=_parse_int, required=True)
-    response.add_argument("--reason-code", type=_parse_int, required=True)
-
-
 def _add_descriptor_encode_parser(commands, descriptor):
     command = commands.add_parser(descriptor.cli_name)
     _add_identifiers(command)
@@ -456,7 +390,9 @@ def _add_counter_arguments(command, fields):
 
 
 def _run_encode(args):
-    if args.command == "clear-initial-state":
+    if args.command in _DESCRIPTOR_ENCODE_COMMANDS:
+        payload = _payload_from_descriptor_args(_DESCRIPTOR_ENCODE_COMMANDS[args.command], args)
+    elif args.command == "clear-initial-state":
         payload = ClearInitialStateCommand(
             package_id=PackageId(args.package_id),
             channel_id=ChannelId(args.channel_id),
@@ -493,13 +429,6 @@ def _run_encode(args):
             package_id=PackageId(args.package_id),
             channel_id=ChannelId(args.channel_id),
             instance_id=InstanceId(args.instance_id),
-        )
-    elif args.command in _SIMPLE_RESPONSE_COMMANDS:
-        payload = _SIMPLE_RESPONSE_COMMANDS[args.command](
-            package_id=PackageId(args.package_id),
-            channel_id=ChannelId(args.channel_id),
-            instance_id=InstanceId(args.instance_id),
-            response_result=ResponseResult(args.response_code, args.reason_code),
         )
     elif args.command == "enable-channel-network-tx":
         payload = EnableChannelNetworkTxCommand(
@@ -672,8 +601,6 @@ def _run_encode(args):
             instance_id=InstanceId(args.instance_id),
             response_result=ResponseResult(args.response_code, args.reason_code),
         )
-    elif args.command in _DESCRIPTOR_ENCODE_COMMANDS:
-        payload = _payload_from_descriptor_args(_DESCRIPTOR_ENCODE_COMMANDS[args.command], args)
     elif args.command == "get-capabilities":
         payload = GetCapabilitiesCommand(
             package_id=PackageId(args.package_id),
@@ -1821,19 +1748,6 @@ _LIFECYCLE_RESPONSE_MODELS = (
     DisableChannelResponse,
     ResetChannelResponse,
 )
-
-_SIMPLE_RESPONSE_COMMANDS = {
-    "clear-initial-state-response": ClearInitialStateResponse,
-    "select-package-response": SelectPackageResponse,
-    "deselect-package-response": DeselectPackageResponse,
-    "enable-channel-response": EnableChannelResponse,
-    "disable-channel-response": DisableChannelResponse,
-    "reset-channel-response": ResetChannelResponse,
-    "enable-channel-network-tx-response": EnableChannelNetworkTxResponse,
-    "disable-channel-network-tx-response": DisableChannelNetworkTxResponse,
-    "aen-enable-response": AenEnableResponse,
-    "set-link-response": SetLinkResponse,
-}
 
 _LINK_NAMES = {
     SetLinkResponse: "Set Link",

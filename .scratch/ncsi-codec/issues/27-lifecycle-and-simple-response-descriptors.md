@@ -1,6 +1,6 @@
 # Lifecycle and Simple Response Descriptors
 
-Status: ready-for-agent
+Status: ready-for-human
 Category: architecture
 
 ## What to build
@@ -9,11 +9,11 @@ Move lifecycle-style empty-body **Control Commands** and simple **Control Respon
 
 ## Acceptance criteria
 
-- [ ] Lifecycle empty-body **Control Commands** encode and decode through descriptors without duplicating empty-body validation in command-specific branches.
-- [ ] Simple **Control Responses** encode and decode through descriptors while preserving **Response Result** behavior.
-- [ ] The **Codec CLI** derives names, encode subcommands, response parameters, **JSON Decode Output**, and **Human-readable Decode Output** for this payload group from descriptor metadata.
-- [ ] Descriptor tests cover empty body validation, response-result body layout, and strict versus lenient body diagnostics for this group.
-- [ ] Coverage tests can observe that the migrated lifecycle and simple response payloads have descriptors.
+- [x] Lifecycle empty-body **Control Commands** encode and decode through descriptors without duplicating empty-body validation in command-specific branches.
+- [x] Simple **Control Responses** encode and decode through descriptors while preserving **Response Result** behavior.
+- [x] The **Codec CLI** derives names, encode subcommands, response parameters, **JSON Decode Output**, and **Human-readable Decode Output** for this payload group from descriptor metadata.
+- [x] Descriptor tests cover empty body validation, response-result body layout, and strict versus lenient body diagnostics for this group.
+- [x] Coverage tests can observe that the migrated lifecycle and simple response payloads have descriptors.
 
 ## Blocked by
 

@@ -139,6 +139,36 @@ class CompleteStandardOpcodeCoverageTests(unittest.TestCase):
         self.assertEqual(descriptor_for_model(GetVersionIdCommand).name, "Get Version ID")
         self.assertEqual(descriptor_for_model(GetVersionIdResponse).name, "Get Version ID")
 
+    def test_lifecycle_and_simple_response_payloads_have_payload_descriptors(self):
+        expected = (
+            (ClearInitialStateCommand, "Clear Initial State"),
+            (DeselectPackageCommand, "Deselect Package"),
+            (EnableChannelCommand, "Enable Channel"),
+            (ClearInitialStateResponse, "Clear Initial State"),
+            (SelectPackageResponse, "Select Package"),
+            (DeselectPackageResponse, "Deselect Package"),
+            (EnableChannelResponse, "Enable Channel"),
+            (DisableChannelResponse, "Disable Channel"),
+            (ResetChannelResponse, "Reset Channel"),
+            (EnableChannelNetworkTxResponse, "Enable Channel Network TX"),
+            (DisableChannelNetworkTxResponse, "Disable Channel Network TX"),
+            (AenEnableResponse, "AEN Enable"),
+            (SetLinkResponse, "Set Link"),
+            (SetVlanFilterResponse, "Set VLAN Filter"),
+            (EnableVlanResponse, "Enable VLAN"),
+            (DisableVlanResponse, "Disable VLAN"),
+            (SetMacAddressResponse, "Set MAC Address"),
+            (EnableBroadcastFilteringResponse, "Enable Broadcast Filtering"),
+            (DisableBroadcastFilteringResponse, "Disable Broadcast Filtering"),
+            (EnableGlobalMulticastFilteringResponse, "Enable Global Multicast Filtering"),
+            (DisableGlobalMulticastFilteringResponse, "Disable Global Multicast Filtering"),
+            (SetNcsiFlowControlResponse, "Set NC-SI Flow Control"),
+        )
+
+        for model, name in expected:
+            with self.subTest(model=model.__name__):
+                self.assertEqual(descriptor_for_model(model).name, name)
+
 
 def _standard_command_examples():
     ids = _ids()
