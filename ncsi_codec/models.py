@@ -60,8 +60,14 @@ class PacketType(IntEnum):
     GET_PACKAGE_STATUS_RESPONSE = 0x9B
     OEM_COMMAND = 0x50
     OEM_RESPONSE = 0xD0
+    PLDM_REQUEST_OVER_NCSI_OVER_RBT_COMMAND = 0x51
+    PLDM_REQUEST_OVER_NCSI_OVER_RBT_RESPONSE = 0xD1
     GET_PACKAGE_UUID_COMMAND = 0x52
     GET_PACKAGE_UUID_RESPONSE = 0xD2
+    QUERY_PENDING_NC_PLDM_REQUEST_COMMAND = 0x56
+    QUERY_PENDING_NC_PLDM_REQUEST_RESPONSE = 0xD6
+    SEND_NC_PLDM_REPLY_COMMAND = 0x57
+    SEND_NC_PLDM_REPLY_RESPONSE = 0xD7
     GET_MC_MAC_ADDRESS_COMMAND = 0x53
     GET_MC_MAC_ADDRESS_RESPONSE = 0xD3
 
@@ -409,6 +415,29 @@ class OemControlCommand:
 
 
 @dataclass(frozen=True)
+class PldmRequestOverNcsiOverRbtCommand:
+    package_id: PackageId
+    channel_id: ChannelId
+    instance_id: InstanceId
+    opaque_body: bytes
+
+
+@dataclass(frozen=True)
+class QueryPendingNcPldmRequestCommand:
+    package_id: PackageId
+    channel_id: ChannelId
+    instance_id: InstanceId
+
+
+@dataclass(frozen=True)
+class SendNcPldmReplyCommand:
+    package_id: PackageId
+    channel_id: ChannelId
+    instance_id: InstanceId
+    opaque_body: bytes
+
+
+@dataclass(frozen=True)
 class ClearInitialStateResponse:
     package_id: PackageId
     channel_id: ChannelId
@@ -680,6 +709,33 @@ class GetMcMacAddressResponse:
 
 
 @dataclass(frozen=True)
+class PldmRequestOverNcsiOverRbtResponse:
+    package_id: PackageId
+    channel_id: ChannelId
+    instance_id: InstanceId
+    response_result: ResponseResult
+    opaque_body: bytes
+
+
+@dataclass(frozen=True)
+class QueryPendingNcPldmRequestResponse:
+    package_id: PackageId
+    channel_id: ChannelId
+    instance_id: InstanceId
+    response_result: ResponseResult
+    opaque_body: bytes
+
+
+@dataclass(frozen=True)
+class SendNcPldmReplyResponse:
+    package_id: PackageId
+    channel_id: ChannelId
+    instance_id: InstanceId
+    response_result: ResponseResult
+    pending_request: int
+
+
+@dataclass(frozen=True)
 class GetVersionIdResponse:
     package_id: PackageId
     channel_id: ChannelId
@@ -815,6 +871,9 @@ Payload = Union[
     GetCapabilitiesCommand,
     GetParametersCommand,
     OemControlCommand,
+    PldmRequestOverNcsiOverRbtCommand,
+    QueryPendingNcPldmRequestCommand,
+    SendNcPldmReplyCommand,
     ClearInitialStateResponse,
     SelectPackageResponse,
     DeselectPackageResponse,
@@ -841,6 +900,9 @@ Payload = Union[
     GetPackageStatusResponse,
     GetPackageUuidResponse,
     GetMcMacAddressResponse,
+    PldmRequestOverNcsiOverRbtResponse,
+    QueryPendingNcPldmRequestResponse,
+    SendNcPldmReplyResponse,
     GetVersionIdResponse,
     GetCapabilitiesResponse,
     GetParametersResponse,

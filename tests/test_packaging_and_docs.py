@@ -308,8 +308,8 @@ class PackagingAndDocsTests(unittest.TestCase):
             "PLDM-over-NC-SI-over-RBT Opaque Standard Body handling",
         ):
             self.assertIn(area, support_audit)
-        self.assertIn("PLDM/RBT models are absent", support_audit)
-        self.assertIn("raw encode paths are available", support_audit)
+        self.assertIn("PLDM/RBT Opaque Standard Body messages", support_audit)
+        self.assertIn("Opaque Standard Body from Raw Body fallback", support_audit)
         self.assertIn("public Python models", support_audit)
         self.assertIn("parameterized Codec CLI encode subcommands", support_audit)
         self.assertIn("public decode behavior", support_audit)

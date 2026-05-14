@@ -595,6 +595,90 @@ class CliTracerTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.strip(), "0001002ad022000c00000000000000000001000200112233cafebabefffd87a4")
 
+    def test_cli_encodes_pldm_request_over_ncsi_over_rbt_command_as_normalized_hex(self):
+        result = self.run_cli(
+            "encode",
+            "pldm-request-over-ncsi-over-rbt",
+            "--package-id",
+            "1",
+            "--channel-id",
+            "2",
+            "--instance-id",
+            "42",
+            "--opaque-body",
+            "80010203deadbe",
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), "0001002a51220007000000000000000080010203deadbe00fffd8ffb")
+
+    def test_cli_encodes_pldm_rbt_messages_as_normalized_hex(self):
+        examples = [
+            (
+                (
+                    "pldm-request-over-ncsi-over-rbt-response",
+                    "--response-code",
+                    "0",
+                    "--reason-code",
+                    "0",
+                    "--opaque-body",
+                    "8001020300cafeba",
+                ),
+                "0001002ad122000c0000000000000000000000008001020300cafebafffdad1f",
+            ),
+            (
+                ("query-pending-nc-pldm-request",),
+                "0001002a562200000000000000000000ffffa9b3",
+            ),
+            (
+                (
+                    "query-pending-nc-pldm-request-response",
+                    "--response-code",
+                    "0",
+                    "--reason-code",
+                    "0",
+                    "--opaque-body",
+                    "",
+                ),
+                "0001002ad6220004000000000000000000000000ffff29af",
+            ),
+            (
+                (
+                    "send-nc-pldm-reply",
+                    "--opaque-body",
+                    "8001020300cafeba",
+                ),
+                "0001002a5722000800000000000000008001020300cafebafffe2723",
+            ),
+            (
+                (
+                    "send-nc-pldm-reply-response",
+                    "--response-code",
+                    "0",
+                    "--reason-code",
+                    "0",
+                    "--pending-request",
+                    "1",
+                ),
+                "0001002ad722000800000000000000000000000000000001ffff28aa",
+            ),
+        ]
+        for command_args, expected_hex in examples:
+            with self.subTest(command=command_args[0]):
+                result = self.run_cli(
+                    "encode",
+                    *command_args,
+                    "--package-id",
+                    "1",
+                    "--channel-id",
+                    "2",
+                    "--instance-id",
+                    "42",
+                )
+
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stdout.strip(), expected_hex)
+
     def test_cli_encodes_get_capabilities_command_as_normalized_hex(self):
         result = self.run_cli(
             "encode",
@@ -733,6 +817,65 @@ class CliTracerTests(unittest.TestCase):
         self.assertIn("Channel ID: 2", result.stdout)
         self.assertIn("Instance ID: 42", result.stdout)
         self.assertIn("Wire Checksum: 0xffffeab3 (valid)", result.stdout)
+
+    def test_cli_decodes_pldm_rbt_command_as_json_with_opaque_standard_body(self):
+        result = self.run_cli(
+            "decode",
+            "--hex",
+            "0001002a51220007000000000000000080010203deadbe00fffd8ffb",
+            "--json",
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        decoded = json.loads(result.stdout)
+        self.assertEqual(decoded["kind"], "control_command")
+        self.assertEqual(decoded["name"], "PLDM Request over NC-SI over RBT")
+        self.assertEqual(decoded["body_kind"], "opaque_standard_body")
+        self.assertEqual(decoded["opaque_body_hex"], "80010203deadbe")
+        self.assertNotEqual(decoded["kind"], "raw_payload")
+
+    def test_cli_decodes_pldm_rbt_response_as_human_readable_output(self):
+        result = self.run_cli(
+            "decode",
+            "--hex",
+            "0001002ad122000c0000000000000000000000008001020300cafebafffdad1f",
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Control Response: PLDM Request over NC-SI over RBT", result.stdout)
+        self.assertIn("Opaque Standard Body: 8001020300cafeba", result.stdout)
+        self.assertIn("Response Code: 0", result.stdout)
+        self.assertIn("Wire Checksum: 0xfffdad1f (valid)", result.stdout)
+
+    def test_cli_decodes_query_pending_nc_pldm_request_command_as_json(self):
+        result = self.run_cli(
+            "decode",
+            "--hex",
+            "0001002a562200000000000000000000ffffa9b3",
+            "--json",
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        decoded = json.loads(result.stdout)
+        self.assertEqual(decoded["kind"], "control_command")
+        self.assertEqual(decoded["name"], "Query Pending NC PLDM Request")
+        self.assertNotEqual(decoded["kind"], "raw_payload")
+
+    def test_cli_decodes_send_nc_pldm_reply_response_as_json(self):
+        result = self.run_cli(
+            "decode",
+            "--hex",
+            "0001002ad722000800000000000000000000000000000001ffff28aa",
+            "--json",
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        decoded = json.loads(result.stdout)
+        self.assertEqual(decoded["kind"], "control_response")
+        self.assertEqual(decoded["name"], "Send NC PLDM Reply")
+        self.assertEqual(decoded["response_result"], {"code": 0, "reason": 0})
+        self.assertEqual(decoded["pending_request"], 1)
+        self.assertNotEqual(decoded["kind"], "raw_payload")
 
     def test_cli_decodes_lifecycle_command_as_json(self):
         result = self.run_cli(
