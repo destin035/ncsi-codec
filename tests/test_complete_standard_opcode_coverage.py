@@ -1,7 +1,7 @@
 import unittest
 
 from ncsi_codec import ChannelId, InstanceId, PackageId, decode_payload, encode_payload
-from ncsi_codec._payload_descriptors import descriptor_for_model
+from ncsi_codec._payload_descriptors import descriptor_for_model, descriptor_for_model_or_none
 from ncsi_codec.models import (
     AenEnableCommand,
     AenEnableResponse,
@@ -101,6 +101,17 @@ class CompleteStandardOpcodeCoverageTests(unittest.TestCase):
                 self.assertEqual(encoded[4], opcode)
                 self.assertEqual(decoded.payload, payload)
                 self.assertNotIsInstance(decoded.payload, RawPayload)
+
+    def test_strongly_modeled_payloads_all_have_payload_descriptors(self):
+        examples = (
+            *tuple(payload for _opcode, payload in _standard_command_examples()),
+            *tuple(payload for _opcode, payload in _standard_response_examples()),
+            *tuple(payload for payload, _name in _modeled_aen_examples()),
+        )
+
+        for payload in examples:
+            with self.subTest(model=type(payload).__name__):
+                self.assertIsNotNone(descriptor_for_model_or_none(type(payload)))
 
     def test_unknown_future_payloads_still_decode_as_raw_body_when_wire_valid(self):
         examples = (

@@ -1,6 +1,6 @@
 # Descriptor Coverage and Old Path Removal
 
-Status: ready-for-agent
+Status: ready-for-human
 Category: architecture
 
 ## What to build
@@ -9,11 +9,11 @@ Finish the **Payload Descriptor** migration by proving every strongly modeled **
 
 ## Acceptance criteria
 
-- [ ] Coverage tests prove every strongly modeled payload in the **Complete Standard Control Command Set**, **Modeled AEN Set**, and **OEM Extension** scope has a descriptor.
-- [ ] Codec encode/decode dispatch for strongly modeled payload bodies goes through descriptors rather than parallel hand-maintained branches.
-- [ ] **Codec CLI** encode and decode rendering use descriptor metadata instead of duplicated protocol classification and presentation tables.
-- [ ] Obsolete tests that only protected old shallow modules are deleted or rewritten at the descriptor seam.
-- [ ] **Raw Body** fallback remains covered for valid unmodeled commands, responses, and AEN types.
+- [x] Coverage tests prove every strongly modeled payload in the **Complete Standard Control Command Set**, **Modeled AEN Set**, and **OEM Extension** scope has a descriptor.
+- [x] Codec encode/decode dispatch for strongly modeled payload bodies goes through descriptors rather than parallel hand-maintained branches.
+- [x] **Codec CLI** encode and decode rendering use descriptor metadata instead of duplicated protocol classification and presentation tables.
+- [x] Obsolete tests that only protected old shallow modules are deleted or rewritten at the descriptor seam.
+- [x] **Raw Body** fallback remains covered for valid unmodeled commands, responses, and AEN types.
 
 ## Blocked by
 

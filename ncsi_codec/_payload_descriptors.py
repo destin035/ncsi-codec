@@ -4,7 +4,9 @@ from typing import Callable, Optional, Tuple
 
 from .errors import EncodeError, ValidationError
 from .models import (
+    AenEnableCommand,
     AenEnableResponse,
+    AenModeFlags,
     AenType,
     ClearInitialStateCommand,
     ClearInitialStateResponse,
@@ -13,6 +15,8 @@ from .models import (
     DeselectPackageResponse,
     DisableBroadcastFilteringCommand,
     DisableBroadcastFilteringResponse,
+    DisableChannelCommand,
+    DisableChannelNetworkTxCommand,
     DisableChannelNetworkTxResponse,
     DisableChannelResponse,
     DisableGlobalMulticastFilteringCommand,
@@ -22,21 +26,30 @@ from .models import (
     EnableBroadcastFilteringCommand,
     EnableBroadcastFilteringResponse,
     EnableChannelCommand,
+    EnableChannelNetworkTxCommand,
     EnableChannelNetworkTxResponse,
     EnableChannelResponse,
     EnableGlobalMulticastFilteringCommand,
     EnableGlobalMulticastFilteringResponse,
     EnableVlanCommand,
     EnableVlanResponse,
+    GetCapabilitiesCommand,
+    GetCapabilitiesResponse,
     GetControllerPacketStatisticsCommand,
     GetControllerPacketStatisticsResponse,
     GetLinkStatusCommand,
     GetLinkStatusResponse,
+    GetMcMacAddressCommand,
     GetMcMacAddressResponse,
     GetNcsiPassThroughStatisticsCommand,
     GetNcsiPassThroughStatisticsResponse,
     GetNcsiStatisticsCommand,
     GetNcsiStatisticsResponse,
+    GetPackageStatusCommand,
+    GetPackageStatusResponse,
+    GetPackageUuidCommand,
+    GetPackageUuidResponse,
+    GetParametersCommand,
     GetParametersResponse,
     GetVersionIdCommand,
     GetVersionIdResponse,
@@ -50,11 +63,14 @@ from .models import (
     PacketType,
     PldmRequestOverNcsiOverRbtCommand,
     PldmRequestOverNcsiOverRbtResponse,
+    QueryPendingNcPldmRequestCommand,
     QueryPendingNcPldmRequestResponse,
     ResponseResult,
+    ResetChannelCommand,
     ResetChannelResponse,
     SendNcPldmReplyCommand,
     SendNcPldmReplyResponse,
+    SelectPackageCommand,
     SelectPackageResponse,
     SetLinkCommand,
     SetLinkResponse,
@@ -188,6 +204,70 @@ def _decode_empty_command_body(
         if diagnostics is not None:
             diagnostics.append("invalid known body length")
     return descriptor.model(package_id, channel_id, instance_id)
+
+
+def _encode_reserved_u32_command_body(_descriptor, _payload):
+    return b"\x00\x00\x00\x00"
+
+
+def _decode_reserved_u32_command_body(
+    descriptor,
+    package_id,
+    channel_id,
+    instance_id,
+    body,
+    *,
+    strict=True,
+    diagnostics=None,
+):
+    if len(body) < descriptor.body_length:
+        raise ValidationError("%s Control Command payload must be 4 bytes" % descriptor.name)
+    if len(body) != descriptor.body_length:
+        if strict:
+            raise ValidationError("%s Control Command payload must be 4 bytes" % descriptor.name)
+        if diagnostics is not None:
+            diagnostics.append("invalid known body length")
+    if body[: descriptor.body_length] != b"\x00\x00\x00\x00":
+        if strict:
+            raise ValidationError("%s Control Command payload must be 4 reserved zero bytes" % descriptor.name)
+        if diagnostics is not None:
+            diagnostics.append("reserved command fields")
+    return descriptor.model(package_id, channel_id, instance_id)
+
+
+def _encode_aen_enable_command_body(_descriptor, payload):
+    return b"\x00\x00\x00" + bytes([_validate_byte("mc_id", payload.mc_id)]) + pack("!I", payload.mode.raw)
+
+
+def _decode_aen_enable_command_body(
+    descriptor,
+    package_id,
+    channel_id,
+    instance_id,
+    body,
+    *,
+    strict=True,
+    diagnostics=None,
+):
+    if len(body) < descriptor.body_length:
+        raise ValidationError("AEN Enable Control Command payload must be 8 bytes")
+    if len(body) != descriptor.body_length:
+        if strict:
+            raise ValidationError("AEN Enable Control Command payload must be 8 bytes")
+        if diagnostics is not None:
+            diagnostics.append("invalid known body length")
+    if body[:3] != b"\x00\x00\x00":
+        if strict:
+            raise ValidationError("AEN Enable Control Command reserved fields must be zero")
+        if diagnostics is not None:
+            diagnostics.append("reserved command fields")
+    return AenEnableCommand(
+        package_id=package_id,
+        channel_id=channel_id,
+        instance_id=instance_id,
+        mc_id=body[3],
+        mode=AenModeFlags(unpack("!I", body[4:8])[0]),
+    )
 
 
 def _decode_get_version_id_command_body(
@@ -342,6 +422,145 @@ def _encode_get_link_status_response_body(_descriptor, payload):
         payload.link_status.raw,
         payload.other_indications,
         payload.oem_link_status,
+    )
+
+
+def _encode_get_capabilities_response_body(_descriptor, payload):
+    return pack(
+        "!HHIIIIIBBBB2xBB",
+        payload.response_result.code,
+        payload.response_result.reason,
+        payload.capabilities,
+        payload.broadcast_filter_capabilities,
+        payload.multicast_filter_capabilities,
+        payload.buffering_capabilities,
+        payload.aen_control_support,
+        payload.vlan_filter_count,
+        payload.mixed_filter_count,
+        payload.multicast_filter_count,
+        payload.unicast_filter_count,
+        payload.vlan_mode,
+        payload.channel_count,
+    )
+
+
+def _decode_get_capabilities_response_body(
+    descriptor,
+    package_id,
+    channel_id,
+    instance_id,
+    body,
+    *,
+    strict=True,
+    diagnostics=None,
+):
+    if len(body) < descriptor.body_length:
+        raise ValidationError("Get Capabilities Control Response payload must be 32 bytes")
+    if len(body) != descriptor.body_length:
+        if strict:
+            raise ValidationError("Get Capabilities Control Response payload must be 32 bytes")
+        if diagnostics is not None:
+            diagnostics.append("invalid known body length")
+    (
+        response_code,
+        reason_code,
+        capabilities,
+        broadcast_filter_capabilities,
+        multicast_filter_capabilities,
+        buffering_capabilities,
+        aen_control_support,
+        vlan_filter_count,
+        mixed_filter_count,
+        multicast_filter_count,
+        unicast_filter_count,
+        vlan_mode,
+        channel_count,
+    ) = unpack("!HHIIIIIBBBB2xBB", body[: descriptor.body_length])
+    return GetCapabilitiesResponse(
+        package_id=package_id,
+        channel_id=channel_id,
+        instance_id=instance_id,
+        response_result=ResponseResult(response_code, reason_code),
+        capabilities=capabilities,
+        broadcast_filter_capabilities=broadcast_filter_capabilities,
+        multicast_filter_capabilities=multicast_filter_capabilities,
+        buffering_capabilities=buffering_capabilities,
+        aen_control_support=aen_control_support,
+        vlan_filter_count=vlan_filter_count,
+        mixed_filter_count=mixed_filter_count,
+        multicast_filter_count=multicast_filter_count,
+        unicast_filter_count=unicast_filter_count,
+        vlan_mode=vlan_mode,
+        channel_count=channel_count,
+    )
+
+
+def _encode_get_package_status_response_body(_descriptor, payload):
+    return pack(
+        "!HHI",
+        payload.response_result.code,
+        payload.response_result.reason,
+        payload.hardware_arbitration_status,
+    )
+
+
+def _decode_get_package_status_response_body(
+    descriptor,
+    package_id,
+    channel_id,
+    instance_id,
+    body,
+    *,
+    strict=True,
+    diagnostics=None,
+):
+    if len(body) < descriptor.body_length:
+        raise ValidationError("Get Package Status Control Response payload must be 8 bytes")
+    if len(body) != descriptor.body_length:
+        if strict:
+            raise ValidationError("Get Package Status Control Response payload must be 8 bytes")
+        if diagnostics is not None:
+            diagnostics.append("invalid known body length")
+    response_code, reason_code, hardware_arbitration_status = unpack("!HHI", body[: descriptor.body_length])
+    return GetPackageStatusResponse(
+        package_id=package_id,
+        channel_id=channel_id,
+        instance_id=instance_id,
+        response_result=ResponseResult(response_code, reason_code),
+        hardware_arbitration_status=hardware_arbitration_status,
+    )
+
+
+def _encode_get_package_uuid_response_body(_descriptor, payload):
+    if len(payload.uuid) != 16:
+        raise EncodeError("uuid must be exactly 16 bytes")
+    return pack("!HH", payload.response_result.code, payload.response_result.reason) + payload.uuid
+
+
+def _decode_get_package_uuid_response_body(
+    descriptor,
+    package_id,
+    channel_id,
+    instance_id,
+    body,
+    *,
+    strict=True,
+    diagnostics=None,
+):
+    if len(body) < descriptor.body_length:
+        raise ValidationError("Get Package UUID Control Response payload must be 20 bytes")
+    if len(body) != descriptor.body_length:
+        if strict:
+            raise ValidationError("Get Package UUID Control Response payload must be 20 bytes")
+        if diagnostics is not None:
+            diagnostics.append("invalid known body length")
+    response_code, reason_code = unpack("!HH", body[:4])
+    return GetPackageUuidResponse(
+        package_id=package_id,
+        channel_id=channel_id,
+        instance_id=instance_id,
+        response_result=ResponseResult(response_code, reason_code),
+        uuid=body[4:20],
     )
 
 
@@ -568,7 +787,8 @@ def _encode_set_vlan_filter_command_body(_descriptor, payload):
 
 
 def _encode_reserved_three_byte_command_body(_descriptor, payload):
-    return b"\x00\x00\x00" + bytes([_validate_byte("mode", payload.mode)])
+    value_field = _single_value_body_field(_descriptor)
+    return b"\x00\x00\x00" + bytes([_validate_byte(value_field.name, getattr(payload, value_field.name))])
 
 
 def _decode_reserved_three_byte_command_body(
@@ -593,11 +813,18 @@ def _decode_reserved_three_byte_command_body(
             raise ValidationError("%s Control Command reserved fields must be zero" % descriptor.name)
         if diagnostics is not None:
             diagnostics.append("reserved command fields")
-    return descriptor.model(package_id, channel_id, instance_id, body[3])
+    value_field = _single_value_body_field(descriptor)
+    return descriptor.model(
+        package_id=package_id,
+        channel_id=channel_id,
+        instance_id=instance_id,
+        **{value_field.name: body[3]},
+    )
 
 
 def _encode_u32_command_body(_descriptor, payload):
-    return pack("!I", payload.mode)
+    value_field = _single_value_body_field(_descriptor)
+    return pack("!I", getattr(payload, value_field.name))
 
 
 def _decode_u32_command_body(
@@ -617,8 +844,18 @@ def _decode_u32_command_body(
             raise ValidationError("%s Control Command payload must be 4 bytes" % descriptor.name)
         if diagnostics is not None:
             diagnostics.append("invalid known body length")
-    (mode,) = unpack("!I", body[: descriptor.body_length])
-    return descriptor.model(package_id, channel_id, instance_id, mode)
+    (value,) = unpack("!I", body[: descriptor.body_length])
+    value_field = _single_value_body_field(descriptor)
+    return descriptor.model(
+        package_id=package_id,
+        channel_id=channel_id,
+        instance_id=instance_id,
+        **{value_field.name: value},
+    )
+
+
+def _single_value_body_field(descriptor):
+    return tuple(field for field in descriptor.body_fields if not field.reserved and not field.repeated)[-1]
 
 
 def _encode_set_mac_address_command_body(_descriptor, payload):
@@ -1099,6 +1336,81 @@ def _get_link_status_response_human_body_lines(_descriptor, payload):
     ]
 
 
+def _aen_enable_command_to_json(descriptor, payload):
+    result = _command_to_json(descriptor, payload)
+    result.update({"mc_id": payload.mc_id, "mode": _bitfield_to_json(payload.mode)})
+    return result
+
+
+def _aen_enable_command_human_body_lines(_descriptor, payload):
+    return [
+        "MC ID: %d" % payload.mc_id,
+        "AEN Mode: 0x%08x" % payload.mode.raw,
+        "Known AEN Mode Flags: %s" % _format_flags(payload.mode.known_flags),
+        "Unknown AEN Mode Mask: 0x%08x" % payload.mode.unknown_mask,
+    ]
+
+
+def _get_capabilities_response_to_json(descriptor, payload):
+    result = _simple_response_to_json(descriptor, payload)
+    result.update(
+        {
+            "capabilities": payload.capabilities,
+            "broadcast_filter_capabilities": payload.broadcast_filter_capabilities,
+            "multicast_filter_capabilities": payload.multicast_filter_capabilities,
+            "buffering_capabilities": payload.buffering_capabilities,
+            "aen_control_support": payload.aen_control_support,
+            "vlan_filter_count": payload.vlan_filter_count,
+            "mixed_filter_count": payload.mixed_filter_count,
+            "multicast_filter_count": payload.multicast_filter_count,
+            "unicast_filter_count": payload.unicast_filter_count,
+            "vlan_mode": payload.vlan_mode,
+            "channel_count": payload.channel_count,
+        }
+    )
+    return result
+
+
+def _get_capabilities_response_human_body_lines(_descriptor, payload):
+    return [
+        "Response Code: %d" % payload.response_result.code,
+        "Reason Code: %d" % payload.response_result.reason,
+        "Capabilities: 0x%08x" % payload.capabilities,
+        "Broadcast Filter Capabilities: 0x%08x" % payload.broadcast_filter_capabilities,
+        "Multicast Filter Capabilities: 0x%08x" % payload.multicast_filter_capabilities,
+        "AEN Control Support: 0x%08x" % payload.aen_control_support,
+        "Channel Count: %d" % payload.channel_count,
+    ]
+
+
+def _get_package_status_response_to_json(descriptor, payload):
+    result = _simple_response_to_json(descriptor, payload)
+    result["hardware_arbitration_status"] = payload.hardware_arbitration_status
+    return result
+
+
+def _get_package_status_response_human_body_lines(_descriptor, payload):
+    return [
+        "Response Code: %d" % payload.response_result.code,
+        "Reason Code: %d" % payload.response_result.reason,
+        "Hardware Arbitration Status: 0x%08x" % payload.hardware_arbitration_status,
+    ]
+
+
+def _get_package_uuid_response_to_json(descriptor, payload):
+    result = _simple_response_to_json(descriptor, payload)
+    result["uuid_hex"] = payload.uuid.hex()
+    return result
+
+
+def _get_package_uuid_response_human_body_lines(_descriptor, payload):
+    return [
+        "Response Code: %d" % payload.response_result.code,
+        "Reason Code: %d" % payload.response_result.reason,
+        "UUID: %s" % payload.uuid.hex(),
+    ]
+
+
 def _link_status_change_aen_to_json(descriptor, payload):
     return {
         "kind": descriptor.kind,
@@ -1262,7 +1574,8 @@ def _set_vlan_filter_command_human_body_lines(_descriptor, payload):
 
 def _single_mode_command_to_json(descriptor, payload):
     result = _command_to_json(descriptor, payload)
-    result["mode"] = payload.mode
+    value_field = _single_value_body_field(descriptor)
+    result[value_field.name] = getattr(payload, value_field.name)
     return result
 
 
@@ -1276,7 +1589,8 @@ def _flow_control_command_human_body_lines(_descriptor, payload):
 
 def _mode_command_human_body_lines(label):
     def _human_body_lines(_descriptor, payload):
-        return ["%s: 0x%08x" % (label, payload.mode)]
+        value_field = _single_value_body_field(_descriptor)
+        return ["%s: 0x%08x" % (label, getattr(payload, value_field.name))]
 
     return _human_body_lines
 
@@ -1415,6 +1729,22 @@ def _empty_command_descriptor(model, packet_type, name, cli_name):
     )
 
 
+def _reserved_u32_command_descriptor(model, packet_type, name, cli_name):
+    return PayloadDescriptor(
+        model=model,
+        packet_type=packet_type,
+        kind="control_command",
+        name=name,
+        cli_name=cli_name,
+        body_fields=(BodyField("reserved", 4, reserved=True),),
+        encode_parameters=(),
+        _encode_body=_encode_reserved_u32_command_body,
+        _decode_body=_decode_reserved_u32_command_body,
+        _to_json=_command_to_json,
+        _human_body_lines=_empty_human_body_lines,
+    )
+
+
 def _opaque_standard_body_command_descriptor(model, packet_type, name, cli_name):
     return PayloadDescriptor(
         model=model,
@@ -1478,7 +1808,16 @@ def _simple_response_descriptor(model, packet_type, name, cli_name):
     )
 
 
-def _reserved_three_byte_command_descriptor(model, packet_type, name, cli_name, human_body_lines):
+def _reserved_three_byte_command_descriptor(
+    model,
+    packet_type,
+    name,
+    cli_name,
+    human_body_lines,
+    *,
+    value_name="mode",
+    option="--mode",
+):
     return PayloadDescriptor(
         model=model,
         packet_type=packet_type,
@@ -1487,9 +1826,9 @@ def _reserved_three_byte_command_descriptor(model, packet_type, name, cli_name, 
         cli_name=cli_name,
         body_fields=(
             BodyField("reserved", 3, reserved=True),
-            BodyField("mode", 1),
+            BodyField(value_name, 1),
         ),
-        encode_parameters=(EncodeParameter("--mode", "mode"),),
+        encode_parameters=(EncodeParameter(option, value_name),),
         _encode_body=_encode_reserved_three_byte_command_body,
         _decode_body=_decode_reserved_three_byte_command_body,
         _to_json=_single_mode_command_to_json,
@@ -1497,15 +1836,15 @@ def _reserved_three_byte_command_descriptor(model, packet_type, name, cli_name, 
     )
 
 
-def _u32_command_descriptor(model, packet_type, name, cli_name, human_body_lines):
+def _u32_command_descriptor(model, packet_type, name, cli_name, human_body_lines, *, value_name="mode", option="--mode"):
     return PayloadDescriptor(
         model=model,
         packet_type=packet_type,
         kind="control_command",
         name=name,
         cli_name=cli_name,
-        body_fields=(BodyField("mode", 4),),
-        encode_parameters=(EncodeParameter("--mode", "mode"),),
+        body_fields=(BodyField(value_name, 4),),
+        encode_parameters=(EncodeParameter(option, value_name),),
         _encode_body=_encode_u32_command_body,
         _decode_body=_decode_u32_command_body,
         _to_json=_single_mode_command_to_json,
@@ -1608,11 +1947,68 @@ GET_MC_MAC_ADDRESS_RESPONSE_DESCRIPTOR = PayloadDescriptor(
 )
 
 
+GET_PACKAGE_STATUS_RESPONSE_DESCRIPTOR = PayloadDescriptor(
+    model=GetPackageStatusResponse,
+    packet_type=PacketType.GET_PACKAGE_STATUS_RESPONSE,
+    kind="control_response",
+    name="Get Package Status",
+    cli_name="get-package-status-response",
+    body_fields=(
+        BodyField("response_code", 2),
+        BodyField("reason_code", 2),
+        BodyField("hardware_arbitration_status", 4),
+    ),
+    encode_parameters=(
+        EncodeParameter("--response-code", "response_code"),
+        EncodeParameter("--reason-code", "reason_code"),
+        EncodeParameter("--hardware-arbitration-status", "hardware_arbitration_status"),
+    ),
+    _encode_body=_encode_get_package_status_response_body,
+    _decode_body=_decode_get_package_status_response_body,
+    _to_json=_get_package_status_response_to_json,
+    _human_body_lines=_get_package_status_response_human_body_lines,
+)
+
+
+GET_PACKAGE_UUID_RESPONSE_DESCRIPTOR = PayloadDescriptor(
+    model=GetPackageUuidResponse,
+    packet_type=PacketType.GET_PACKAGE_UUID_RESPONSE,
+    kind="control_response",
+    name="Get Package UUID",
+    cli_name="get-package-uuid-response",
+    body_fields=(
+        BodyField("response_code", 2),
+        BodyField("reason_code", 2),
+        BodyField("uuid", 16),
+    ),
+    encode_parameters=(
+        EncodeParameter("--response-code", "response_code"),
+        EncodeParameter("--reason-code", "reason_code"),
+        EncodeParameter("--uuid", "uuid", value_type="hex"),
+    ),
+    _encode_body=_encode_get_package_uuid_response_body,
+    _decode_body=_decode_get_package_uuid_response_body,
+    _to_json=_get_package_uuid_response_to_json,
+    _human_body_lines=_get_package_uuid_response_human_body_lines,
+)
+
+
 CLEAR_INITIAL_STATE_COMMAND_DESCRIPTOR = _empty_command_descriptor(
     ClearInitialStateCommand,
     PacketType.CLEAR_INITIAL_STATE_COMMAND,
     "Clear Initial State",
     "clear-initial-state",
+)
+
+
+SELECT_PACKAGE_COMMAND_DESCRIPTOR = _reserved_three_byte_command_descriptor(
+    SelectPackageCommand,
+    PacketType.SELECT_PACKAGE_COMMAND,
+    "Select Package",
+    "select-package",
+    _mode_command_human_body_lines("Hardware Arbitration"),
+    value_name="hardware_arbitration",
+    option="--hardware-arbitration",
 )
 
 
@@ -1632,11 +2028,84 @@ ENABLE_CHANNEL_COMMAND_DESCRIPTOR = _empty_command_descriptor(
 )
 
 
+DISABLE_CHANNEL_COMMAND_DESCRIPTOR = _reserved_three_byte_command_descriptor(
+    DisableChannelCommand,
+    PacketType.DISABLE_CHANNEL_COMMAND,
+    "Disable Channel",
+    "disable-channel",
+    _mode_command_human_body_lines("Allow Link Down"),
+    value_name="allow_link_down",
+    option="--allow-link-down",
+)
+
+
+RESET_CHANNEL_COMMAND_DESCRIPTOR = _reserved_u32_command_descriptor(
+    ResetChannelCommand,
+    PacketType.RESET_CHANNEL_COMMAND,
+    "Reset Channel",
+    "reset-channel",
+)
+
+
+ENABLE_CHANNEL_NETWORK_TX_COMMAND_DESCRIPTOR = _empty_command_descriptor(
+    EnableChannelNetworkTxCommand,
+    PacketType.ENABLE_CHANNEL_NETWORK_TX_COMMAND,
+    "Enable Channel Network TX",
+    "enable-channel-network-tx",
+)
+
+
+DISABLE_CHANNEL_NETWORK_TX_COMMAND_DESCRIPTOR = _empty_command_descriptor(
+    DisableChannelNetworkTxCommand,
+    PacketType.DISABLE_CHANNEL_NETWORK_TX_COMMAND,
+    "Disable Channel Network TX",
+    "disable-channel-network-tx",
+)
+
+
+AEN_ENABLE_COMMAND_DESCRIPTOR = PayloadDescriptor(
+    model=AenEnableCommand,
+    packet_type=PacketType.AEN_ENABLE_COMMAND,
+    kind="control_command",
+    name="AEN Enable",
+    cli_name="aen-enable",
+    body_fields=(
+        BodyField("reserved", 3, reserved=True),
+        BodyField("mc_id", 1),
+        BodyField("mode", 4),
+    ),
+    encode_parameters=(
+        EncodeParameter("--mc-id", "mc_id"),
+        EncodeParameter("--mode", "mode", wrapper=AenModeFlags),
+    ),
+    _encode_body=_encode_aen_enable_command_body,
+    _decode_body=_decode_aen_enable_command_body,
+    _to_json=_aen_enable_command_to_json,
+    _human_body_lines=_aen_enable_command_human_body_lines,
+)
+
+
 GET_LINK_STATUS_COMMAND_DESCRIPTOR = _empty_command_descriptor(
     GetLinkStatusCommand,
     PacketType.GET_LINK_STATUS_COMMAND,
     "Get Link Status",
     "get-link-status",
+)
+
+
+GET_CAPABILITIES_COMMAND_DESCRIPTOR = _empty_command_descriptor(
+    GetCapabilitiesCommand,
+    PacketType.GET_CAPABILITIES_COMMAND,
+    "Get Capabilities",
+    "get-capabilities",
+)
+
+
+GET_PARAMETERS_COMMAND_DESCRIPTOR = _empty_command_descriptor(
+    GetParametersCommand,
+    PacketType.GET_PARAMETERS_COMMAND,
+    "Get Parameters",
+    "get-parameters",
 )
 
 
@@ -1661,6 +2130,38 @@ GET_NCSI_PASS_THROUGH_STATISTICS_COMMAND_DESCRIPTOR = _empty_command_descriptor(
     PacketType.GET_NCSI_PASS_THROUGH_STATISTICS_COMMAND,
     "Get NC-SI Pass-through Statistics",
     "get-ncsi-pass-through-statistics",
+)
+
+
+GET_PACKAGE_STATUS_COMMAND_DESCRIPTOR = _empty_command_descriptor(
+    GetPackageStatusCommand,
+    PacketType.GET_PACKAGE_STATUS_COMMAND,
+    "Get Package Status",
+    "get-package-status",
+)
+
+
+GET_PACKAGE_UUID_COMMAND_DESCRIPTOR = _empty_command_descriptor(
+    GetPackageUuidCommand,
+    PacketType.GET_PACKAGE_UUID_COMMAND,
+    "Get Package UUID",
+    "get-package-uuid",
+)
+
+
+QUERY_PENDING_NC_PLDM_REQUEST_COMMAND_DESCRIPTOR = _empty_command_descriptor(
+    QueryPendingNcPldmRequestCommand,
+    PacketType.QUERY_PENDING_NC_PLDM_REQUEST_COMMAND,
+    "Query Pending NC PLDM Request",
+    "query-pending-nc-pldm-request",
+)
+
+
+GET_MC_MAC_ADDRESS_COMMAND_DESCRIPTOR = _empty_command_descriptor(
+    GetMcMacAddressCommand,
+    PacketType.GET_MC_MAC_ADDRESS_COMMAND,
+    "Get MC MAC Address",
+    "get-mc-mac-address",
 )
 
 
@@ -1793,6 +2294,50 @@ GET_LINK_STATUS_RESPONSE_DESCRIPTOR = PayloadDescriptor(
     _decode_body=_decode_get_link_status_response_body,
     _to_json=_get_link_status_response_to_json,
     _human_body_lines=_get_link_status_response_human_body_lines,
+)
+
+
+GET_CAPABILITIES_RESPONSE_DESCRIPTOR = PayloadDescriptor(
+    model=GetCapabilitiesResponse,
+    packet_type=PacketType.GET_CAPABILITIES_RESPONSE,
+    kind="control_response",
+    name="Get Capabilities",
+    cli_name="get-capabilities-response",
+    body_fields=(
+        BodyField("response_code", 2),
+        BodyField("reason_code", 2),
+        BodyField("capabilities", 4),
+        BodyField("broadcast_filter_capabilities", 4),
+        BodyField("multicast_filter_capabilities", 4),
+        BodyField("buffering_capabilities", 4),
+        BodyField("aen_control_support", 4),
+        BodyField("vlan_filter_count", 1),
+        BodyField("mixed_filter_count", 1),
+        BodyField("multicast_filter_count", 1),
+        BodyField("unicast_filter_count", 1),
+        BodyField("reserved", 2, reserved=True),
+        BodyField("vlan_mode", 1),
+        BodyField("channel_count", 1),
+    ),
+    encode_parameters=(
+        EncodeParameter("--response-code", "response_code"),
+        EncodeParameter("--reason-code", "reason_code"),
+        EncodeParameter("--capabilities", "capabilities"),
+        EncodeParameter("--broadcast-filter-capabilities", "broadcast_filter_capabilities"),
+        EncodeParameter("--multicast-filter-capabilities", "multicast_filter_capabilities"),
+        EncodeParameter("--buffering-capabilities", "buffering_capabilities"),
+        EncodeParameter("--aen-control-support", "aen_control_support"),
+        EncodeParameter("--vlan-filter-count", "vlan_filter_count"),
+        EncodeParameter("--mixed-filter-count", "mixed_filter_count"),
+        EncodeParameter("--multicast-filter-count", "multicast_filter_count"),
+        EncodeParameter("--unicast-filter-count", "unicast_filter_count"),
+        EncodeParameter("--vlan-mode", "vlan_mode"),
+        EncodeParameter("--channel-count", "channel_count"),
+    ),
+    _encode_body=_encode_get_capabilities_response_body,
+    _decode_body=_decode_get_capabilities_response_body,
+    _to_json=_get_capabilities_response_to_json,
+    _human_body_lines=_get_capabilities_response_human_body_lines,
 )
 
 
@@ -2253,14 +2798,27 @@ SIMPLE_RESPONSE_DESCRIPTORS = (
 
 _DESCRIPTORS = (
     CLEAR_INITIAL_STATE_COMMAND_DESCRIPTOR,
+    SELECT_PACKAGE_COMMAND_DESCRIPTOR,
     DESELECT_PACKAGE_COMMAND_DESCRIPTOR,
     ENABLE_CHANNEL_COMMAND_DESCRIPTOR,
+    DISABLE_CHANNEL_COMMAND_DESCRIPTOR,
+    RESET_CHANNEL_COMMAND_DESCRIPTOR,
+    ENABLE_CHANNEL_NETWORK_TX_COMMAND_DESCRIPTOR,
+    DISABLE_CHANNEL_NETWORK_TX_COMMAND_DESCRIPTOR,
+    AEN_ENABLE_COMMAND_DESCRIPTOR,
     GET_LINK_STATUS_COMMAND_DESCRIPTOR,
+    GET_CAPABILITIES_COMMAND_DESCRIPTOR,
+    GET_PARAMETERS_COMMAND_DESCRIPTOR,
     GET_CONTROLLER_PACKET_STATISTICS_COMMAND_DESCRIPTOR,
     GET_NCSI_STATISTICS_COMMAND_DESCRIPTOR,
     GET_NCSI_PASS_THROUGH_STATISTICS_COMMAND_DESCRIPTOR,
+    GET_PACKAGE_STATUS_COMMAND_DESCRIPTOR,
+    GET_PACKAGE_UUID_COMMAND_DESCRIPTOR,
+    QUERY_PENDING_NC_PLDM_REQUEST_COMMAND_DESCRIPTOR,
+    GET_MC_MAC_ADDRESS_COMMAND_DESCRIPTOR,
     SET_LINK_COMMAND_DESCRIPTOR,
     GET_LINK_STATUS_RESPONSE_DESCRIPTOR,
+    GET_CAPABILITIES_RESPONSE_DESCRIPTOR,
     LINK_STATUS_CHANGE_AEN_DESCRIPTOR,
     CONFIGURATION_REQUIRED_AEN_DESCRIPTOR,
     HOST_DRIVER_STATUS_CHANGE_AEN_DESCRIPTOR,
@@ -2280,6 +2838,8 @@ _DESCRIPTORS = (
     GET_VERSION_ID_RESPONSE_DESCRIPTOR,
     GET_PARAMETERS_RESPONSE_DESCRIPTOR,
     GET_MC_MAC_ADDRESS_RESPONSE_DESCRIPTOR,
+    GET_PACKAGE_STATUS_RESPONSE_DESCRIPTOR,
+    GET_PACKAGE_UUID_RESPONSE_DESCRIPTOR,
     PLDM_REQUEST_OVER_NCSI_OVER_RBT_COMMAND_DESCRIPTOR,
     PLDM_REQUEST_OVER_NCSI_OVER_RBT_RESPONSE_DESCRIPTOR,
     QUERY_PENDING_NC_PLDM_REQUEST_RESPONSE_DESCRIPTOR,
