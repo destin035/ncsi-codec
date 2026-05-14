@@ -16,10 +16,14 @@ from .models import (
     DisableChannelResponse,
     DisableChannelNetworkTxCommand,
     DisableChannelNetworkTxResponse,
+    DisableVlanCommand,
+    DisableVlanResponse,
     EnableChannelCommand,
     EnableChannelResponse,
     EnableChannelNetworkTxCommand,
     EnableChannelNetworkTxResponse,
+    EnableVlanCommand,
+    EnableVlanResponse,
     GetControllerPacketStatisticsCommand,
     GetControllerPacketStatisticsResponse,
     GetLinkStatusCommand,
@@ -28,6 +32,7 @@ from .models import (
     GetNcsiStatisticsResponse,
     GetVersionIdCommand,
     GetVersionIdResponse,
+    SetVlanFilterCommand,
     HostDriverStatusFlags,
     HostNetworkControllerDriverStatusChangeAen,
     GetCapabilitiesCommand,
@@ -50,6 +55,7 @@ from .models import (
     SelectPackageResponse,
     SetLinkCommand,
     SetLinkResponse,
+    SetVlanFilterResponse,
     WireChecksum,
     AenType,
 )
@@ -94,6 +100,18 @@ def encode_payload(payload, *, checksum_override=None):
         return _encode_set_link_command(payload, checksum_override)
     if isinstance(payload, GetLinkStatusCommand):
         return _encode_empty_command(payload, PacketType.GET_LINK_STATUS_COMMAND, checksum_override)
+    if isinstance(payload, SetVlanFilterCommand):
+        return _encode_set_vlan_filter_command(payload, checksum_override)
+    if isinstance(payload, EnableVlanCommand):
+        return _encode_single_byte_command(
+            payload,
+            PacketType.ENABLE_VLAN_COMMAND,
+            payload.mode,
+            "mode",
+            checksum_override,
+        )
+    if isinstance(payload, DisableVlanCommand):
+        return _encode_empty_command(payload, PacketType.DISABLE_VLAN_COMMAND, checksum_override)
     if isinstance(payload, GetControllerPacketStatisticsCommand):
         return _encode_empty_command(
             payload,
@@ -132,6 +150,12 @@ def encode_payload(payload, *, checksum_override=None):
         return _encode_simple_response(payload, PacketType.SET_LINK_RESPONSE, checksum_override)
     if isinstance(payload, GetLinkStatusResponse):
         return _encode_get_link_status_response(payload, checksum_override)
+    if isinstance(payload, SetVlanFilterResponse):
+        return _encode_simple_response(payload, PacketType.SET_VLAN_FILTER_RESPONSE, checksum_override)
+    if isinstance(payload, EnableVlanResponse):
+        return _encode_simple_response(payload, PacketType.ENABLE_VLAN_RESPONSE, checksum_override)
+    if isinstance(payload, DisableVlanResponse):
+        return _encode_simple_response(payload, PacketType.DISABLE_VLAN_RESPONSE, checksum_override)
     if isinstance(payload, GetControllerPacketStatisticsResponse):
         return _encode_get_controller_packet_statistics_response(payload, checksum_override)
     if isinstance(payload, GetNcsiStatisticsResponse):
@@ -273,6 +297,33 @@ def decode_payload(data, *, strict=True):
         if payload_length != 0:
             raise ValidationError("Get Link Status Control Command payload must be empty")
         payload = GetLinkStatusCommand(package_id, channel_id, instance_id)
+    elif packet_type == PacketType.SET_VLAN_FILTER_COMMAND:
+        payload = _decode_set_vlan_filter_command(
+            package_id,
+            channel_id,
+            instance_id,
+            payload_bytes,
+            strict=strict,
+            diagnostics=diagnostics,
+        )
+    elif packet_type == PacketType.ENABLE_VLAN_COMMAND:
+        payload = _decode_single_byte_command(
+            EnableVlanCommand,
+            "Enable VLAN",
+            "mode",
+            package_id,
+            channel_id,
+            instance_id,
+            payload_bytes,
+            strict=strict,
+            diagnostics=diagnostics,
+        )
+    elif packet_type == PacketType.DISABLE_VLAN_COMMAND:
+        if payload_length != 0:
+            if strict:
+                raise ValidationError("Disable VLAN Control Command payload must be empty")
+            diagnostics.append("invalid known body length")
+        payload = DisableVlanCommand(package_id, channel_id, instance_id)
     elif packet_type == PacketType.GET_CONTROLLER_PACKET_STATISTICS_COMMAND:
         if payload_length != 0:
             raise ValidationError("Get Controller Packet Statistics Control Command payload must be empty")
@@ -387,6 +438,39 @@ def decode_payload(data, *, strict=True):
         )
     elif packet_type == PacketType.GET_LINK_STATUS_RESPONSE:
         payload = _decode_get_link_status_response(package_id, channel_id, instance_id, payload_bytes)
+    elif packet_type == PacketType.SET_VLAN_FILTER_RESPONSE:
+        payload = _decode_simple_response(
+            SetVlanFilterResponse,
+            "Set VLAN Filter",
+            package_id,
+            channel_id,
+            instance_id,
+            payload_bytes,
+            strict=strict,
+            diagnostics=diagnostics,
+        )
+    elif packet_type == PacketType.ENABLE_VLAN_RESPONSE:
+        payload = _decode_simple_response(
+            EnableVlanResponse,
+            "Enable VLAN",
+            package_id,
+            channel_id,
+            instance_id,
+            payload_bytes,
+            strict=strict,
+            diagnostics=diagnostics,
+        )
+    elif packet_type == PacketType.DISABLE_VLAN_RESPONSE:
+        payload = _decode_simple_response(
+            DisableVlanResponse,
+            "Disable VLAN",
+            package_id,
+            channel_id,
+            instance_id,
+            payload_bytes,
+            strict=strict,
+            diagnostics=diagnostics,
+        )
     elif packet_type == PacketType.GET_CONTROLLER_PACKET_STATISTICS_RESPONSE:
         payload = _decode_get_controller_packet_statistics_response(
             package_id, channel_id, instance_id, payload_bytes
@@ -517,6 +601,25 @@ def _encode_aen_enable_command(command, checksum_override):
     header = _build_header(
         command.instance_id,
         PacketType.AEN_ENABLE_COMMAND,
+        command.package_id,
+        command.channel_id,
+        len(body),
+    )
+    return _append_checksum(header, body, checksum_override)
+
+
+def _encode_set_vlan_filter_command(command, checksum_override):
+    body = pack(
+        "!HHHBB",
+        0,
+        command.vlan_id,
+        0,
+        _validate_byte("filter_index", command.filter_index),
+        _validate_byte("enable", command.enable),
+    )
+    header = _build_header(
+        command.instance_id,
+        PacketType.SET_VLAN_FILTER_COMMAND,
         command.package_id,
         command.channel_id,
         len(body),
@@ -838,10 +941,25 @@ def _decode_get_version_id_response(package_id, channel_id, instance_id, payload
     )
 
 
-def _decode_simple_response(model, name, package_id, channel_id, instance_id, payload_bytes):
-    if len(payload_bytes) != 4:
+def _decode_simple_response(
+    model,
+    name,
+    package_id,
+    channel_id,
+    instance_id,
+    payload_bytes,
+    *,
+    strict=True,
+    diagnostics=None,
+):
+    if len(payload_bytes) < 4:
         raise ValidationError("%s Control Response payload must be 4 bytes" % name)
-    response_code, reason_code = unpack("!HH", payload_bytes)
+    if len(payload_bytes) != 4:
+        if strict:
+            raise ValidationError("%s Control Response payload must be 4 bytes" % name)
+        if diagnostics is not None:
+            diagnostics.append("invalid known body length")
+    response_code, reason_code = unpack("!HH", payload_bytes[:4])
     return model(
         package_id=package_id,
         channel_id=channel_id,
@@ -850,11 +968,30 @@ def _decode_simple_response(model, name, package_id, channel_id, instance_id, pa
     )
 
 
-def _decode_single_byte_command(model, command_name, value_name, package_id, channel_id, instance_id, payload_bytes):
-    if len(payload_bytes) != 4:
+def _decode_single_byte_command(
+    model,
+    command_name,
+    value_name,
+    package_id,
+    channel_id,
+    instance_id,
+    payload_bytes,
+    *,
+    strict=True,
+    diagnostics=None,
+):
+    if len(payload_bytes) < 4:
         raise ValidationError("%s Control Command payload must be 4 bytes" % command_name)
+    if len(payload_bytes) != 4:
+        if strict:
+            raise ValidationError("%s Control Command payload must be 4 bytes" % command_name)
+        if diagnostics is not None:
+            diagnostics.append("invalid known body length")
     if payload_bytes[:3] != b"\x00\x00\x00":
-        raise ValidationError("%s Control Command reserved fields must be zero" % command_name)
+        if strict:
+            raise ValidationError("%s Control Command reserved fields must be zero" % command_name)
+        if diagnostics is not None:
+            diagnostics.append("reserved command fields")
     return model(
         package_id=package_id,
         channel_id=channel_id,
@@ -914,6 +1051,30 @@ def _decode_get_link_status_response(package_id, channel_id, instance_id, payloa
         link_status=LinkStatusFlags(link_status),
         other_indications=other_indications,
         oem_link_status=oem_link_status,
+    )
+
+
+def _decode_set_vlan_filter_command(package_id, channel_id, instance_id, payload_bytes, *, strict=True, diagnostics=None):
+    if len(payload_bytes) < 8:
+        raise ValidationError("Set VLAN Filter Control Command payload must be 8 bytes")
+    if len(payload_bytes) != 8:
+        if strict:
+            raise ValidationError("Set VLAN Filter Control Command payload must be 8 bytes")
+        if diagnostics is not None:
+            diagnostics.append("invalid known body length")
+    reserved, vlan_id, reserved1, filter_index, enable = unpack("!HHHBB", payload_bytes[:8])
+    if reserved != 0 or reserved1 != 0:
+        if strict:
+            raise ValidationError("Set VLAN Filter Control Command reserved fields must be zero")
+        if diagnostics is not None:
+            diagnostics.append("reserved command fields")
+    return SetVlanFilterCommand(
+        package_id=package_id,
+        channel_id=channel_id,
+        instance_id=instance_id,
+        vlan_id=vlan_id,
+        filter_index=filter_index,
+        enable=enable,
     )
 
 

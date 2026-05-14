@@ -26,6 +26,12 @@ class PacketType(IntEnum):
     SET_LINK_RESPONSE = 0x89
     GET_LINK_STATUS_COMMAND = 0x0A
     GET_LINK_STATUS_RESPONSE = 0x8A
+    SET_VLAN_FILTER_COMMAND = 0x0B
+    SET_VLAN_FILTER_RESPONSE = 0x8B
+    ENABLE_VLAN_COMMAND = 0x0C
+    ENABLE_VLAN_RESPONSE = 0x8C
+    DISABLE_VLAN_COMMAND = 0x0D
+    DISABLE_VLAN_RESPONSE = 0x8D
     GET_VERSION_ID_COMMAND = 0x15
     GET_VERSION_ID_RESPONSE = 0x95
     GET_CAPABILITIES_COMMAND = 0x16
@@ -238,6 +244,31 @@ class GetLinkStatusCommand:
 
 
 @dataclass(frozen=True)
+class SetVlanFilterCommand:
+    package_id: PackageId
+    channel_id: ChannelId
+    instance_id: InstanceId
+    vlan_id: int
+    filter_index: int
+    enable: int
+
+
+@dataclass(frozen=True)
+class EnableVlanCommand:
+    package_id: PackageId
+    channel_id: ChannelId
+    instance_id: InstanceId
+    mode: int
+
+
+@dataclass(frozen=True)
+class DisableVlanCommand:
+    package_id: PackageId
+    channel_id: ChannelId
+    instance_id: InstanceId
+
+
+@dataclass(frozen=True)
 class GetControllerPacketStatisticsCommand:
     package_id: PackageId
     channel_id: ChannelId
@@ -346,6 +377,30 @@ class GetLinkStatusResponse:
     link_status: LinkStatusFlags
     other_indications: int
     oem_link_status: int
+
+
+@dataclass(frozen=True)
+class SetVlanFilterResponse:
+    package_id: PackageId
+    channel_id: ChannelId
+    instance_id: InstanceId
+    response_result: ResponseResult
+
+
+@dataclass(frozen=True)
+class EnableVlanResponse:
+    package_id: PackageId
+    channel_id: ChannelId
+    instance_id: InstanceId
+    response_result: ResponseResult
+
+
+@dataclass(frozen=True)
+class DisableVlanResponse:
+    package_id: PackageId
+    channel_id: ChannelId
+    instance_id: InstanceId
+    response_result: ResponseResult
 
 
 @dataclass(frozen=True)
@@ -552,6 +607,9 @@ Payload = Union[
     DisableChannelNetworkTxCommand,
     AenEnableCommand,
     GetLinkStatusCommand,
+    SetVlanFilterCommand,
+    EnableVlanCommand,
+    DisableVlanCommand,
     GetControllerPacketStatisticsCommand,
     GetNcsiStatisticsCommand,
     GetVersionIdCommand,
@@ -566,6 +624,9 @@ Payload = Union[
     ResetChannelResponse,
     SetLinkResponse,
     GetLinkStatusResponse,
+    SetVlanFilterResponse,
+    EnableVlanResponse,
+    DisableVlanResponse,
     EnableChannelNetworkTxResponse,
     DisableChannelNetworkTxResponse,
     AenEnableResponse,

@@ -135,6 +135,49 @@ class CliTracerTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(result.stdout.strip(), expected_hex)
 
+    def test_cli_encodes_vlan_commands_and_responses_as_normalized_hex(self):
+        examples = [
+            (
+                ("set-vlan-filter", "--vlan-id", "0x1234", "--filter-index", "5", "--enable", "1"),
+                "0001002a0b22000800000000000000000000123400000501ffffdd76",
+            ),
+            (
+                ("enable-vlan", "--mode", "3"),
+                "0001002a0c220004000000000000000000000003fffff3ac",
+            ),
+            (
+                ("disable-vlan",),
+                "0001002a0d2200000000000000000000fffff2b3",
+            ),
+            (
+                ("set-vlan-filter-response", "--response-code", "1", "--reason-code", "2"),
+                "0001002a8b220004000000000000000000010002ffff74ac",
+            ),
+            (
+                ("enable-vlan-response", "--response-code", "1", "--reason-code", "2"),
+                "0001002a8c220004000000000000000000010002ffff73ac",
+            ),
+            (
+                ("disable-vlan-response", "--response-code", "1", "--reason-code", "2"),
+                "0001002a8d220004000000000000000000010002ffff72ac",
+            ),
+        ]
+        for command_args, expected_hex in examples:
+            with self.subTest(command=command_args[0]):
+                result = self.run_cli(
+                    "encode",
+                    *command_args,
+                    "--package-id",
+                    "1",
+                    "--channel-id",
+                    "2",
+                    "--instance-id",
+                    "42",
+                )
+
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stdout.strip(), expected_hex)
+
     def test_cli_encodes_statistics_commands_as_normalized_hex(self):
         examples = [
             (
@@ -477,6 +520,36 @@ class CliTracerTests(unittest.TestCase):
             "known_flags": ["link_status_change", "configuration_required", "host_driver_status_change"],
             "unknown_mask": 0x80000000,
         })
+
+    def test_cli_decodes_set_vlan_filter_command_as_json(self):
+        result = self.run_cli(
+            "decode",
+            "--hex",
+            "0001002a0b22000800000000000000000000123400000501ffffdd76",
+            "--json",
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        decoded = json.loads(result.stdout)
+        self.assertEqual(decoded["kind"], "control_command")
+        self.assertEqual(decoded["name"], "Set VLAN Filter")
+        self.assertEqual(decoded["vlan_id"], 0x1234)
+        self.assertEqual(decoded["filter_index"], 5)
+        self.assertEqual(decoded["enable"], 1)
+        self.assertTrue(decoded["wire_checksum"]["valid"])
+
+    def test_cli_decodes_enable_vlan_response_as_human_readable_output(self):
+        result = self.run_cli(
+            "decode",
+            "--hex",
+            "0001002a8c220004000000000000000000010002ffff73ac",
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Control Response: Enable VLAN", result.stdout)
+        self.assertIn("Response Code: 1", result.stdout)
+        self.assertIn("Reason Code: 2", result.stdout)
+        self.assertIn("Wire Checksum: 0xffff73ac (valid)", result.stdout)
 
     def test_cli_decodes_get_link_status_response_as_human_readable_output(self):
         result = self.run_cli(

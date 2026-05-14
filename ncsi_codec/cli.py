@@ -19,10 +19,14 @@ from .models import (
     DisableChannelNetworkTxCommand,
     DisableChannelNetworkTxResponse,
     DisableChannelResponse,
+    DisableVlanCommand,
+    DisableVlanResponse,
     EnableChannelCommand,
     EnableChannelNetworkTxCommand,
     EnableChannelNetworkTxResponse,
     EnableChannelResponse,
+    EnableVlanCommand,
+    EnableVlanResponse,
     GetCapabilitiesCommand,
     GetCapabilitiesResponse,
     GetControllerPacketStatisticsCommand,
@@ -52,6 +56,8 @@ from .models import (
     SelectPackageResponse,
     SetLinkCommand,
     SetLinkResponse,
+    SetVlanFilterCommand,
+    SetVlanFilterResponse,
 )
 
 
@@ -111,6 +117,33 @@ def _build_parser():
     set_link.add_argument("--oem-link-mode", type=_parse_int, required=True)
 
     _add_identifiers(encode_commands.add_parser("get-link-status"))
+
+    set_vlan_filter = encode_commands.add_parser("set-vlan-filter")
+    _add_identifiers(set_vlan_filter)
+    set_vlan_filter.add_argument("--vlan-id", type=_parse_int, required=True)
+    set_vlan_filter.add_argument("--filter-index", type=_parse_int, required=True)
+    set_vlan_filter.add_argument("--enable", type=_parse_int, required=True)
+
+    enable_vlan = encode_commands.add_parser("enable-vlan")
+    _add_identifiers(enable_vlan)
+    enable_vlan.add_argument("--mode", type=_parse_int, required=True)
+
+    _add_identifiers(encode_commands.add_parser("disable-vlan"))
+
+    set_vlan_filter_response = encode_commands.add_parser("set-vlan-filter-response")
+    _add_identifiers(set_vlan_filter_response)
+    set_vlan_filter_response.add_argument("--response-code", type=_parse_int, required=True)
+    set_vlan_filter_response.add_argument("--reason-code", type=_parse_int, required=True)
+
+    enable_vlan_response = encode_commands.add_parser("enable-vlan-response")
+    _add_identifiers(enable_vlan_response)
+    enable_vlan_response.add_argument("--response-code", type=_parse_int, required=True)
+    enable_vlan_response.add_argument("--reason-code", type=_parse_int, required=True)
+
+    disable_vlan_response = encode_commands.add_parser("disable-vlan-response")
+    _add_identifiers(disable_vlan_response)
+    disable_vlan_response.add_argument("--response-code", type=_parse_int, required=True)
+    disable_vlan_response.add_argument("--reason-code", type=_parse_int, required=True)
 
     get_version_id = encode_commands.add_parser("get-version-id")
     _add_identifiers(get_version_id)
@@ -274,6 +307,49 @@ def _run_encode(args):
             package_id=PackageId(args.package_id),
             channel_id=ChannelId(args.channel_id),
             instance_id=InstanceId(args.instance_id),
+        )
+    elif args.command == "set-vlan-filter":
+        payload = SetVlanFilterCommand(
+            package_id=PackageId(args.package_id),
+            channel_id=ChannelId(args.channel_id),
+            instance_id=InstanceId(args.instance_id),
+            vlan_id=args.vlan_id,
+            filter_index=args.filter_index,
+            enable=args.enable,
+        )
+    elif args.command == "enable-vlan":
+        payload = EnableVlanCommand(
+            package_id=PackageId(args.package_id),
+            channel_id=ChannelId(args.channel_id),
+            instance_id=InstanceId(args.instance_id),
+            mode=args.mode,
+        )
+    elif args.command == "disable-vlan":
+        payload = DisableVlanCommand(
+            package_id=PackageId(args.package_id),
+            channel_id=ChannelId(args.channel_id),
+            instance_id=InstanceId(args.instance_id),
+        )
+    elif args.command == "set-vlan-filter-response":
+        payload = SetVlanFilterResponse(
+            package_id=PackageId(args.package_id),
+            channel_id=ChannelId(args.channel_id),
+            instance_id=InstanceId(args.instance_id),
+            response_result=ResponseResult(args.response_code, args.reason_code),
+        )
+    elif args.command == "enable-vlan-response":
+        payload = EnableVlanResponse(
+            package_id=PackageId(args.package_id),
+            channel_id=ChannelId(args.channel_id),
+            instance_id=InstanceId(args.instance_id),
+            response_result=ResponseResult(args.response_code, args.reason_code),
+        )
+    elif args.command == "disable-vlan-response":
+        payload = DisableVlanResponse(
+            package_id=PackageId(args.package_id),
+            channel_id=ChannelId(args.channel_id),
+            instance_id=InstanceId(args.instance_id),
+            response_result=ResponseResult(args.response_code, args.reason_code),
         )
     elif args.command == "get-version-id":
         payload = GetVersionIdCommand(
@@ -486,6 +562,20 @@ def _decoded_to_json_dict(decoded):
         )
     elif isinstance(payload, GetLinkStatusCommand):
         result.update({"kind": "control_command", "name": "Get Link Status"})
+    elif isinstance(payload, SetVlanFilterCommand):
+        result.update(
+            {
+                "kind": "control_command",
+                "name": "Set VLAN Filter",
+                "vlan_id": payload.vlan_id,
+                "filter_index": payload.filter_index,
+                "enable": payload.enable,
+            }
+        )
+    elif isinstance(payload, EnableVlanCommand):
+        result.update({"kind": "control_command", "name": "Enable VLAN", "mode": payload.mode})
+    elif isinstance(payload, DisableVlanCommand):
+        result.update({"kind": "control_command", "name": "Disable VLAN"})
     elif isinstance(payload, EnableChannelNetworkTxCommand):
         result.update({"kind": "control_command", "name": "Enable Channel Network TX"})
     elif isinstance(payload, DisableChannelNetworkTxCommand):
@@ -587,6 +677,17 @@ def _decoded_to_json_dict(decoded):
                 "link_status": _bitfield_to_json(payload.link_status),
                 "other_indications": payload.other_indications,
                 "oem_link_status": payload.oem_link_status,
+            }
+        )
+    elif isinstance(payload, _VLAN_RESPONSE_MODELS):
+        result.update(
+            {
+                "kind": "control_response",
+                "name": _VLAN_NAMES[type(payload)],
+                "response_result": {
+                    "code": payload.response_result.code,
+                    "reason": payload.response_result.reason,
+                },
             }
         )
     elif isinstance(payload, GetControllerPacketStatisticsResponse):
@@ -701,6 +802,12 @@ def _decoded_to_human_text(decoded):
         lines.append("Control Command: Set Link")
     elif isinstance(payload, GetLinkStatusCommand):
         lines.append("Control Command: Get Link Status")
+    elif isinstance(payload, SetVlanFilterCommand):
+        lines.append("Control Command: Set VLAN Filter")
+    elif isinstance(payload, EnableVlanCommand):
+        lines.append("Control Command: Enable VLAN")
+    elif isinstance(payload, DisableVlanCommand):
+        lines.append("Control Command: Disable VLAN")
     elif isinstance(payload, EnableChannelNetworkTxCommand):
         lines.append("Control Command: Enable Channel Network TX")
     elif isinstance(payload, DisableChannelNetworkTxCommand):
@@ -717,6 +824,8 @@ def _decoded_to_human_text(decoded):
         lines.append("Control Response: Get Parameters")
     elif isinstance(payload, GetLinkStatusResponse):
         lines.append("Control Response: Get Link Status")
+    elif isinstance(payload, _VLAN_RESPONSE_MODELS):
+        lines.append("Control Response: %s" % _VLAN_NAMES[type(payload)])
     elif isinstance(payload, GetControllerPacketStatisticsResponse):
         lines.append("Control Response: Get Controller Packet Statistics")
     elif isinstance(payload, GetNcsiStatisticsResponse):
@@ -769,6 +878,16 @@ def _decoded_to_human_text(decoded):
                 "OEM Link Mode: 0x%08x" % payload.oem_link_mode,
             ]
         )
+    elif isinstance(payload, SetVlanFilterCommand):
+        lines.extend(
+            [
+                "VLAN ID: 0x%04x" % payload.vlan_id,
+                "Filter Index: %d" % payload.filter_index,
+                "Enable: %d" % payload.enable,
+            ]
+        )
+    elif isinstance(payload, EnableVlanCommand):
+        lines.append("VLAN Mode: %d" % payload.mode)
     elif isinstance(payload, AenEnableCommand):
         lines.extend(
             [
@@ -819,6 +938,13 @@ def _decoded_to_human_text(decoded):
                 "Unknown Link Status Mask: 0x%08x" % payload.link_status.unknown_mask,
                 "Other Indications: 0x%08x" % payload.other_indications,
                 "OEM Link Status: 0x%08x" % payload.oem_link_status,
+            ]
+        )
+    elif isinstance(payload, _VLAN_RESPONSE_MODELS):
+        lines.extend(
+            [
+                "Response Code: %d" % payload.response_result.code,
+                "Reason Code: %d" % payload.response_result.reason,
             ]
         )
     elif isinstance(payload, GetControllerPacketStatisticsResponse):
@@ -980,6 +1106,18 @@ _LINK_SIMPLE_RESPONSE_MODELS = (
     EnableChannelNetworkTxResponse,
     DisableChannelNetworkTxResponse,
     AenEnableResponse,
+)
+
+_VLAN_NAMES = {
+    SetVlanFilterResponse: "Set VLAN Filter",
+    EnableVlanResponse: "Enable VLAN",
+    DisableVlanResponse: "Disable VLAN",
+}
+
+_VLAN_RESPONSE_MODELS = (
+    SetVlanFilterResponse,
+    EnableVlanResponse,
+    DisableVlanResponse,
 )
 
 _CONTROLLER_STATISTICS_FIELDS = (
