@@ -210,6 +210,39 @@ class PackagingAndDocsTests(unittest.TestCase):
         self.assertNotIn("Python API support", reference)
         self.assertNotIn("CLI support", reference)
 
+    def test_protocol_reference_documents_aen_oem_and_opaque_standard_boundaries(self):
+        reference = pathlib.Path("docs/ncsi-protocol-reference.md").read_text(encoding="utf-8")
+
+        self.assertIn("## Asynchronous Event Notification Reference", reference)
+        self.assertIn("standard AEN taxonomy", reference)
+        self.assertIn("separate from the repository's current Modeled AEN Set", reference)
+        self.assertIn("| AEN Type | Asynchronous Event Notification | Description |", reference)
+        for aen_type, name in (
+            ("0x00", "Link Status Change"),
+            ("0x01", "Configuration Required"),
+            ("0x02", "Host Network Controller Driver Status Change"),
+        ):
+            self.assertIn("| `%s` | `%s` |" % (aen_type, name), reference)
+        self.assertIn("AEN payloads use packet type `0xFF`", reference)
+        self.assertIn("shared AEN payload shape", reference)
+        self.assertIn("Per-event ASCII field diagrams", reference)
+        self.assertIn("AEN field layouts are reserved for incremental completion", reference)
+
+        self.assertIn("## OEM Extension and OEM Envelope", reference)
+        self.assertIn("OEM Extension", reference)
+        self.assertIn("OEM Envelope", reference)
+        self.assertIn("IANA Enterprise Number", reference)
+        self.assertIn("24-bit", reference)
+        self.assertIn("vendor-specific bytes remain uninterpreted", reference)
+        self.assertIn("Raw Body", reference)
+
+        self.assertIn("## Opaque Standard Body Messages", reference)
+        self.assertIn("PLDM-over-NC-SI-over-RBT", reference)
+        self.assertIn("standard NC-SI messages", reference)
+        self.assertIn("Opaque Standard Body", reference)
+        self.assertIn("not parsed as PLDM protocol semantics", reference)
+        self.assertIn("not Raw Body fallback", reference)
+
 
 if __name__ == "__main__":
     unittest.main()

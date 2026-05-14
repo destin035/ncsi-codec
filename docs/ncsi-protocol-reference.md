@@ -207,3 +207,53 @@ Field layouts for PLDM-over-NC-SI-over-RBT standard envelopes are to be filled i
 ### MC MAC Address Messages
 
 Field layouts for management-controller MAC address messages are to be filled incrementally from the Target Specification and must use ASCII byte-layout diagrams.
+
+## Asynchronous Event Notification Reference
+
+An Asynchronous Event Notification is an NC-SI Payload sent by an NC-SI device without a matching Control Command. AEN payloads use packet type `0xFF` in the common NC-SI header and carry an AEN Type inside the Payload Body.
+
+The table below is the standard AEN taxonomy from the Target Specification, separate from the repository's current Modeled AEN Set. The taxonomy is protocol fact; the Modeled AEN Set is an implementation-support concept used elsewhere in this repository.
+
+| AEN Type | Asynchronous Event Notification | Description |
+| --- | --- | --- |
+| `0x00` | `Link Status Change` | Reports a link-state change and related link-status information for a channel. |
+| `0x01` | `Configuration Required` | Reports that the management controller should perform or refresh channel configuration. |
+| `0x02` | `Host Network Controller Driver Status Change` | Reports a change in host network controller driver readiness. |
+
+The shared AEN payload shape starts with three reserved octets and one AEN Type octet, followed by event-specific fields. The Payload Length includes the reserved octets, AEN Type, and event-specific fields; it does not include checksum-alignment padding or the Wire Checksum.
+
+```text
+ 0                   1                   2                   3
+ 0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+|     NC-SI common header with Packet Type 0xFF                 |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+|                    Reserved                   |   AEN Type    |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+|                                                               |
+~                    Event-specific fields                      ~
+|                                                               |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+|                 0-3 octets of zero padding                    |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+|                         Wire Checksum                         |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+```
+
+AEN field layouts are reserved for incremental completion. Per-event ASCII field diagrams should be added under this section as each event body is described in detail.
+
+## OEM Extension and OEM Envelope
+
+An OEM Extension is a vendor-specific NC-SI payload interpretation outside the Target Specification's standard command-specific bodies, but still carried in NC-SI wire format. The standard `OEM` Control Command and Control Response opcodes identify an OEM Envelope before any vendor-specific bytes.
+
+The OEM Envelope carries an IANA Enterprise Number. In this project language, the IANA Enterprise Number is a 24-bit vendor identifier; when represented in the standard OEM envelope field, the remaining high-order octet is reserved by the envelope format.
+
+Bytes after the OEM Envelope belong to the OEM Extension. Those vendor-specific bytes remain uninterpreted by this reference. In domain terms, they are preserved as Raw Body data rather than being treated as standard command-specific fields.
+
+## Opaque Standard Body Messages
+
+PLDM-over-NC-SI-over-RBT messages are standard NC-SI messages, not OEM Extension messages and not unknown payloads. The standard message identities in this family are `PLDM Request over NC-SI over RBT`, `Query Pending NC PLDM Request`, and `Send NC PLDM Reply`.
+
+The nested PLDM bytes carried by those messages are Opaque Standard Body data. They remain part of a recognized standard Control Command or Control Response, but nested PLDM bytes are not parsed as PLDM protocol semantics.
+
+Opaque Standard Body is not Raw Body fallback. Raw Body is for uninterpreted bytes in unknown, future, malformed, or explicitly unmodeled payload bodies; Opaque Standard Body is for standards-defined NC-SI bodies whose nested protocol data is deliberately preserved without becoming a PLDM codec.
