@@ -704,8 +704,11 @@ class GetMcMacAddressResponse:
     channel_id: ChannelId
     instance_id: InstanceId
     response_result: ResponseResult
-    address_count: int
     mac_addresses: Tuple[bytes, ...]
+
+    @property
+    def address_count(self):
+        return len(self.mac_addresses)
 
 
 @dataclass(frozen=True)
@@ -780,9 +783,7 @@ class GetParametersResponse:
     channel_id: ChannelId
     instance_id: InstanceId
     response_result: ResponseResult
-    mac_address_count: int
     mac_address_enable_flags: int
-    vlan_tag_count: int
     vlan_tag_enable_flags: int
     link_mode: int
     broadcast_filter_mode: int
@@ -792,6 +793,14 @@ class GetParametersResponse:
     aen_control_mode: int
     mac_addresses: Tuple[bytes, ...]
     vlan_tags: Tuple[int, ...]
+
+    @property
+    def mac_address_count(self):
+        return len(self.mac_addresses)
+
+    @property
+    def vlan_tag_count(self):
+        return len(self.vlan_tags)
 
 
 @dataclass(frozen=True)

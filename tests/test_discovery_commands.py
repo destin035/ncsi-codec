@@ -1,12 +1,12 @@
 import unittest
 
-from ncsi_codec import ChannelId, InstanceId, PackageId, decode_payload, encode_payload
-from ncsi_codec.errors import EncodeError
+from ncsi_codec import ChannelId, InstanceId, PackageId, ValidationError, decode_payload, encode_payload
 from ncsi_codec.models import (
     GetCapabilitiesCommand,
     GetCapabilitiesResponse,
     GetParametersCommand,
     GetParametersResponse,
+    RawPayload,
     ResponseResult,
 )
 
@@ -86,9 +86,7 @@ class DiscoveryCommandsTests(unittest.TestCase):
             channel_id=ChannelId(2),
             instance_id=InstanceId(42),
             response_result=ResponseResult(code=0, reason=0),
-            mac_address_count=1,
             mac_address_enable_flags=0xA5,
-            vlan_tag_count=1,
             vlan_tag_enable_flags=0x0003,
             link_mode=0x00010001,
             broadcast_filter_mode=0x00010203,
@@ -118,9 +116,7 @@ class DiscoveryCommandsTests(unittest.TestCase):
             channel_id=ChannelId(2),
             instance_id=InstanceId(42),
             response_result=ResponseResult(code=0, reason=0),
-            mac_address_count=2,
             mac_address_enable_flags=0xA5,
-            vlan_tag_count=2,
             vlan_tag_enable_flags=0x0003,
             link_mode=0x00010001,
             broadcast_filter_mode=0x00010203,
@@ -154,9 +150,7 @@ class DiscoveryCommandsTests(unittest.TestCase):
             channel_id=ChannelId(2),
             instance_id=InstanceId(42),
             response_result=ResponseResult(code=0, reason=0),
-            mac_address_count=0,
             mac_address_enable_flags=0,
-            vlan_tag_count=0,
             vlan_tag_enable_flags=0,
             link_mode=0,
             broadcast_filter_mode=0,
@@ -180,15 +174,13 @@ class DiscoveryCommandsTests(unittest.TestCase):
         self.assertEqual(decoded.payload, response)
         self.assertTrue(decoded.wire_checksum.valid)
 
-    def test_get_parameters_response_rejects_count_list_mismatches(self):
+    def test_get_parameters_response_derives_counts_from_lists(self):
         response = GetParametersResponse(
             package_id=PackageId(1),
             channel_id=ChannelId(2),
             instance_id=InstanceId(42),
             response_result=ResponseResult(code=0, reason=0),
-            mac_address_count=2,
             mac_address_enable_flags=0,
-            vlan_tag_count=1,
             vlan_tag_enable_flags=0,
             link_mode=0,
             broadcast_filter_mode=0,
@@ -200,8 +192,11 @@ class DiscoveryCommandsTests(unittest.TestCase):
             vlan_tags=(0x1234,),
         )
 
-        with self.assertRaises(EncodeError):
-            encode_payload(response)
+        encoded = encode_payload(response)
+
+        self.assertEqual(encoded[20], 1)
+        self.assertEqual(encoded[24], 1)
+        self.assertEqual(decode_payload(encoded).payload, response)
 
     def test_get_parameters_failed_response_decodes_as_protocol_data(self):
         decoded = decode_payload(
@@ -215,6 +210,32 @@ class DiscoveryCommandsTests(unittest.TestCase):
         self.assertIsInstance(decoded.payload, GetParametersResponse)
         self.assertEqual(decoded.payload.response_result, ResponseResult(code=1, reason=0x7FFF))
         self.assertTrue(decoded.wire_checksum.valid)
+
+    def test_lenient_decode_reports_get_parameters_observed_count_mismatch(self):
+        malformed = encode_payload(
+            RawPayload(
+                package_id=PackageId(1),
+                channel_id=ChannelId(2),
+                instance_id=InstanceId(42),
+                packet_type=0x97,
+                name="Get Parameters",
+                response_result=ResponseResult(code=0, reason=0),
+                raw_body=bytes.fromhex(
+                    "020000a5010000030001000100010203"
+                    "0400000105060000000000090a0b0c0d0e0f1234"
+                ),
+            )
+        )
+
+        with self.assertRaises(ValidationError):
+            decode_payload(malformed)
+
+        decoded = decode_payload(malformed, strict=False)
+
+        self.assertIsInstance(decoded.payload, GetParametersResponse)
+        self.assertEqual(decoded.diagnostics, ("list count fields do not match body length",))
+        self.assertEqual(decoded.payload.mac_addresses, (b"\x0a\x0b\x0c\x0d\x0e\x0f",))
+        self.assertEqual(decoded.payload.vlan_tags, ())
 
 
 if __name__ == "__main__":

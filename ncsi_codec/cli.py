@@ -151,23 +151,6 @@ def _build_parser():
     get_parameters = encode_commands.add_parser("get-parameters")
     _add_identifiers(get_parameters)
 
-    get_parameters_response = encode_commands.add_parser("get-parameters-response")
-    _add_identifiers(get_parameters_response)
-    get_parameters_response.add_argument("--response-code", type=_parse_int, required=True)
-    get_parameters_response.add_argument("--reason-code", type=_parse_int, required=True)
-    get_parameters_response.add_argument("--mac-address-count", type=_parse_int, required=True)
-    get_parameters_response.add_argument("--mac-address-enable-flags", type=_parse_int, required=True)
-    get_parameters_response.add_argument("--vlan-tag-count", type=_parse_int, required=True)
-    get_parameters_response.add_argument("--vlan-tag-enable-flags", type=_parse_int, required=True)
-    get_parameters_response.add_argument("--link-mode", type=_parse_int, required=True)
-    get_parameters_response.add_argument("--broadcast-filter-mode", type=_parse_int, required=True)
-    get_parameters_response.add_argument("--valid-modes", type=_parse_int, required=True)
-    get_parameters_response.add_argument("--vlan-mode", type=_parse_int, required=True)
-    get_parameters_response.add_argument("--flow-control-mode", type=_parse_int, required=True)
-    get_parameters_response.add_argument("--aen-control-mode", type=_parse_int, required=True)
-    get_parameters_response.add_argument("--mac-address", action="append", default=[])
-    get_parameters_response.add_argument("--vlan-tag", type=_parse_int, action="append", default=[])
-
     _add_identifiers(encode_commands.add_parser("get-package-status"))
     _add_identifiers(encode_commands.add_parser("get-package-uuid"))
     _add_identifiers(encode_commands.add_parser("get-mc-mac-address"))
@@ -183,13 +166,6 @@ def _build_parser():
     get_package_uuid_response.add_argument("--response-code", type=_parse_int, required=True)
     get_package_uuid_response.add_argument("--reason-code", type=_parse_int, required=True)
     get_package_uuid_response.add_argument("--uuid", required=True)
-
-    get_mc_mac_address_response = encode_commands.add_parser("get-mc-mac-address-response")
-    _add_identifiers(get_mc_mac_address_response)
-    get_mc_mac_address_response.add_argument("--response-code", type=_parse_int, required=True)
-    get_mc_mac_address_response.add_argument("--reason-code", type=_parse_int, required=True)
-    get_mc_mac_address_response.add_argument("--address-count", type=_parse_int, required=True)
-    get_mc_mac_address_response.add_argument("--mac-address", action="append", default=[])
 
     pldm_request = encode_commands.add_parser("pldm-request-over-ncsi-over-rbt")
     _add_identifiers(pldm_request)
@@ -304,7 +280,10 @@ def _add_descriptor_encode_parser(commands, descriptor):
     _add_identifiers(command)
     for parameter in descriptor.encode_parameters:
         value_type = _descriptor_parameter_type(parameter)
-        command.add_argument(parameter.option, dest=parameter.dest, type=value_type, required=True)
+        if parameter.repeated:
+            command.add_argument(parameter.option, dest=parameter.dest, type=value_type, action="append", default=[])
+        else:
+            command.add_argument(parameter.option, dest=parameter.dest, type=value_type, required=True)
 
 
 def _descriptor_parameter_type(parameter):
@@ -557,25 +536,6 @@ def _run_encode(args):
             channel_id=ChannelId(args.channel_id),
             instance_id=InstanceId(args.instance_id),
         )
-    elif args.command == "get-parameters-response":
-        payload = GetParametersResponse(
-            package_id=PackageId(args.package_id),
-            channel_id=ChannelId(args.channel_id),
-            instance_id=InstanceId(args.instance_id),
-            response_result=ResponseResult(args.response_code, args.reason_code),
-            mac_address_count=args.mac_address_count,
-            mac_address_enable_flags=args.mac_address_enable_flags,
-            vlan_tag_count=args.vlan_tag_count,
-            vlan_tag_enable_flags=args.vlan_tag_enable_flags,
-            link_mode=args.link_mode,
-            broadcast_filter_mode=args.broadcast_filter_mode,
-            valid_modes=args.valid_modes,
-            vlan_mode=args.vlan_mode,
-            flow_control_mode=args.flow_control_mode,
-            aen_control_mode=args.aen_control_mode,
-            mac_addresses=tuple(_parse_mac_address(value) for value in args.mac_address),
-            vlan_tags=tuple(args.vlan_tag),
-        )
     elif args.command == "get-package-status":
         payload = GetPackageStatusCommand(
             package_id=PackageId(args.package_id),
@@ -609,15 +569,6 @@ def _run_encode(args):
             instance_id=InstanceId(args.instance_id),
             response_result=ResponseResult(args.response_code, args.reason_code),
             uuid=_parse_uuid(args.uuid),
-        )
-    elif args.command == "get-mc-mac-address-response":
-        payload = GetMcMacAddressResponse(
-            package_id=PackageId(args.package_id),
-            channel_id=ChannelId(args.channel_id),
-            instance_id=InstanceId(args.instance_id),
-            response_result=ResponseResult(args.response_code, args.reason_code),
-            address_count=args.address_count,
-            mac_addresses=tuple(_parse_mac_address(value) for value in args.mac_address),
         )
     elif args.command == "pldm-request-over-ncsi-over-rbt":
         payload = PldmRequestOverNcsiOverRbtCommand(
@@ -758,6 +709,8 @@ def _payload_from_descriptor_args(descriptor, args):
 
 
 def _descriptor_argument_value(parameter, value):
+    if parameter.repeated:
+        value = tuple(value)
     if parameter.wrapper is not None:
         return parameter.wrapper(value)
     return value

@@ -199,8 +199,6 @@ def encode_payload(payload, *, checksum_override=None):
         return _encode_get_package_status_response(payload, checksum_override)
     if isinstance(payload, GetCapabilitiesResponse):
         return _encode_get_capabilities_response(payload, checksum_override)
-    if isinstance(payload, GetParametersResponse):
-        return _encode_get_parameters_response(payload, checksum_override)
     if isinstance(payload, OemControlResponse):
         return _encode_oem_control_response(payload, checksum_override)
     if isinstance(payload, PldmRequestOverNcsiOverRbtResponse):
@@ -212,8 +210,6 @@ def encode_payload(payload, *, checksum_override=None):
         )
     if isinstance(payload, GetPackageUuidResponse):
         return _encode_get_package_uuid_response(payload, checksum_override)
-    if isinstance(payload, GetMcMacAddressResponse):
-        return _encode_get_mc_mac_address_response(payload, checksum_override)
     if isinstance(payload, QueryPendingNcPldmRequestResponse):
         return _encode_opaque_standard_body_response(
             payload,
@@ -504,8 +500,6 @@ def decode_payload(data, *, strict=True):
         payload = _decode_get_package_status_response(package_id, channel_id, instance_id, payload_bytes)
     elif packet_type == PacketType.GET_CAPABILITIES_RESPONSE:
         payload = _decode_get_capabilities_response(package_id, channel_id, instance_id, payload_bytes)
-    elif packet_type == PacketType.GET_PARAMETERS_RESPONSE:
-        payload = _decode_get_parameters_response(package_id, channel_id, instance_id, payload_bytes)
     elif packet_type == PacketType.OEM_RESPONSE:
         payload = _decode_oem_control_response(package_id, channel_id, instance_id, payload_bytes)
     elif packet_type == PacketType.PLDM_REQUEST_OVER_NCSI_OVER_RBT_RESPONSE:
@@ -520,8 +514,6 @@ def decode_payload(data, *, strict=True):
         )
     elif packet_type == PacketType.GET_PACKAGE_UUID_RESPONSE:
         payload = _decode_get_package_uuid_response(package_id, channel_id, instance_id, payload_bytes)
-    elif packet_type == PacketType.GET_MC_MAC_ADDRESS_RESPONSE:
-        payload = _decode_get_mc_mac_address_response(package_id, channel_id, instance_id, payload_bytes)
     elif packet_type == PacketType.QUERY_PENDING_NC_PLDM_REQUEST_RESPONSE:
         payload = _decode_opaque_standard_body_response(
             QueryPendingNcPldmRequestResponse,
@@ -763,41 +755,6 @@ def _encode_get_package_status_response(response, checksum_override):
     return _append_checksum(header, body, checksum_override)
 
 
-def _encode_get_parameters_response(response, checksum_override):
-    if response.mac_address_count != len(response.mac_addresses):
-        raise EncodeError("mac_address_count must match mac_addresses length")
-    if response.vlan_tag_count != len(response.vlan_tags):
-        raise EncodeError("vlan_tag_count must match vlan_tags length")
-    for mac_address in response.mac_addresses:
-        if len(mac_address) != 6:
-            raise EncodeError("MAC address entries must be exactly 6 bytes")
-    body = pack(
-        "!HHB2xBBxHIIIBB2xI",
-        response.response_result.code,
-        response.response_result.reason,
-        response.mac_address_count,
-        response.mac_address_enable_flags,
-        response.vlan_tag_count,
-        response.vlan_tag_enable_flags,
-        response.link_mode,
-        response.broadcast_filter_mode,
-        response.valid_modes,
-        response.vlan_mode,
-        response.flow_control_mode,
-        response.aen_control_mode,
-    )
-    body += b"".join(response.mac_addresses)
-    body += pack("!" + "H" * len(response.vlan_tags), *response.vlan_tags)
-    header = _build_header(
-        response.instance_id,
-        PacketType.GET_PARAMETERS_RESPONSE,
-        response.package_id,
-        response.channel_id,
-        len(body),
-    )
-    return _append_checksum(header, body, checksum_override)
-
-
 def _encode_raw_payload(payload, checksum_override):
     packet_type = _validate_byte("packet_type", payload.packet_type)
     body = payload.raw_body
@@ -892,28 +849,6 @@ def _encode_get_package_uuid_response(response, checksum_override):
     header = _build_header(
         response.instance_id,
         PacketType.GET_PACKAGE_UUID_RESPONSE,
-        response.package_id,
-        response.channel_id,
-        len(body),
-    )
-    return _append_checksum(header, body, checksum_override)
-
-
-def _encode_get_mc_mac_address_response(response, checksum_override):
-    if response.address_count != len(response.mac_addresses):
-        raise EncodeError("address_count must match mac_addresses length")
-    for mac_address in response.mac_addresses:
-        if len(mac_address) != 6:
-            raise EncodeError("MAC address entries must be exactly 6 bytes")
-    body = pack(
-        "!HHB3x",
-        response.response_result.code,
-        response.response_result.reason,
-        response.address_count,
-    ) + b"".join(response.mac_addresses)
-    header = _build_header(
-        response.instance_id,
-        PacketType.GET_MC_MAC_ADDRESS_RESPONSE,
         response.package_id,
         response.channel_id,
         len(body),
@@ -1035,30 +970,6 @@ def _decode_get_package_uuid_response(package_id, channel_id, instance_id, paylo
         instance_id=instance_id,
         response_result=ResponseResult(response_code, reason_code),
         uuid=payload_bytes[4:20],
-    )
-
-
-def _decode_get_mc_mac_address_response(package_id, channel_id, instance_id, payload_bytes):
-    if len(payload_bytes) < 8:
-        raise ValidationError("Get MC MAC Address Control Response payload must be at least 8 bytes")
-    response_code, reason_code, address_count = unpack("!HHB", payload_bytes[:5])
-    if payload_bytes[5:8] != b"\x00\x00\x00":
-        raise ValidationError("Get MC MAC Address Control Response reserved fields must be zero")
-    expected_length = 8 + address_count * 6
-    if len(payload_bytes) != expected_length:
-        raise ValidationError("Get MC MAC Address Control Response payload length does not match address count")
-    mac_address_bytes = payload_bytes[8:]
-    mac_addresses = tuple(
-        mac_address_bytes[index : index + 6]
-        for index in range(0, len(mac_address_bytes), 6)
-    )
-    return GetMcMacAddressResponse(
-        package_id=package_id,
-        channel_id=channel_id,
-        instance_id=instance_id,
-        response_result=ResponseResult(response_code, reason_code),
-        address_count=address_count,
-        mac_addresses=mac_addresses,
     )
 
 
@@ -1287,57 +1198,6 @@ def _decode_get_package_status_response(package_id, channel_id, instance_id, pay
     )
 
 
-def _decode_get_parameters_response(package_id, channel_id, instance_id, payload_bytes):
-    fixed_length = 32
-    if len(payload_bytes) < fixed_length:
-        raise ValidationError("Get Parameters Control Response payload must be at least 32 bytes")
-    (
-        response_code,
-        reason_code,
-        mac_address_count,
-        mac_address_enable_flags,
-        vlan_tag_count,
-        vlan_tag_enable_flags,
-        link_mode,
-        broadcast_filter_mode,
-        valid_modes,
-        vlan_mode,
-        flow_control_mode,
-        aen_control_mode,
-    ) = unpack("!HHB2xBBxHIIIBB2xI", payload_bytes[:fixed_length])
-    list_length = mac_address_count * 6 + vlan_tag_count * 2
-    if len(payload_bytes) != fixed_length + list_length:
-        raise ValidationError("Get Parameters Control Response payload length does not match list counts")
-    list_bytes = payload_bytes[fixed_length:]
-    mac_addresses = tuple(
-        list_bytes[index : index + 6]
-        for index in range(0, mac_address_count * 6, 6)
-    )
-    vlan_offset = mac_address_count * 6
-    vlan_tags = tuple(
-        unpack("!H", list_bytes[index : index + 2])[0]
-        for index in range(vlan_offset, vlan_offset + vlan_tag_count * 2, 2)
-    )
-    return GetParametersResponse(
-        package_id=package_id,
-        channel_id=channel_id,
-        instance_id=instance_id,
-        response_result=ResponseResult(response_code, reason_code),
-        mac_address_count=mac_address_count,
-        mac_address_enable_flags=mac_address_enable_flags,
-        vlan_tag_count=vlan_tag_count,
-        vlan_tag_enable_flags=vlan_tag_enable_flags,
-        link_mode=link_mode,
-        broadcast_filter_mode=broadcast_filter_mode,
-        valid_modes=valid_modes,
-        vlan_mode=vlan_mode,
-        flow_control_mode=flow_control_mode,
-        aen_control_mode=aen_control_mode,
-        mac_addresses=mac_addresses,
-        vlan_tags=vlan_tags,
-    )
-
-
 def _build_header(instance_id, packet_type, package_id, channel_id, payload_length):
     channel_byte = (package_id.value << 5) | channel_id.value
     return pack(
@@ -1387,4 +1247,3 @@ def _calculate_checksum(data):
 
 def _align4(value):
     return (value + 3) & ~3
-

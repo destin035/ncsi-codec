@@ -23,6 +23,8 @@ from ncsi_codec.models import (
     GetNcsiPassThroughStatisticsResponse,
     GetNcsiStatisticsCommand,
     GetNcsiStatisticsResponse,
+    GetMcMacAddressResponse,
+    GetParametersResponse,
     GetVersionIdCommand,
     GetVersionIdResponse,
     LinkStatusFlags,
@@ -628,6 +630,138 @@ class PayloadDescriptorTests(unittest.TestCase):
                     tuple(parameter.option for parameter in descriptor.encode_parameters[2:]),
                     tuple("--" + field.replace("_", "-") for field, _width, _label in counters),
                 )
+
+    def test_get_parameters_response_descriptor_derives_counts_from_list_fields(self):
+        descriptor = descriptor_for_model(GetParametersResponse)
+        response = GetParametersResponse(
+            package_id=PackageId(1),
+            channel_id=ChannelId(2),
+            instance_id=InstanceId(42),
+            response_result=ResponseResult(code=0, reason=0),
+            mac_address_enable_flags=0xA5,
+            vlan_tag_enable_flags=0x0003,
+            link_mode=0x00010001,
+            broadcast_filter_mode=0x00010203,
+            valid_modes=0x04000001,
+            vlan_mode=5,
+            flow_control_mode=6,
+            aen_control_mode=0x00000009,
+            mac_addresses=(
+                b"\x0a\x0b\x0c\x0d\x0e\x0f",
+                b"\x1a\x1b\x1c\x1d\x1e\x1f",
+            ),
+            vlan_tags=(0x1234, 0x5678),
+        )
+
+        self.assertEqual(descriptor.name, "Get Parameters")
+        self.assertEqual(descriptor.cli_name, "get-parameters-response")
+        self.assertEqual(descriptor.body_length, 32)
+        self.assertEqual(
+            tuple((field.name, field.width, field.reserved, field.repeated) for field in descriptor.body_fields),
+            (
+                ("response_code", 2, False, False),
+                ("reason_code", 2, False, False),
+                ("mac_address_count", 1, False, False),
+                ("reserved", 2, True, False),
+                ("mac_address_enable_flags", 1, False, False),
+                ("vlan_tag_count", 1, False, False),
+                ("reserved", 1, True, False),
+                ("vlan_tag_enable_flags", 2, False, False),
+                ("link_mode", 4, False, False),
+                ("broadcast_filter_mode", 4, False, False),
+                ("valid_modes", 4, False, False),
+                ("vlan_mode", 1, False, False),
+                ("flow_control_mode", 1, False, False),
+                ("reserved", 2, True, False),
+                ("aen_control_mode", 4, False, False),
+                ("mac_addresses", 6, False, True),
+                ("vlan_tags", 2, False, True),
+            ),
+        )
+        self.assertEqual(
+            tuple(parameter.option for parameter in descriptor.encode_parameters),
+            (
+                "--response-code",
+                "--reason-code",
+                "--mac-address-enable-flags",
+                "--vlan-tag-enable-flags",
+                "--link-mode",
+                "--broadcast-filter-mode",
+                "--valid-modes",
+                "--vlan-mode",
+                "--flow-control-mode",
+                "--aen-control-mode",
+                "--mac-address",
+                "--vlan-tag",
+            ),
+        )
+        self.assertEqual(
+            descriptor.encode_body(response).hex(),
+            "00000000020000a5020000030001000100010203"
+            "0400000105060000000000090a0b0c0d0e0f"
+            "1a1b1c1d1e1f12345678",
+        )
+
+    def test_get_parameters_response_descriptor_validates_observed_count_fields_on_decode(self):
+        descriptor = descriptor_for_model(GetParametersResponse)
+        body = bytes.fromhex(
+            "00000000020000a5010000030001000100010203"
+            "0400000105060000000000090a0b0c0d0e0f1234"
+        )
+
+        with self.assertRaises(ValidationError):
+            descriptor.decode_body(PackageId(1), ChannelId(2), InstanceId(42), body)
+
+        diagnostics = []
+        decoded = descriptor.decode_body(
+            PackageId(1),
+            ChannelId(2),
+            InstanceId(42),
+            body,
+            strict=False,
+            diagnostics=diagnostics,
+        )
+
+        self.assertEqual(diagnostics, ["list count fields do not match body length"])
+        self.assertEqual(decoded.mac_address_count, 1)
+        self.assertEqual(decoded.vlan_tag_count, 0)
+        self.assertEqual(decoded.mac_addresses, (b"\x0a\x0b\x0c\x0d\x0e\x0f",))
+        self.assertEqual(decoded.vlan_tags, ())
+
+    def test_get_mc_mac_address_response_descriptor_derives_count_from_address_list(self):
+        descriptor = descriptor_for_model(GetMcMacAddressResponse)
+        response = GetMcMacAddressResponse(
+            package_id=PackageId(1),
+            channel_id=ChannelId(2),
+            instance_id=InstanceId(42),
+            response_result=ResponseResult(code=0, reason=0),
+            mac_addresses=(
+                b"\x0a\x0b\x0c\x0d\x0e\x0f",
+                b"\x1a\x1b\x1c\x1d\x1e\x1f",
+            ),
+        )
+
+        self.assertEqual(descriptor.name, "Get MC MAC Address")
+        self.assertEqual(descriptor.cli_name, "get-mc-mac-address-response")
+        self.assertEqual(descriptor.body_length, 8)
+        self.assertEqual(
+            tuple((field.name, field.width, field.reserved, field.repeated) for field in descriptor.body_fields),
+            (
+                ("response_code", 2, False, False),
+                ("reason_code", 2, False, False),
+                ("address_count", 1, False, False),
+                ("reserved", 3, True, False),
+                ("mac_addresses", 6, False, True),
+            ),
+        )
+        self.assertEqual(
+            tuple(parameter.option for parameter in descriptor.encode_parameters),
+            ("--response-code", "--reason-code", "--mac-address"),
+        )
+        self.assertEqual(
+            descriptor.encode_body(response).hex(),
+            "00000000020000000a0b0c0d0e0f1a1b1c1d1e1f",
+        )
 
 def _get_version_id_response():
     return GetVersionIdResponse(

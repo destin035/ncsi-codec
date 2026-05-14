@@ -30,10 +30,12 @@ from .models import (
     GetControllerPacketStatisticsResponse,
     GetLinkStatusCommand,
     GetLinkStatusResponse,
+    GetMcMacAddressResponse,
     GetNcsiPassThroughStatisticsCommand,
     GetNcsiPassThroughStatisticsResponse,
     GetNcsiStatisticsCommand,
     GetNcsiStatisticsResponse,
+    GetParametersResponse,
     GetVersionIdCommand,
     GetVersionIdResponse,
     LinkStatusFlags,
@@ -58,6 +60,7 @@ class BodyField:
     width: int
     reserved: bool = False
     label: Optional[str] = None
+    repeated: bool = False
 
 
 @dataclass(frozen=True)
@@ -66,6 +69,7 @@ class EncodeParameter:
     dest: str
     value_type: str = "int"
     wrapper: Callable = None
+    repeated: bool = False
 
 
 @dataclass(frozen=True)
@@ -84,7 +88,7 @@ class PayloadDescriptor:
 
     @property
     def body_length(self):
-        return sum(field.width for field in self.body_fields)
+        return sum(field.width for field in self.body_fields if not field.repeated)
 
     def encode_body(self, payload):
         return self._encode_body(self, payload)
@@ -356,6 +360,145 @@ def _decode_statistics_response_body(
         instance_id=instance_id,
         response_result=ResponseResult(response_code, reason_code),
         **counter_values,
+    )
+
+
+def _encode_get_parameters_response_body(_descriptor, payload):
+    for mac_address in payload.mac_addresses:
+        if len(mac_address) != 6:
+            raise EncodeError("MAC address entries must be exactly 6 bytes")
+    return pack(
+        "!HHB2xBBxHIIIBB2xI",
+        payload.response_result.code,
+        payload.response_result.reason,
+        payload.mac_address_count,
+        payload.mac_address_enable_flags,
+        payload.vlan_tag_count,
+        payload.vlan_tag_enable_flags,
+        payload.link_mode,
+        payload.broadcast_filter_mode,
+        payload.valid_modes,
+        payload.vlan_mode,
+        payload.flow_control_mode,
+        payload.aen_control_mode,
+    ) + b"".join(payload.mac_addresses) + pack("!" + "H" * len(payload.vlan_tags), *payload.vlan_tags)
+
+
+def _decode_get_parameters_response_body(
+    descriptor,
+    package_id,
+    channel_id,
+    instance_id,
+    body,
+    *,
+    strict=True,
+    diagnostics=None,
+):
+    fixed_length = descriptor.body_length
+    if len(body) < fixed_length:
+        raise ValidationError("Get Parameters Control Response payload must be at least 32 bytes")
+    (
+        response_code,
+        reason_code,
+        mac_address_count,
+        mac_address_enable_flags,
+        vlan_tag_count,
+        vlan_tag_enable_flags,
+        link_mode,
+        broadcast_filter_mode,
+        valid_modes,
+        vlan_mode,
+        flow_control_mode,
+        aen_control_mode,
+    ) = unpack("!HHB2xBBxHIIIBB2xI", body[:fixed_length])
+    list_bytes = body[fixed_length:]
+    mac_address_bytes_length = mac_address_count * 6
+    vlan_tag_bytes_length = vlan_tag_count * 2
+    expected_length = fixed_length + mac_address_bytes_length + vlan_tag_bytes_length
+    if len(body) != expected_length:
+        if strict:
+            raise ValidationError("Get Parameters Control Response payload length does not match list counts")
+        if diagnostics is not None:
+            diagnostics.append("list count fields do not match body length")
+
+    observed_mac_address_bytes = list_bytes[:mac_address_bytes_length]
+    observed_vlan_tag_bytes = list_bytes[mac_address_bytes_length:expected_length - fixed_length]
+    mac_addresses = tuple(
+        observed_mac_address_bytes[index : index + 6]
+        for index in range(0, len(observed_mac_address_bytes), 6)
+        if len(observed_mac_address_bytes[index : index + 6]) == 6
+    )
+    vlan_tags = tuple(
+        unpack("!H", observed_vlan_tag_bytes[index : index + 2])[0]
+        for index in range(0, len(observed_vlan_tag_bytes), 2)
+        if len(observed_vlan_tag_bytes[index : index + 2]) == 2
+    )
+    return GetParametersResponse(
+        package_id=package_id,
+        channel_id=channel_id,
+        instance_id=instance_id,
+        response_result=ResponseResult(response_code, reason_code),
+        mac_address_enable_flags=mac_address_enable_flags,
+        vlan_tag_enable_flags=vlan_tag_enable_flags,
+        link_mode=link_mode,
+        broadcast_filter_mode=broadcast_filter_mode,
+        valid_modes=valid_modes,
+        vlan_mode=vlan_mode,
+        flow_control_mode=flow_control_mode,
+        aen_control_mode=aen_control_mode,
+        mac_addresses=mac_addresses,
+        vlan_tags=vlan_tags,
+    )
+
+
+def _encode_get_mc_mac_address_response_body(_descriptor, payload):
+    for mac_address in payload.mac_addresses:
+        if len(mac_address) != 6:
+            raise EncodeError("MAC address entries must be exactly 6 bytes")
+    return pack(
+        "!HHB3x",
+        payload.response_result.code,
+        payload.response_result.reason,
+        payload.address_count,
+    ) + b"".join(payload.mac_addresses)
+
+
+def _decode_get_mc_mac_address_response_body(
+    descriptor,
+    package_id,
+    channel_id,
+    instance_id,
+    body,
+    *,
+    strict=True,
+    diagnostics=None,
+):
+    if len(body) < descriptor.body_length:
+        raise ValidationError("Get MC MAC Address Control Response payload must be at least 8 bytes")
+    response_code, reason_code, address_count = unpack("!HHB", body[:5])
+    if body[5:8] != b"\x00\x00\x00":
+        if strict:
+            raise ValidationError("Get MC MAC Address Control Response reserved fields must be zero")
+        if diagnostics is not None:
+            diagnostics.append("reserved response fields")
+    expected_length = descriptor.body_length + address_count * 6
+    if len(body) != expected_length:
+        if strict:
+            raise ValidationError("Get MC MAC Address Control Response payload length does not match address count")
+        if diagnostics is not None:
+            diagnostics.append("list count fields do not match body length")
+    mac_address_bytes = body[descriptor.body_length:expected_length]
+    mac_addresses = tuple(
+        mac_address_bytes[index : index + 6]
+        for index in range(0, len(mac_address_bytes), 6)
+        if len(mac_address_bytes[index : index + 6]) == 6
+    )
+    return GetMcMacAddressResponse(
+        package_id=package_id,
+        channel_id=channel_id,
+        instance_id=instance_id,
+        response_result=ResponseResult(response_code, reason_code),
+        mac_addresses=mac_addresses,
     )
 
 
@@ -672,6 +815,78 @@ def _statistics_response_human_body_lines(descriptor, payload):
     return lines
 
 
+def _get_parameters_response_to_json(descriptor, payload):
+    result = _simple_response_to_json(descriptor, payload)
+    result.update(
+        {
+            "mac_address_count": payload.mac_address_count,
+            "mac_address_enable_flags": payload.mac_address_enable_flags,
+            "vlan_tag_count": payload.vlan_tag_count,
+            "vlan_tag_enable_flags": payload.vlan_tag_enable_flags,
+            "link_mode": payload.link_mode,
+            "broadcast_filter_mode": payload.broadcast_filter_mode,
+            "valid_modes": payload.valid_modes,
+            "vlan_mode": payload.vlan_mode,
+            "flow_control_mode": payload.flow_control_mode,
+            "aen_control_mode": payload.aen_control_mode,
+            "mac_addresses_hex": [mac_address.hex() for mac_address in payload.mac_addresses],
+            "vlan_tags": list(payload.vlan_tags),
+        }
+    )
+    return result
+
+
+def _format_hex_list(values):
+    if values:
+        return ", ".join(value.hex() for value in values)
+    return "none"
+
+
+def _format_vlan_tags(values):
+    if values:
+        return ", ".join("0x%04x" % value for value in values)
+    return "none"
+
+
+def _get_parameters_response_human_body_lines(_descriptor, payload):
+    return [
+        "Response Code: %d" % payload.response_result.code,
+        "Reason Code: %d" % payload.response_result.reason,
+        "MAC Address Count: %d" % payload.mac_address_count,
+        "MAC Address Enable Flags: 0x%02x" % payload.mac_address_enable_flags,
+        "VLAN Tag Count: %d" % payload.vlan_tag_count,
+        "VLAN Tag Enable Flags: 0x%04x" % payload.vlan_tag_enable_flags,
+        "Link Mode: 0x%08x" % payload.link_mode,
+        "Broadcast Filter Mode: 0x%08x" % payload.broadcast_filter_mode,
+        "Valid Modes: 0x%08x" % payload.valid_modes,
+        "VLAN Mode: %d" % payload.vlan_mode,
+        "Flow Control Mode: %d" % payload.flow_control_mode,
+        "AEN Control Mode: 0x%08x" % payload.aen_control_mode,
+        "MAC Addresses: %s" % _format_hex_list(payload.mac_addresses),
+        "VLAN Tags: %s" % _format_vlan_tags(payload.vlan_tags),
+    ]
+
+
+def _get_mc_mac_address_response_to_json(descriptor, payload):
+    result = _simple_response_to_json(descriptor, payload)
+    result.update(
+        {
+            "address_count": payload.address_count,
+            "mac_addresses_hex": [mac_address.hex() for mac_address in payload.mac_addresses],
+        }
+    )
+    return result
+
+
+def _get_mc_mac_address_response_human_body_lines(_descriptor, payload):
+    return [
+        "Response Code: %d" % payload.response_result.code,
+        "Reason Code: %d" % payload.response_result.reason,
+        "Address Count: %d" % payload.address_count,
+        "MAC Addresses: %s" % _format_hex_list(payload.mac_addresses),
+    ]
+
+
 def _set_vlan_filter_command_to_json(descriptor, payload):
     result = _command_to_json(descriptor, payload)
     result.update(
@@ -828,6 +1043,77 @@ def _statistics_response_descriptor(model, packet_type, name, cli_name, counters
         _to_json=_statistics_response_to_json,
         _human_body_lines=_statistics_response_human_body_lines,
     )
+
+
+GET_PARAMETERS_RESPONSE_DESCRIPTOR = PayloadDescriptor(
+    model=GetParametersResponse,
+    packet_type=PacketType.GET_PARAMETERS_RESPONSE,
+    kind="control_response",
+    name="Get Parameters",
+    cli_name="get-parameters-response",
+    body_fields=(
+        BodyField("response_code", 2),
+        BodyField("reason_code", 2),
+        BodyField("mac_address_count", 1),
+        BodyField("reserved", 2, reserved=True),
+        BodyField("mac_address_enable_flags", 1),
+        BodyField("vlan_tag_count", 1),
+        BodyField("reserved", 1, reserved=True),
+        BodyField("vlan_tag_enable_flags", 2),
+        BodyField("link_mode", 4),
+        BodyField("broadcast_filter_mode", 4),
+        BodyField("valid_modes", 4),
+        BodyField("vlan_mode", 1),
+        BodyField("flow_control_mode", 1),
+        BodyField("reserved", 2, reserved=True),
+        BodyField("aen_control_mode", 4),
+        BodyField("mac_addresses", 6, repeated=True),
+        BodyField("vlan_tags", 2, repeated=True),
+    ),
+    encode_parameters=(
+        EncodeParameter("--response-code", "response_code"),
+        EncodeParameter("--reason-code", "reason_code"),
+        EncodeParameter("--mac-address-enable-flags", "mac_address_enable_flags"),
+        EncodeParameter("--vlan-tag-enable-flags", "vlan_tag_enable_flags"),
+        EncodeParameter("--link-mode", "link_mode"),
+        EncodeParameter("--broadcast-filter-mode", "broadcast_filter_mode"),
+        EncodeParameter("--valid-modes", "valid_modes"),
+        EncodeParameter("--vlan-mode", "vlan_mode"),
+        EncodeParameter("--flow-control-mode", "flow_control_mode"),
+        EncodeParameter("--aen-control-mode", "aen_control_mode"),
+        EncodeParameter("--mac-address", "mac_addresses", value_type="mac", repeated=True),
+        EncodeParameter("--vlan-tag", "vlan_tags", repeated=True),
+    ),
+    _encode_body=_encode_get_parameters_response_body,
+    _decode_body=_decode_get_parameters_response_body,
+    _to_json=_get_parameters_response_to_json,
+    _human_body_lines=_get_parameters_response_human_body_lines,
+)
+
+
+GET_MC_MAC_ADDRESS_RESPONSE_DESCRIPTOR = PayloadDescriptor(
+    model=GetMcMacAddressResponse,
+    packet_type=PacketType.GET_MC_MAC_ADDRESS_RESPONSE,
+    kind="control_response",
+    name="Get MC MAC Address",
+    cli_name="get-mc-mac-address-response",
+    body_fields=(
+        BodyField("response_code", 2),
+        BodyField("reason_code", 2),
+        BodyField("address_count", 1),
+        BodyField("reserved", 3, reserved=True),
+        BodyField("mac_addresses", 6, repeated=True),
+    ),
+    encode_parameters=(
+        EncodeParameter("--response-code", "response_code"),
+        EncodeParameter("--reason-code", "reason_code"),
+        EncodeParameter("--mac-address", "mac_addresses", value_type="mac", repeated=True),
+    ),
+    _encode_body=_encode_get_mc_mac_address_response_body,
+    _decode_body=_decode_get_mc_mac_address_response_body,
+    _to_json=_get_mc_mac_address_response_to_json,
+    _human_body_lines=_get_mc_mac_address_response_human_body_lines,
+)
 
 
 CLEAR_INITIAL_STATE_COMMAND_DESCRIPTOR = _empty_command_descriptor(
@@ -1329,6 +1615,8 @@ _DESCRIPTORS = (
     DISABLE_GLOBAL_MULTICAST_FILTERING_COMMAND_DESCRIPTOR,
     GET_VERSION_ID_COMMAND_DESCRIPTOR,
     GET_VERSION_ID_RESPONSE_DESCRIPTOR,
+    GET_PARAMETERS_RESPONSE_DESCRIPTOR,
+    GET_MC_MAC_ADDRESS_RESPONSE_DESCRIPTOR,
     *SIMPLE_RESPONSE_DESCRIPTORS,
 )
 _DESCRIPTORS_BY_MODEL = {descriptor.model: descriptor for descriptor in _DESCRIPTORS}
