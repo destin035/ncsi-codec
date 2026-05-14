@@ -41,6 +41,8 @@ from .models import (
     GetControllerPacketStatisticsResponse,
     GetLinkStatusCommand,
     GetLinkStatusResponse,
+    GetMcMacAddressCommand,
+    GetMcMacAddressResponse,
     GetNcsiPassThroughStatisticsCommand,
     GetNcsiPassThroughStatisticsResponse,
     GetNcsiStatisticsCommand,
@@ -224,11 +226,29 @@ def _build_parser():
     get_parameters = encode_commands.add_parser("get-parameters")
     _add_identifiers(get_parameters)
 
+    get_parameters_response = encode_commands.add_parser("get-parameters-response")
+    _add_identifiers(get_parameters_response)
+    get_parameters_response.add_argument("--response-code", type=_parse_int, required=True)
+    get_parameters_response.add_argument("--reason-code", type=_parse_int, required=True)
+    get_parameters_response.add_argument("--mac-address-count", type=_parse_int, required=True)
+    get_parameters_response.add_argument("--mac-address-enable-flags", type=_parse_int, required=True)
+    get_parameters_response.add_argument("--vlan-tag-count", type=_parse_int, required=True)
+    get_parameters_response.add_argument("--vlan-tag-enable-flags", type=_parse_int, required=True)
+    get_parameters_response.add_argument("--link-mode", type=_parse_int, required=True)
+    get_parameters_response.add_argument("--broadcast-filter-mode", type=_parse_int, required=True)
+    get_parameters_response.add_argument("--valid-modes", type=_parse_int, required=True)
+    get_parameters_response.add_argument("--vlan-mode", type=_parse_int, required=True)
+    get_parameters_response.add_argument("--flow-control-mode", type=_parse_int, required=True)
+    get_parameters_response.add_argument("--aen-control-mode", type=_parse_int, required=True)
+    get_parameters_response.add_argument("--mac-address", action="append", default=[])
+    get_parameters_response.add_argument("--vlan-tag", type=_parse_int, action="append", default=[])
+
     _add_identifiers(encode_commands.add_parser("get-controller-packet-statistics"))
     _add_identifiers(encode_commands.add_parser("get-ncsi-statistics"))
     _add_identifiers(encode_commands.add_parser("get-ncsi-pass-through-statistics"))
     _add_identifiers(encode_commands.add_parser("get-package-status"))
     _add_identifiers(encode_commands.add_parser("get-package-uuid"))
+    _add_identifiers(encode_commands.add_parser("get-mc-mac-address"))
 
     get_ncsi_pass_through_statistics_response = encode_commands.add_parser(
         "get-ncsi-pass-through-statistics-response"
@@ -249,6 +269,13 @@ def _build_parser():
     get_package_uuid_response.add_argument("--response-code", type=_parse_int, required=True)
     get_package_uuid_response.add_argument("--reason-code", type=_parse_int, required=True)
     get_package_uuid_response.add_argument("--uuid", required=True)
+
+    get_mc_mac_address_response = encode_commands.add_parser("get-mc-mac-address-response")
+    _add_identifiers(get_mc_mac_address_response)
+    get_mc_mac_address_response.add_argument("--response-code", type=_parse_int, required=True)
+    get_mc_mac_address_response.add_argument("--reason-code", type=_parse_int, required=True)
+    get_mc_mac_address_response.add_argument("--address-count", type=_parse_int, required=True)
+    get_mc_mac_address_response.add_argument("--mac-address", action="append", default=[])
 
     link_status_change_aen = encode_commands.add_parser("link-status-change-aen")
     _add_identifiers(link_status_change_aen)
@@ -551,6 +578,25 @@ def _run_encode(args):
             channel_id=ChannelId(args.channel_id),
             instance_id=InstanceId(args.instance_id),
         )
+    elif args.command == "get-parameters-response":
+        payload = GetParametersResponse(
+            package_id=PackageId(args.package_id),
+            channel_id=ChannelId(args.channel_id),
+            instance_id=InstanceId(args.instance_id),
+            response_result=ResponseResult(args.response_code, args.reason_code),
+            mac_address_count=args.mac_address_count,
+            mac_address_enable_flags=args.mac_address_enable_flags,
+            vlan_tag_count=args.vlan_tag_count,
+            vlan_tag_enable_flags=args.vlan_tag_enable_flags,
+            link_mode=args.link_mode,
+            broadcast_filter_mode=args.broadcast_filter_mode,
+            valid_modes=args.valid_modes,
+            vlan_mode=args.vlan_mode,
+            flow_control_mode=args.flow_control_mode,
+            aen_control_mode=args.aen_control_mode,
+            mac_addresses=tuple(_parse_mac_address(value) for value in args.mac_address),
+            vlan_tags=tuple(args.vlan_tag),
+        )
     elif args.command == "get-controller-packet-statistics":
         payload = GetControllerPacketStatisticsCommand(
             package_id=PackageId(args.package_id),
@@ -597,6 +643,12 @@ def _run_encode(args):
             channel_id=ChannelId(args.channel_id),
             instance_id=InstanceId(args.instance_id),
         )
+    elif args.command == "get-mc-mac-address":
+        payload = GetMcMacAddressCommand(
+            package_id=PackageId(args.package_id),
+            channel_id=ChannelId(args.channel_id),
+            instance_id=InstanceId(args.instance_id),
+        )
     elif args.command == "get-package-uuid-response":
         payload = GetPackageUuidResponse(
             package_id=PackageId(args.package_id),
@@ -604,6 +656,15 @@ def _run_encode(args):
             instance_id=InstanceId(args.instance_id),
             response_result=ResponseResult(args.response_code, args.reason_code),
             uuid=_parse_uuid(args.uuid),
+        )
+    elif args.command == "get-mc-mac-address-response":
+        payload = GetMcMacAddressResponse(
+            package_id=PackageId(args.package_id),
+            channel_id=ChannelId(args.channel_id),
+            instance_id=InstanceId(args.instance_id),
+            response_result=ResponseResult(args.response_code, args.reason_code),
+            address_count=args.address_count,
+            mac_addresses=tuple(_parse_mac_address(value) for value in args.mac_address),
         )
     elif args.command == "link-status-change-aen":
         payload = LinkStatusChangeAen(
@@ -799,6 +860,8 @@ def _decoded_to_json_dict(decoded):
         result.update({"kind": "control_command", "name": "Get Package Status"})
     elif isinstance(payload, GetPackageUuidCommand):
         result.update({"kind": "control_command", "name": "Get Package UUID"})
+    elif isinstance(payload, GetMcMacAddressCommand):
+        result.update({"kind": "control_command", "name": "Get MC MAC Address"})
     elif isinstance(payload, SetLinkCommand):
         result.update(
             {
@@ -929,8 +992,8 @@ def _decoded_to_json_dict(decoded):
                 "vlan_mode": payload.vlan_mode,
                 "flow_control_mode": payload.flow_control_mode,
                 "aen_control_mode": payload.aen_control_mode,
-                "mac_address_hex": payload.mac_address.hex(),
-                "vlan_tag": payload.vlan_tag,
+                "mac_addresses_hex": [mac_address.hex() for mac_address in payload.mac_addresses],
+                "vlan_tags": list(payload.vlan_tags),
             }
         )
     elif isinstance(payload, GetLinkStatusResponse):
@@ -1014,6 +1077,19 @@ def _decoded_to_json_dict(decoded):
                     "reason": payload.response_result.reason,
                 },
                 "uuid_hex": payload.uuid.hex(),
+            }
+        )
+    elif isinstance(payload, GetMcMacAddressResponse):
+        result.update(
+            {
+                "kind": "control_response",
+                "name": "Get MC MAC Address",
+                "response_result": {
+                    "code": payload.response_result.code,
+                    "reason": payload.response_result.reason,
+                },
+                "address_count": payload.address_count,
+                "mac_addresses_hex": [mac_address.hex() for mac_address in payload.mac_addresses],
             }
         )
     elif isinstance(payload, LinkStatusChangeAen):
@@ -1126,6 +1202,8 @@ def _decoded_to_human_text(decoded):
         lines.append("Control Command: Get Package Status")
     elif isinstance(payload, GetPackageUuidCommand):
         lines.append("Control Command: Get Package UUID")
+    elif isinstance(payload, GetMcMacAddressCommand):
+        lines.append("Control Command: Get MC MAC Address")
     elif isinstance(payload, SetLinkCommand):
         lines.append("Control Command: Set Link")
     elif isinstance(payload, GetLinkStatusCommand):
@@ -1180,6 +1258,8 @@ def _decoded_to_human_text(decoded):
         lines.append("Control Response: Get Package Status")
     elif isinstance(payload, GetPackageUuidResponse):
         lines.append("Control Response: Get Package UUID")
+    elif isinstance(payload, GetMcMacAddressResponse):
+        lines.append("Control Response: Get MC MAC Address")
     elif isinstance(payload, LinkStatusChangeAen):
         lines.append("Asynchronous Event Notification: Link Status Change")
     elif isinstance(payload, ConfigurationRequiredAen):
@@ -1288,8 +1368,8 @@ def _decoded_to_human_text(decoded):
                 "VLAN Mode: %d" % payload.vlan_mode,
                 "Flow Control Mode: %d" % payload.flow_control_mode,
                 "AEN Control Mode: 0x%08x" % payload.aen_control_mode,
-                "MAC Address: %s" % payload.mac_address.hex(),
-                "VLAN Tag: 0x%04x" % payload.vlan_tag,
+                "MAC Addresses: %s" % _format_hex_list(payload.mac_addresses),
+                "VLAN Tags: %s" % _format_vlan_tags(payload.vlan_tags),
             ]
         )
     elif isinstance(payload, GetLinkStatusResponse):
@@ -1345,6 +1425,15 @@ def _decoded_to_human_text(decoded):
                 "Response Code: %d" % payload.response_result.code,
                 "Reason Code: %d" % payload.response_result.reason,
                 "UUID: %s" % payload.uuid.hex(),
+            ]
+        )
+    elif isinstance(payload, GetMcMacAddressResponse):
+        lines.extend(
+            [
+                "Response Code: %d" % payload.response_result.code,
+                "Reason Code: %d" % payload.response_result.reason,
+                "Address Count: %d" % payload.address_count,
+                "MAC Addresses: %s" % _format_hex_list(payload.mac_addresses),
             ]
         )
     elif isinstance(payload, LinkStatusChangeAen):
@@ -1430,6 +1519,18 @@ def _oem_payload_to_human(payload):
 def _format_flags(flags):
     if flags:
         return ", ".join(flags)
+    return "none"
+
+
+def _format_hex_list(values):
+    if values:
+        return ", ".join(value.hex() for value in values)
+    return "none"
+
+
+def _format_vlan_tags(values):
+    if values:
+        return ", ".join("0x%04x" % value for value in values)
     return "none"
 
 

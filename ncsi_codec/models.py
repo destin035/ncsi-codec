@@ -62,6 +62,8 @@ class PacketType(IntEnum):
     OEM_RESPONSE = 0xD0
     GET_PACKAGE_UUID_COMMAND = 0x52
     GET_PACKAGE_UUID_RESPONSE = 0xD2
+    GET_MC_MAC_ADDRESS_COMMAND = 0x53
+    GET_MC_MAC_ADDRESS_RESPONSE = 0xD3
 
 
 @dataclass(frozen=True)
@@ -370,6 +372,13 @@ class GetPackageUuidCommand:
 
 
 @dataclass(frozen=True)
+class GetMcMacAddressCommand:
+    package_id: PackageId
+    channel_id: ChannelId
+    instance_id: InstanceId
+
+
+@dataclass(frozen=True)
 class GetVersionIdCommand:
     package_id: PackageId
     channel_id: ChannelId
@@ -661,6 +670,16 @@ class GetPackageUuidResponse:
 
 
 @dataclass(frozen=True)
+class GetMcMacAddressResponse:
+    package_id: PackageId
+    channel_id: ChannelId
+    instance_id: InstanceId
+    response_result: ResponseResult
+    address_count: int
+    mac_addresses: Tuple[bytes, ...]
+
+
+@dataclass(frozen=True)
 class GetVersionIdResponse:
     package_id: PackageId
     channel_id: ChannelId
@@ -715,8 +734,8 @@ class GetParametersResponse:
     vlan_mode: int
     flow_control_mode: int
     aen_control_mode: int
-    mac_address: bytes
-    vlan_tag: int
+    mac_addresses: Tuple[bytes, ...]
+    vlan_tags: Tuple[int, ...]
 
 
 @dataclass(frozen=True)
@@ -791,6 +810,7 @@ Payload = Union[
     GetNcsiPassThroughStatisticsCommand,
     GetPackageStatusCommand,
     GetPackageUuidCommand,
+    GetMcMacAddressCommand,
     GetVersionIdCommand,
     GetCapabilitiesCommand,
     GetParametersCommand,
@@ -820,6 +840,7 @@ Payload = Union[
     GetNcsiPassThroughStatisticsResponse,
     GetPackageStatusResponse,
     GetPackageUuidResponse,
+    GetMcMacAddressResponse,
     GetVersionIdResponse,
     GetCapabilitiesResponse,
     GetParametersResponse,

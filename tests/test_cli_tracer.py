@@ -313,6 +313,10 @@ class CliTracerTests(unittest.TestCase):
                 "get-package-uuid",
                 "0001002a522200000000000000000000ffffadb3",
             ),
+            (
+                "get-mc-mac-address",
+                "0001002a532200000000000000000000ffffacb3",
+            ),
         ]
         for command, expected_hex in examples:
             with self.subTest(command=command):
@@ -414,6 +418,88 @@ class CliTracerTests(unittest.TestCase):
             "0001002a9a2200280000000000000000"
             "0000000000000001000000020000000300000004"
             "0000000500000006000000070000000800000009ffff655e",
+        )
+
+    def test_cli_encodes_get_parameters_response_with_repeated_lists_as_normalized_hex(self):
+        result = self.run_cli(
+            "encode",
+            "get-parameters-response",
+            "--package-id",
+            "1",
+            "--channel-id",
+            "2",
+            "--instance-id",
+            "42",
+            "--response-code",
+            "0",
+            "--reason-code",
+            "0",
+            "--mac-address-count",
+            "2",
+            "--mac-address-enable-flags",
+            "0xa5",
+            "--vlan-tag-count",
+            "2",
+            "--vlan-tag-enable-flags",
+            "0x0003",
+            "--link-mode",
+            "0x00010001",
+            "--broadcast-filter-mode",
+            "0x00010203",
+            "--valid-modes",
+            "0x04000001",
+            "--vlan-mode",
+            "5",
+            "--flow-control-mode",
+            "6",
+            "--aen-control-mode",
+            "0x00000009",
+            "--mac-address",
+            "0a:0b:0c:0d:0e:0f",
+            "--mac-address",
+            "1a:1b:1c:1d:1e:1f",
+            "--vlan-tag",
+            "0x1234",
+            "--vlan-tag",
+            "0x5678",
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(
+            result.stdout.strip(),
+            "0001002a972200300000000000000000"
+            "00000000020000a5020000030001000100010203"
+            "0400000105060000000000090a0b0c0d0e0f"
+            "1a1b1c1d1e1f12345678fffe779b",
+        )
+
+    def test_cli_encodes_get_mc_mac_address_response_with_repeated_addresses_as_normalized_hex(self):
+        result = self.run_cli(
+            "encode",
+            "get-mc-mac-address-response",
+            "--package-id",
+            "1",
+            "--channel-id",
+            "2",
+            "--instance-id",
+            "42",
+            "--response-code",
+            "0",
+            "--reason-code",
+            "0",
+            "--address-count",
+            "2",
+            "--mac-address",
+            "0a:0b:0c:0d:0e:0f",
+            "--mac-address",
+            "1a:1b:1c:1d:1e:1f",
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(
+            result.stdout.strip(),
+            "0001002ad32200140000000000000000"
+            "00000000020000000a0b0c0d0e0f1a1b1c1d1e1ffffeb221",
         )
 
     def test_cli_encodes_link_status_change_aen_as_normalized_hex(self):
@@ -1047,9 +1133,10 @@ class CliTracerTests(unittest.TestCase):
         result = self.run_cli(
             "decode",
             "--hex",
-            "0001002a972200280000000000000000"
-            "00000000030000a5050000030001000100010203"
-            "0400000105060000000000090a0b0c0d0e0f1234ffff1e72",
+            "0001002a972200300000000000000000"
+            "00000000020000a5020000030001000100010203"
+            "0400000105060000000000090a0b0c0d0e0f"
+            "1a1b1c1d1e1f12345678fffe779b",
             "--json",
         )
 
@@ -1058,9 +1145,9 @@ class CliTracerTests(unittest.TestCase):
         self.assertEqual(decoded["kind"], "control_response")
         self.assertEqual(decoded["name"], "Get Parameters")
         self.assertEqual(decoded["response_result"], {"code": 0, "reason": 0})
-        self.assertEqual(decoded["mac_address_count"], 3)
+        self.assertEqual(decoded["mac_address_count"], 2)
         self.assertEqual(decoded["mac_address_enable_flags"], 0xA5)
-        self.assertEqual(decoded["vlan_tag_count"], 5)
+        self.assertEqual(decoded["vlan_tag_count"], 2)
         self.assertEqual(decoded["vlan_tag_enable_flags"], 0x0003)
         self.assertEqual(decoded["link_mode"], 0x00010001)
         self.assertEqual(decoded["broadcast_filter_mode"], 0x00010203)
@@ -1068,26 +1155,60 @@ class CliTracerTests(unittest.TestCase):
         self.assertEqual(decoded["vlan_mode"], 5)
         self.assertEqual(decoded["flow_control_mode"], 6)
         self.assertEqual(decoded["aen_control_mode"], 0x00000009)
-        self.assertEqual(decoded["mac_address_hex"], "0a0b0c0d0e0f")
-        self.assertEqual(decoded["vlan_tag"], 0x1234)
+        self.assertEqual(decoded["mac_addresses_hex"], ["0a0b0c0d0e0f", "1a1b1c1d1e1f"])
+        self.assertEqual(decoded["vlan_tags"], [0x1234, 0x5678])
         self.assertTrue(decoded["wire_checksum"]["valid"])
 
     def test_cli_decodes_get_parameters_response_as_human_readable_output(self):
         result = self.run_cli(
             "decode",
             "--hex",
-            "0001002a972200280000000000000000"
-            "00000000030000a5050000030001000100010203"
-            "0400000105060000000000090a0b0c0d0e0f1234ffff1e72",
+            "0001002a972200300000000000000000"
+            "00000000020000a5020000030001000100010203"
+            "0400000105060000000000090a0b0c0d0e0f"
+            "1a1b1c1d1e1f12345678fffe779b",
         )
 
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("Control Response: Get Parameters", result.stdout)
         self.assertIn("Response Code: 0", result.stdout)
-        self.assertIn("MAC Address Count: 3", result.stdout)
+        self.assertIn("MAC Address Count: 2", result.stdout)
         self.assertIn("MAC Address Enable Flags: 0xa5", result.stdout)
-        self.assertIn("VLAN Tag: 0x1234", result.stdout)
-        self.assertIn("Wire Checksum: 0xffff1e72 (valid)", result.stdout)
+        self.assertIn("MAC Addresses: 0a0b0c0d0e0f, 1a1b1c1d1e1f", result.stdout)
+        self.assertIn("VLAN Tags: 0x1234, 0x5678", result.stdout)
+        self.assertIn("Wire Checksum: 0xfffe779b (valid)", result.stdout)
+
+    def test_cli_decodes_get_mc_mac_address_response_as_json(self):
+        result = self.run_cli(
+            "decode",
+            "--hex",
+            "0001002ad32200140000000000000000"
+            "00000000020000000a0b0c0d0e0f1a1b1c1d1e1ffffeb221",
+            "--json",
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        decoded = json.loads(result.stdout)
+        self.assertEqual(decoded["kind"], "control_response")
+        self.assertEqual(decoded["name"], "Get MC MAC Address")
+        self.assertEqual(decoded["response_result"], {"code": 0, "reason": 0})
+        self.assertEqual(decoded["address_count"], 2)
+        self.assertEqual(decoded["mac_addresses_hex"], ["0a0b0c0d0e0f", "1a1b1c1d1e1f"])
+        self.assertTrue(decoded["wire_checksum"]["valid"])
+
+    def test_cli_decodes_get_mc_mac_address_response_as_human_readable_output(self):
+        result = self.run_cli(
+            "decode",
+            "--hex",
+            "0001002ad32200140000000000000000"
+            "00000000020000000a0b0c0d0e0f1a1b1c1d1e1ffffeb221",
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Control Response: Get MC MAC Address", result.stdout)
+        self.assertIn("Address Count: 2", result.stdout)
+        self.assertIn("MAC Addresses: 0a0b0c0d0e0f, 1a1b1c1d1e1f", result.stdout)
+        self.assertIn("Wire Checksum: 0xfffeb221 (valid)", result.stdout)
 
     def test_cli_decodes_unknown_command_as_raw_payload_json(self):
         result = self.run_cli(

@@ -1,6 +1,7 @@
 import unittest
 
 from ncsi_codec import ChannelId, InstanceId, PackageId, decode_payload, encode_payload
+from ncsi_codec.errors import EncodeError
 from ncsi_codec.models import (
     GetCapabilitiesCommand,
     GetCapabilitiesResponse,
@@ -85,9 +86,9 @@ class DiscoveryCommandsTests(unittest.TestCase):
             channel_id=ChannelId(2),
             instance_id=InstanceId(42),
             response_result=ResponseResult(code=0, reason=0),
-            mac_address_count=3,
+            mac_address_count=1,
             mac_address_enable_flags=0xA5,
-            vlan_tag_count=5,
+            vlan_tag_count=1,
             vlan_tag_enable_flags=0x0003,
             link_mode=0x00010001,
             broadcast_filter_mode=0x00010203,
@@ -95,8 +96,8 @@ class DiscoveryCommandsTests(unittest.TestCase):
             vlan_mode=5,
             flow_control_mode=6,
             aen_control_mode=0x00000009,
-            mac_address=b"\x0a\x0b\x0c\x0d\x0e\x0f",
-            vlan_tag=0x1234,
+            mac_addresses=(b"\x0a\x0b\x0c\x0d\x0e\x0f",),
+            vlan_tags=(0x1234,),
         )
 
         encoded = encode_payload(response)
@@ -104,19 +105,110 @@ class DiscoveryCommandsTests(unittest.TestCase):
         self.assertEqual(
             encoded.hex(),
             "0001002a972200280000000000000000"
-            "00000000030000a5050000030001000100010203"
-            "0400000105060000000000090a0b0c0d0e0f1234ffff1e72",
+            "00000000010000a5010000030001000100010203"
+            "0400000105060000000000090a0b0c0d0e0f1234ffff2472",
         )
         decoded = decode_payload(encoded)
         self.assertEqual(decoded.payload, response)
         self.assertTrue(decoded.wire_checksum.valid)
 
+    def test_get_parameters_response_preserves_multiple_mac_addresses_and_vlan_tags(self):
+        response = GetParametersResponse(
+            package_id=PackageId(1),
+            channel_id=ChannelId(2),
+            instance_id=InstanceId(42),
+            response_result=ResponseResult(code=0, reason=0),
+            mac_address_count=2,
+            mac_address_enable_flags=0xA5,
+            vlan_tag_count=2,
+            vlan_tag_enable_flags=0x0003,
+            link_mode=0x00010001,
+            broadcast_filter_mode=0x00010203,
+            valid_modes=0x04000001,
+            vlan_mode=5,
+            flow_control_mode=6,
+            aen_control_mode=0x00000009,
+            mac_addresses=(
+                b"\x0a\x0b\x0c\x0d\x0e\x0f",
+                b"\x1a\x1b\x1c\x1d\x1e\x1f",
+            ),
+            vlan_tags=(0x1234, 0x5678),
+        )
+
+        encoded = encode_payload(response)
+
+        self.assertEqual(
+            encoded.hex(),
+            "0001002a972200300000000000000000"
+            "00000000020000a5020000030001000100010203"
+            "0400000105060000000000090a0b0c0d0e0f"
+            "1a1b1c1d1e1f12345678fffe779b",
+        )
+        decoded = decode_payload(encoded)
+        self.assertEqual(decoded.payload, response)
+        self.assertTrue(decoded.wire_checksum.valid)
+
+    def test_get_parameters_response_preserves_empty_mac_address_and_vlan_tag_lists(self):
+        response = GetParametersResponse(
+            package_id=PackageId(1),
+            channel_id=ChannelId(2),
+            instance_id=InstanceId(42),
+            response_result=ResponseResult(code=0, reason=0),
+            mac_address_count=0,
+            mac_address_enable_flags=0,
+            vlan_tag_count=0,
+            vlan_tag_enable_flags=0,
+            link_mode=0,
+            broadcast_filter_mode=0,
+            valid_modes=0,
+            vlan_mode=0,
+            flow_control_mode=0,
+            aen_control_mode=0,
+            mac_addresses=(),
+            vlan_tags=(),
+        )
+
+        encoded = encode_payload(response)
+
+        self.assertEqual(
+            encoded.hex(),
+            "0001002a972200200000000000000000"
+            "000000000000000000000000000000000000000000000000"
+            "0000000000000000ffff6893",
+        )
+        decoded = decode_payload(encoded)
+        self.assertEqual(decoded.payload, response)
+        self.assertTrue(decoded.wire_checksum.valid)
+
+    def test_get_parameters_response_rejects_count_list_mismatches(self):
+        response = GetParametersResponse(
+            package_id=PackageId(1),
+            channel_id=ChannelId(2),
+            instance_id=InstanceId(42),
+            response_result=ResponseResult(code=0, reason=0),
+            mac_address_count=2,
+            mac_address_enable_flags=0,
+            vlan_tag_count=1,
+            vlan_tag_enable_flags=0,
+            link_mode=0,
+            broadcast_filter_mode=0,
+            valid_modes=0,
+            vlan_mode=0,
+            flow_control_mode=0,
+            aen_control_mode=0,
+            mac_addresses=(b"\x0a\x0b\x0c\x0d\x0e\x0f",),
+            vlan_tags=(0x1234,),
+        )
+
+        with self.assertRaises(EncodeError):
+            encode_payload(response)
+
     def test_get_parameters_failed_response_decodes_as_protocol_data(self):
         decoded = decode_payload(
             bytes.fromhex(
-                "0001002a972200280000000000000000"
+                "0001002a972200200000000000000000"
                 "00017fff0000000000000000000000000000000000000000"
-                "00000000000000000000000000000000fffee88b"
+                "0000000000000000fffee893"
             )
         )
 

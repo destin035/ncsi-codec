@@ -1,0 +1,92 @@
+import unittest
+
+from ncsi_codec import ChannelId, InstanceId, PackageId, decode_payload, encode_payload
+from ncsi_codec.errors import EncodeError, ValidationError
+from ncsi_codec.models import (
+    GetMcMacAddressCommand,
+    GetMcMacAddressResponse,
+    RawPayload,
+    ResponseResult,
+)
+
+
+class GetMcMacAddressTests(unittest.TestCase):
+    def test_get_mc_mac_address_command_encodes_and_decodes(self):
+        command = GetMcMacAddressCommand(
+            package_id=PackageId(1),
+            channel_id=ChannelId(2),
+            instance_id=InstanceId(42),
+        )
+
+        encoded = encode_payload(command)
+
+        self.assertEqual(encoded.hex(), "0001002a532200000000000000000000ffffacb3")
+        self.assertEqual(decode_payload(encoded).payload, command)
+
+    def test_get_mc_mac_address_response_preserves_multiple_addresses(self):
+        response = GetMcMacAddressResponse(
+            package_id=PackageId(1),
+            channel_id=ChannelId(2),
+            instance_id=InstanceId(42),
+            response_result=ResponseResult(code=0, reason=0),
+            address_count=2,
+            mac_addresses=(
+                b"\x0a\x0b\x0c\x0d\x0e\x0f",
+                b"\x1a\x1b\x1c\x1d\x1e\x1f",
+            ),
+        )
+
+        encoded = encode_payload(response)
+
+        self.assertEqual(
+            encoded.hex(),
+            "0001002ad32200140000000000000000"
+            "00000000020000000a0b0c0d0e0f1a1b1c1d1e1ffffeb221",
+        )
+        self.assertEqual(decode_payload(encoded).payload, response)
+
+    def test_get_mc_mac_address_response_preserves_zero_addresses(self):
+        response = GetMcMacAddressResponse(
+            package_id=PackageId(1),
+            channel_id=ChannelId(2),
+            instance_id=InstanceId(42),
+            response_result=ResponseResult(code=0, reason=0),
+            address_count=0,
+            mac_addresses=(),
+        )
+
+        encoded = encode_payload(response)
+
+        self.assertEqual(encoded.hex(), "0001002ad322000800000000000000000000000000000000ffff2cab")
+        self.assertEqual(decode_payload(encoded).payload, response)
+
+    def test_get_mc_mac_address_response_rejects_count_mismatches(self):
+        response = GetMcMacAddressResponse(
+            package_id=PackageId(1),
+            channel_id=ChannelId(2),
+            instance_id=InstanceId(42),
+            response_result=ResponseResult(code=0, reason=0),
+            address_count=2,
+            mac_addresses=(b"\x0a\x0b\x0c\x0d\x0e\x0f",),
+        )
+
+        with self.assertRaises(EncodeError):
+            encode_payload(response)
+
+    def test_strict_decode_rejects_invalid_get_mc_mac_address_response_length(self):
+        malformed = RawPayload(
+            package_id=PackageId(1),
+            channel_id=ChannelId(2),
+            instance_id=InstanceId(42),
+            packet_type=0xD3,
+            name="Get MC MAC Address",
+            raw_body=b"\x02\x00\x00\x00\x0a\x0b\x0c\x0d\x0e\x0f",
+            response_result=ResponseResult(code=0, reason=0),
+        )
+
+        with self.assertRaises(ValidationError):
+            decode_payload(encode_payload(malformed))
+
+
+if __name__ == "__main__":
+    unittest.main()
