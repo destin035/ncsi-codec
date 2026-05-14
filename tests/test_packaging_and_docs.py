@@ -140,6 +140,8 @@ class PackagingAndDocsTests(unittest.TestCase):
 
     def test_protocol_reference_indexes_complete_standard_control_command_set(self):
         reference = pathlib.Path("docs/ncsi-protocol-reference.md").read_text(encoding="utf-8")
+        command_index = reference.split("## Complete Standard Control Command Set Opcode Index", 1)[1]
+        command_index = command_index.split("## Command Family Field Layout Placeholders", 1)[0]
 
         self.assertIn("## Complete Standard Control Command Set Opcode Index", reference)
         self.assertIn(
@@ -205,10 +207,10 @@ class PackagingAndDocsTests(unittest.TestCase):
 
         self.assertIn("filled incrementally from the Target Specification", reference)
         self.assertIn("must use ASCII byte-layout diagrams", reference)
-        self.assertNotIn("| Implementation Status |", reference)
-        self.assertNotIn("| ncsi-codec Support |", reference)
-        self.assertNotIn("Python API support", reference)
-        self.assertNotIn("CLI support", reference)
+        self.assertNotIn("| Implementation Status |", command_index)
+        self.assertNotIn("| ncsi-codec Support |", command_index)
+        self.assertNotIn("Python API support", command_index)
+        self.assertNotIn("CLI support", command_index)
 
     def test_protocol_reference_documents_aen_oem_and_opaque_standard_boundaries(self):
         reference = pathlib.Path("docs/ncsi-protocol-reference.md").read_text(encoding="utf-8")
@@ -282,6 +284,38 @@ class PackagingAndDocsTests(unittest.TestCase):
 
         self.assertIn("NC-SI Payload example", reference)
         self.assertIn("Wire Checksum", reference)
+
+    def test_protocol_reference_separates_ncsi_codec_support_status_audit(self):
+        reference = pathlib.Path("docs/ncsi-protocol-reference.md").read_text(encoding="utf-8")
+
+        self.assertIn("## ncsi-codec Support Status Audit", reference)
+        support_audit = reference.split("## ncsi-codec Support Status Audit", 1)[1]
+        protocol_index = reference.split("## Complete Standard Control Command Set Opcode Index", 1)[1]
+        protocol_index = protocol_index.split("## Command Family Field Layout Placeholders", 1)[0]
+
+        self.assertIn("does not redefine protocol semantics", support_audit)
+        self.assertIn("protocol reference first", support_audit)
+        self.assertIn(
+            "| Area | Protocol covered | Modeled | CLI encode | Decode | Tests | Gap |",
+            support_audit,
+        )
+        for label in ("Protocol covered", "Modeled", "CLI encode", "Decode", "Tests", "Gap"):
+            self.assertIn(label, support_audit)
+        for area in (
+            "Complete Standard Control Command Set",
+            "Standard AEN handling",
+            "OEM Envelope handling",
+            "PLDM-over-NC-SI-over-RBT Opaque Standard Body handling",
+        ):
+            self.assertIn(area, support_audit)
+        self.assertIn("PLDM/RBT models are absent", support_audit)
+        self.assertIn("raw encode paths are available", support_audit)
+        self.assertIn("public Python models", support_audit)
+        self.assertIn("parameterized Codec CLI encode subcommands", support_audit)
+        self.assertIn("public decode behavior", support_audit)
+        self.assertNotIn("_decode", support_audit)
+        self.assertNotIn("_encode", support_audit)
+        self.assertNotIn("| Protocol covered |", protocol_index)
 
 
 if __name__ == "__main__":

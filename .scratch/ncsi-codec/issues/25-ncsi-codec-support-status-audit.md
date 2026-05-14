@@ -1,6 +1,6 @@
 # NC-SI Codec Support Status Audit
 
-Status: ready-for-agent
+Status: ready-for-human
 Category: documentation
 
 ## What to build
@@ -9,12 +9,12 @@ Add a separated `ncsi-codec` support-status audit to the **NC-SI Protocol Refere
 
 ## Acceptance criteria
 
-- [ ] The reference contains a clearly separated support-status section that does not redefine protocol semantics.
-- [ ] The audit uses evidence labels such as `Protocol covered`, `Modeled`, `CLI encode`, `Decode`, `Tests`, and `Gap`.
-- [ ] The audit covers the **Complete Standard Control Command Set**, standard AEN handling, **OEM Envelope** handling, and PLDM-over-NC-SI-over-RBT **Opaque Standard Body** handling.
-- [ ] The audit calls out known gaps discovered from the current codebase, including PLDM/RBT model coverage if it remains absent.
-- [ ] The audit references stable public behavior rather than private helper names where possible.
-- [ ] The document still reads as a protocol reference first, not an implementation status report.
+- [x] The reference contains a clearly separated support-status section that does not redefine protocol semantics.
+- [x] The audit uses evidence labels such as `Protocol covered`, `Modeled`, `CLI encode`, `Decode`, `Tests`, and `Gap`.
+- [x] The audit covers the **Complete Standard Control Command Set**, standard AEN handling, **OEM Envelope** handling, and PLDM-over-NC-SI-over-RBT **Opaque Standard Body** handling.
+- [x] The audit calls out known gaps discovered from the current codebase, including PLDM/RBT model coverage if it remains absent.
+- [x] The audit references stable public behavior rather than private helper names where possible.
+- [x] The document still reads as a protocol reference first, not an implementation status report.
 
 ## Blocked by
 
