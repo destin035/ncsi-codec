@@ -37,16 +37,10 @@ from .models import (
     EnableGlobalMulticastFilteringResponse,
     EnableVlanCommand,
     EnableVlanResponse,
-    GetControllerPacketStatisticsCommand,
-    GetControllerPacketStatisticsResponse,
     GetLinkStatusCommand,
     GetLinkStatusResponse,
     GetMcMacAddressCommand,
     GetMcMacAddressResponse,
-    GetNcsiPassThroughStatisticsCommand,
-    GetNcsiPassThroughStatisticsResponse,
-    GetNcsiStatisticsCommand,
-    GetNcsiStatisticsResponse,
     GetPackageStatusCommand,
     GetPackageStatusResponse,
     GetPackageUuidCommand,
@@ -167,20 +161,6 @@ def encode_payload(payload, *, checksum_override=None):
             "mode",
             checksum_override,
         )
-    if isinstance(payload, GetControllerPacketStatisticsCommand):
-        return _encode_empty_command(
-            payload,
-            PacketType.GET_CONTROLLER_PACKET_STATISTICS_COMMAND,
-            checksum_override,
-        )
-    if isinstance(payload, GetNcsiStatisticsCommand):
-        return _encode_empty_command(payload, PacketType.GET_NCSI_STATISTICS_COMMAND, checksum_override)
-    if isinstance(payload, GetNcsiPassThroughStatisticsCommand):
-        return _encode_empty_command(
-            payload,
-            PacketType.GET_NCSI_PASS_THROUGH_STATISTICS_COMMAND,
-            checksum_override,
-        )
     if isinstance(payload, GetPackageStatusCommand):
         return _encode_empty_command(payload, PacketType.GET_PACKAGE_STATUS_COMMAND, checksum_override)
     if isinstance(payload, GetCapabilitiesCommand):
@@ -215,12 +195,6 @@ def encode_payload(payload, *, checksum_override=None):
         )
     if isinstance(payload, GetLinkStatusResponse):
         return _encode_get_link_status_response(payload, checksum_override)
-    if isinstance(payload, GetControllerPacketStatisticsResponse):
-        return _encode_get_controller_packet_statistics_response(payload, checksum_override)
-    if isinstance(payload, GetNcsiStatisticsResponse):
-        return _encode_get_ncsi_statistics_response(payload, checksum_override)
-    if isinstance(payload, GetNcsiPassThroughStatisticsResponse):
-        return _encode_get_ncsi_pass_through_statistics_response(payload, checksum_override)
     if isinstance(payload, GetPackageStatusResponse):
         return _encode_get_package_status_response(payload, checksum_override)
     if isinstance(payload, GetCapabilitiesResponse):
@@ -480,18 +454,6 @@ def decode_payload(data, *, strict=True):
             strict=strict,
             diagnostics=diagnostics,
         )
-    elif packet_type == PacketType.GET_CONTROLLER_PACKET_STATISTICS_COMMAND:
-        if payload_length != 0:
-            raise ValidationError("Get Controller Packet Statistics Control Command payload must be empty")
-        payload = GetControllerPacketStatisticsCommand(package_id, channel_id, instance_id)
-    elif packet_type == PacketType.GET_NCSI_STATISTICS_COMMAND:
-        if payload_length != 0:
-            raise ValidationError("Get NC-SI Statistics Control Command payload must be empty")
-        payload = GetNcsiStatisticsCommand(package_id, channel_id, instance_id)
-    elif packet_type == PacketType.GET_NCSI_PASS_THROUGH_STATISTICS_COMMAND:
-        if payload_length != 0:
-            raise ValidationError("Get NC-SI Pass-through Statistics Control Command payload must be empty")
-        payload = GetNcsiPassThroughStatisticsCommand(package_id, channel_id, instance_id)
     elif packet_type == PacketType.GET_PACKAGE_STATUS_COMMAND:
         if payload_length != 0:
             raise ValidationError("Get Package Status Control Command payload must be empty")
@@ -538,19 +500,6 @@ def decode_payload(data, *, strict=True):
         )
     elif packet_type == PacketType.GET_LINK_STATUS_RESPONSE:
         payload = _decode_get_link_status_response(package_id, channel_id, instance_id, payload_bytes)
-    elif packet_type == PacketType.GET_CONTROLLER_PACKET_STATISTICS_RESPONSE:
-        payload = _decode_get_controller_packet_statistics_response(
-            package_id, channel_id, instance_id, payload_bytes
-        )
-    elif packet_type == PacketType.GET_NCSI_STATISTICS_RESPONSE:
-        payload = _decode_get_ncsi_statistics_response(package_id, channel_id, instance_id, payload_bytes)
-    elif packet_type == PacketType.GET_NCSI_PASS_THROUGH_STATISTICS_RESPONSE:
-        payload = _decode_get_ncsi_pass_through_statistics_response(
-            package_id,
-            channel_id,
-            instance_id,
-            payload_bytes,
-        )
     elif packet_type == PacketType.GET_PACKAGE_STATUS_RESPONSE:
         payload = _decode_get_package_status_response(package_id, channel_id, instance_id, payload_bytes)
     elif packet_type == PacketType.GET_CAPABILITIES_RESPONSE:
@@ -790,60 +739,6 @@ def _encode_get_link_status_response(response, checksum_override):
     header = _build_header(
         response.instance_id,
         PacketType.GET_LINK_STATUS_RESPONSE,
-        response.package_id,
-        response.channel_id,
-        len(body),
-    )
-    return _append_checksum(header, body, checksum_override)
-
-
-def _encode_get_controller_packet_statistics_response(response, checksum_override):
-    values = [getattr(response, field) for field in _CONTROLLER_PACKET_STATISTICS_FIELDS]
-    body = pack(
-        "!HH" + "Q" * 9 + "I" * 28 + "Q" + "I" * 2,
-        response.response_result.code,
-        response.response_result.reason,
-        *values,
-    )
-    header = _build_header(
-        response.instance_id,
-        PacketType.GET_CONTROLLER_PACKET_STATISTICS_RESPONSE,
-        response.package_id,
-        response.channel_id,
-        len(body),
-    )
-    return _append_checksum(header, body, checksum_override)
-
-
-def _encode_get_ncsi_statistics_response(response, checksum_override):
-    values = [getattr(response, field) for field in _NCSI_STATISTICS_FIELDS]
-    body = pack(
-        "!HH" + "I" * 7,
-        response.response_result.code,
-        response.response_result.reason,
-        *values,
-    )
-    header = _build_header(
-        response.instance_id,
-        PacketType.GET_NCSI_STATISTICS_RESPONSE,
-        response.package_id,
-        response.channel_id,
-        len(body),
-    )
-    return _append_checksum(header, body, checksum_override)
-
-
-def _encode_get_ncsi_pass_through_statistics_response(response, checksum_override):
-    values = [getattr(response, field) for field in _NCSI_PASS_THROUGH_STATISTICS_FIELDS]
-    body = pack(
-        "!HH" + "I" * 9,
-        response.response_result.code,
-        response.response_result.reason,
-        *values,
-    )
-    header = _build_header(
-        response.instance_id,
-        PacketType.GET_NCSI_PASS_THROUGH_STATISTICS_RESPONSE,
         response.package_id,
         response.channel_id,
         len(body),
@@ -1379,51 +1274,6 @@ def _decode_set_mac_address_command(package_id, channel_id, instance_id, payload
     )
 
 
-def _decode_get_controller_packet_statistics_response(package_id, channel_id, instance_id, payload_bytes):
-    if len(payload_bytes) != 204:
-        raise ValidationError("Get Controller Packet Statistics Control Response payload must be 204 bytes")
-    unpacked = unpack("!HH" + "Q" * 9 + "I" * 28 + "Q" + "I" * 2, payload_bytes)
-    response_code, reason_code = unpacked[:2]
-    counters = dict(zip(_CONTROLLER_PACKET_STATISTICS_FIELDS, unpacked[2:]))
-    return GetControllerPacketStatisticsResponse(
-        package_id=package_id,
-        channel_id=channel_id,
-        instance_id=instance_id,
-        response_result=ResponseResult(response_code, reason_code),
-        **counters,
-    )
-
-
-def _decode_get_ncsi_statistics_response(package_id, channel_id, instance_id, payload_bytes):
-    if len(payload_bytes) != 32:
-        raise ValidationError("Get NC-SI Statistics Control Response payload must be 32 bytes")
-    unpacked = unpack("!HH" + "I" * 7, payload_bytes)
-    response_code, reason_code = unpacked[:2]
-    counters = dict(zip(_NCSI_STATISTICS_FIELDS, unpacked[2:]))
-    return GetNcsiStatisticsResponse(
-        package_id=package_id,
-        channel_id=channel_id,
-        instance_id=instance_id,
-        response_result=ResponseResult(response_code, reason_code),
-        **counters,
-    )
-
-
-def _decode_get_ncsi_pass_through_statistics_response(package_id, channel_id, instance_id, payload_bytes):
-    if len(payload_bytes) != 40:
-        raise ValidationError("Get NC-SI Pass-through Statistics Control Response payload must be 40 bytes")
-    unpacked = unpack("!HH" + "I" * 9, payload_bytes)
-    response_code, reason_code = unpacked[:2]
-    counters = dict(zip(_NCSI_PASS_THROUGH_STATISTICS_FIELDS, unpacked[2:]))
-    return GetNcsiPassThroughStatisticsResponse(
-        package_id=package_id,
-        channel_id=channel_id,
-        instance_id=instance_id,
-        response_result=ResponseResult(response_code, reason_code),
-        **counters,
-    )
-
-
 def _decode_get_package_status_response(package_id, channel_id, instance_id, payload_bytes):
     if len(payload_bytes) != 8:
         raise ValidationError("Get Package Status Control Response payload must be 8 bytes")
@@ -1538,68 +1388,3 @@ def _calculate_checksum(data):
 def _align4(value):
     return (value + 3) & ~3
 
-
-_CONTROLLER_PACKET_STATISTICS_FIELDS = (
-    "counter_cleared",
-    "rx_bytes",
-    "tx_bytes",
-    "rx_unicast_packets",
-    "rx_multicast_packets",
-    "rx_broadcast_packets",
-    "tx_unicast_packets",
-    "tx_multicast_packets",
-    "tx_broadcast_packets",
-    "fcs_errors",
-    "alignment_errors",
-    "false_carrier_detections",
-    "rx_runt_packets",
-    "rx_jabber_packets",
-    "rx_pause_xon_frames",
-    "rx_pause_xoff_frames",
-    "tx_pause_xon_frames",
-    "tx_pause_xoff_frames",
-    "tx_single_collision_frames",
-    "tx_multiple_collision_frames",
-    "tx_late_collision_frames",
-    "tx_excessive_collision_frames",
-    "rx_control_frames",
-    "rx_64_byte_frames",
-    "rx_65_to_127_byte_frames",
-    "rx_128_to_255_byte_frames",
-    "rx_256_to_511_byte_frames",
-    "rx_512_to_1023_byte_frames",
-    "rx_1024_to_1522_byte_frames",
-    "rx_1523_to_9022_byte_frames",
-    "tx_64_byte_frames",
-    "tx_65_to_127_byte_frames",
-    "tx_128_to_255_byte_frames",
-    "tx_256_to_511_byte_frames",
-    "tx_512_to_1023_byte_frames",
-    "tx_1024_to_1522_byte_frames",
-    "tx_1523_to_9022_byte_frames",
-    "rx_valid_bytes",
-    "rx_error_runt_packets",
-    "rx_error_jabber_packets",
-)
-
-_NCSI_STATISTICS_FIELDS = (
-    "rx_commands",
-    "dropped_commands",
-    "command_type_errors",
-    "command_checksum_errors",
-    "rx_packets",
-    "tx_packets",
-    "tx_aen_packets",
-)
-
-_NCSI_PASS_THROUGH_STATISTICS_FIELDS = (
-    "tx_packets",
-    "tx_dropped_packets",
-    "tx_channel_errors",
-    "tx_undersize_errors",
-    "rx_packets",
-    "rx_dropped_packets",
-    "rx_channel_errors",
-    "rx_undersize_errors",
-    "rx_oversize_errors",
-)

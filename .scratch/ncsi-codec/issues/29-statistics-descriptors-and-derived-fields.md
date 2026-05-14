@@ -9,12 +9,16 @@ Move statistics **Control Command** and **Control Response** bodies onto **Paylo
 
 ## Acceptance criteria
 
-- [ ] Statistics commands and responses encode and decode through descriptors.
-- [ ] Counter field order and wire widths are defined once in descriptor schema and used by codec behavior and **Codec CLI** rendering.
-- [ ] **JSON Decode Output** and **Human-readable Decode Output** preserve the statistics counters and labels through descriptor metadata.
-- [ ] Descriptor tests cover counter order, counter widths, and body length for each statistics response shape.
-- [ ] Codec, CLI, and coverage tests verify the migrated statistics payloads and no duplicated statistics field tables remain necessary.
+- [x] Statistics commands and responses encode and decode through descriptors.
+- [x] Counter field order and wire widths are defined once in descriptor schema and used by codec behavior and **Codec CLI** rendering.
+- [x] **JSON Decode Output** and **Human-readable Decode Output** preserve the statistics counters and labels through descriptor metadata.
+- [x] Descriptor tests cover counter order, counter widths, and body length for each statistics response shape.
+- [x] Codec, CLI, and coverage tests verify the migrated statistics payloads and no duplicated statistics field tables remain necessary.
 
 ## Blocked by
 
 - .scratch/ncsi-codec/issues/26-get-version-id-payload-descriptor-tracer.md
+
+## Comments
+
+Implemented in this working tree. Statistics commands and responses now have Payload Descriptors; codec encode/decode, CLI encode arguments, JSON output, and human-readable output use descriptor metadata for counter order, widths, and labels. Verified with `python -m unittest`.

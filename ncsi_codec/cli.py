@@ -38,16 +38,10 @@ from .models import (
     EnableVlanResponse,
     GetCapabilitiesCommand,
     GetCapabilitiesResponse,
-    GetControllerPacketStatisticsCommand,
-    GetControllerPacketStatisticsResponse,
     GetLinkStatusCommand,
     GetLinkStatusResponse,
     GetMcMacAddressCommand,
     GetMcMacAddressResponse,
-    GetNcsiPassThroughStatisticsCommand,
-    GetNcsiPassThroughStatisticsResponse,
-    GetNcsiStatisticsCommand,
-    GetNcsiStatisticsResponse,
     GetPackageStatusCommand,
     GetPackageStatusResponse,
     GetPackageUuidCommand,
@@ -174,32 +168,9 @@ def _build_parser():
     get_parameters_response.add_argument("--mac-address", action="append", default=[])
     get_parameters_response.add_argument("--vlan-tag", type=_parse_int, action="append", default=[])
 
-    _add_identifiers(encode_commands.add_parser("get-controller-packet-statistics"))
-    get_controller_packet_statistics_response = encode_commands.add_parser(
-        "get-controller-packet-statistics-response"
-    )
-    _add_identifiers(get_controller_packet_statistics_response)
-    get_controller_packet_statistics_response.add_argument("--response-code", type=_parse_int, required=True)
-    get_controller_packet_statistics_response.add_argument("--reason-code", type=_parse_int, required=True)
-    _add_counter_arguments(get_controller_packet_statistics_response, _CONTROLLER_STATISTICS_FIELDS)
-    _add_identifiers(encode_commands.add_parser("get-ncsi-statistics"))
-    get_ncsi_statistics_response = encode_commands.add_parser("get-ncsi-statistics-response")
-    _add_identifiers(get_ncsi_statistics_response)
-    get_ncsi_statistics_response.add_argument("--response-code", type=_parse_int, required=True)
-    get_ncsi_statistics_response.add_argument("--reason-code", type=_parse_int, required=True)
-    _add_counter_arguments(get_ncsi_statistics_response, _NCSI_STATISTICS_FIELDS)
-    _add_identifiers(encode_commands.add_parser("get-ncsi-pass-through-statistics"))
     _add_identifiers(encode_commands.add_parser("get-package-status"))
     _add_identifiers(encode_commands.add_parser("get-package-uuid"))
     _add_identifiers(encode_commands.add_parser("get-mc-mac-address"))
-
-    get_ncsi_pass_through_statistics_response = encode_commands.add_parser(
-        "get-ncsi-pass-through-statistics-response"
-    )
-    _add_identifiers(get_ncsi_pass_through_statistics_response)
-    get_ncsi_pass_through_statistics_response.add_argument("--response-code", type=_parse_int, required=True)
-    get_ncsi_pass_through_statistics_response.add_argument("--reason-code", type=_parse_int, required=True)
-    _add_counter_arguments(get_ncsi_pass_through_statistics_response, _NCSI_PASS_THROUGH_STATISTICS_FIELDS)
 
     get_package_status_response = encode_commands.add_parser("get-package-status-response")
     _add_identifiers(get_package_status_response)
@@ -334,11 +305,6 @@ def _add_descriptor_encode_parser(commands, descriptor):
     for parameter in descriptor.encode_parameters:
         value_type = _descriptor_parameter_type(parameter)
         command.add_argument(parameter.option, dest=parameter.dest, type=value_type, required=True)
-
-
-def _add_counter_arguments(command, fields):
-    for field, _label in fields:
-        command.add_argument("--" + field.replace("_", "-"), type=_parse_int, required=True)
 
 
 def _descriptor_parameter_type(parameter):
@@ -610,48 +576,6 @@ def _run_encode(args):
             mac_addresses=tuple(_parse_mac_address(value) for value in args.mac_address),
             vlan_tags=tuple(args.vlan_tag),
         )
-    elif args.command == "get-controller-packet-statistics":
-        payload = GetControllerPacketStatisticsCommand(
-            package_id=PackageId(args.package_id),
-            channel_id=ChannelId(args.channel_id),
-            instance_id=InstanceId(args.instance_id),
-        )
-    elif args.command == "get-controller-packet-statistics-response":
-        payload = GetControllerPacketStatisticsResponse(
-            package_id=PackageId(args.package_id),
-            channel_id=ChannelId(args.channel_id),
-            instance_id=InstanceId(args.instance_id),
-            response_result=ResponseResult(args.response_code, args.reason_code),
-            **_counter_values(args, _CONTROLLER_STATISTICS_FIELDS),
-        )
-    elif args.command == "get-ncsi-statistics":
-        payload = GetNcsiStatisticsCommand(
-            package_id=PackageId(args.package_id),
-            channel_id=ChannelId(args.channel_id),
-            instance_id=InstanceId(args.instance_id),
-        )
-    elif args.command == "get-ncsi-statistics-response":
-        payload = GetNcsiStatisticsResponse(
-            package_id=PackageId(args.package_id),
-            channel_id=ChannelId(args.channel_id),
-            instance_id=InstanceId(args.instance_id),
-            response_result=ResponseResult(args.response_code, args.reason_code),
-            **_counter_values(args, _NCSI_STATISTICS_FIELDS),
-        )
-    elif args.command == "get-ncsi-pass-through-statistics":
-        payload = GetNcsiPassThroughStatisticsCommand(
-            package_id=PackageId(args.package_id),
-            channel_id=ChannelId(args.channel_id),
-            instance_id=InstanceId(args.instance_id),
-        )
-    elif args.command == "get-ncsi-pass-through-statistics-response":
-        payload = GetNcsiPassThroughStatisticsResponse(
-            package_id=PackageId(args.package_id),
-            channel_id=ChannelId(args.channel_id),
-            instance_id=InstanceId(args.instance_id),
-            response_result=ResponseResult(args.response_code, args.reason_code),
-            **_counter_values(args, _NCSI_PASS_THROUGH_STATISTICS_FIELDS),
-        )
     elif args.command == "get-package-status":
         payload = GetPackageStatusCommand(
             package_id=PackageId(args.package_id),
@@ -814,10 +738,6 @@ def _run_encode(args):
     return encoded.hex()
 
 
-def _counter_values(args, fields):
-    return {field: getattr(args, field) for field, _label in fields}
-
-
 def _payload_from_descriptor_args(descriptor, args):
     kwargs = {
         "package_id": PackageId(args.package_id),
@@ -948,12 +868,6 @@ def _decoded_to_json_dict(decoded):
         result.update({"kind": "control_command", "name": "Get Capabilities"})
     elif isinstance(payload, GetParametersCommand):
         result.update({"kind": "control_command", "name": "Get Parameters"})
-    elif isinstance(payload, GetControllerPacketStatisticsCommand):
-        result.update({"kind": "control_command", "name": "Get Controller Packet Statistics"})
-    elif isinstance(payload, GetNcsiStatisticsCommand):
-        result.update({"kind": "control_command", "name": "Get NC-SI Statistics"})
-    elif isinstance(payload, GetNcsiPassThroughStatisticsCommand):
-        result.update({"kind": "control_command", "name": "Get NC-SI Pass-through Statistics"})
     elif isinstance(payload, GetPackageStatusCommand):
         result.update({"kind": "control_command", "name": "Get Package Status"})
     elif isinstance(payload, GetPackageUuidCommand):
@@ -1127,18 +1041,6 @@ def _decoded_to_json_dict(decoded):
                 },
             }
         )
-    elif isinstance(payload, GetControllerPacketStatisticsResponse):
-        result.update(_statistics_response_to_json(payload, "Get Controller Packet Statistics", _CONTROLLER_STATISTICS_FIELDS))
-    elif isinstance(payload, GetNcsiStatisticsResponse):
-        result.update(_statistics_response_to_json(payload, "Get NC-SI Statistics", _NCSI_STATISTICS_FIELDS))
-    elif isinstance(payload, GetNcsiPassThroughStatisticsResponse):
-        result.update(
-            _statistics_response_to_json(
-                payload,
-                "Get NC-SI Pass-through Statistics",
-                _NCSI_PASS_THROUGH_STATISTICS_FIELDS,
-            )
-        )
     elif isinstance(payload, GetPackageStatusResponse):
         result.update(
             {
@@ -1301,12 +1203,6 @@ def _decoded_to_human_text(decoded):
         lines.append("Control Command: Get Capabilities")
     elif isinstance(payload, GetParametersCommand):
         lines.append("Control Command: Get Parameters")
-    elif isinstance(payload, GetControllerPacketStatisticsCommand):
-        lines.append("Control Command: Get Controller Packet Statistics")
-    elif isinstance(payload, GetNcsiStatisticsCommand):
-        lines.append("Control Command: Get NC-SI Statistics")
-    elif isinstance(payload, GetNcsiPassThroughStatisticsCommand):
-        lines.append("Control Command: Get NC-SI Pass-through Statistics")
     elif isinstance(payload, GetPackageStatusCommand):
         lines.append("Control Command: Get Package Status")
     elif isinstance(payload, GetPackageUuidCommand):
@@ -1359,12 +1255,6 @@ def _decoded_to_human_text(decoded):
         lines.append("Control Response: %s" % _MAC_FILTER_NAMES[type(payload)])
     elif isinstance(payload, SetNcsiFlowControlResponse):
         lines.append("Control Response: Set NC-SI Flow Control")
-    elif isinstance(payload, GetControllerPacketStatisticsResponse):
-        lines.append("Control Response: Get Controller Packet Statistics")
-    elif isinstance(payload, GetNcsiStatisticsResponse):
-        lines.append("Control Response: Get NC-SI Statistics")
-    elif isinstance(payload, GetNcsiPassThroughStatisticsResponse):
-        lines.append("Control Response: Get NC-SI Pass-through Statistics")
     elif isinstance(payload, GetPackageStatusResponse):
         lines.append("Control Response: Get Package Status")
     elif isinstance(payload, GetPackageUuidResponse):
@@ -1511,12 +1401,6 @@ def _decoded_to_human_text(decoded):
                 "Reason Code: %d" % payload.response_result.reason,
             ]
         )
-    elif isinstance(payload, GetControllerPacketStatisticsResponse):
-        lines.extend(_statistics_response_to_human(payload, _CONTROLLER_STATISTICS_FIELDS))
-    elif isinstance(payload, GetNcsiStatisticsResponse):
-        lines.extend(_statistics_response_to_human(payload, _NCSI_STATISTICS_FIELDS))
-    elif isinstance(payload, GetNcsiPassThroughStatisticsResponse):
-        lines.extend(_statistics_response_to_human(payload, _NCSI_PASS_THROUGH_STATISTICS_FIELDS))
     elif isinstance(payload, GetPackageStatusResponse):
         lines.extend(
             [
@@ -1658,30 +1542,6 @@ def _format_vlan_tags(values):
     return "none"
 
 
-def _statistics_response_to_json(payload, name, fields):
-    result = {
-        "kind": "control_response",
-        "name": name,
-        "response_result": {
-            "code": payload.response_result.code,
-            "reason": payload.response_result.reason,
-        },
-    }
-    for field, _label in fields:
-        result[field] = getattr(payload, field)
-    return result
-
-
-def _statistics_response_to_human(payload, fields):
-    lines = [
-        "Response Code: %d" % payload.response_result.code,
-        "Reason Code: %d" % payload.response_result.reason,
-    ]
-    for field, label in fields:
-        lines.append("%s: %d" % (label, getattr(payload, field)))
-    return lines
-
-
 _LIFECYCLE_NAMES = {
     ClearInitialStateCommand: "Clear Initial State",
     ClearInitialStateResponse: "Clear Initial State",
@@ -1776,68 +1636,3 @@ _OPAQUE_STANDARD_BODY_RESPONSE_MODELS = (
 
 _DESCRIPTOR_ENCODE_COMMANDS = {descriptor.cli_name: descriptor for descriptor in descriptors()}
 _DESCRIPTOR_MODELS = tuple(descriptor.model for descriptor in descriptors())
-
-_CONTROLLER_STATISTICS_FIELDS = (
-    ("counter_cleared", "Counter Cleared"),
-    ("rx_bytes", "RX Bytes"),
-    ("tx_bytes", "TX Bytes"),
-    ("rx_unicast_packets", "RX Unicast Packets"),
-    ("rx_multicast_packets", "RX Multicast Packets"),
-    ("rx_broadcast_packets", "RX Broadcast Packets"),
-    ("tx_unicast_packets", "TX Unicast Packets"),
-    ("tx_multicast_packets", "TX Multicast Packets"),
-    ("tx_broadcast_packets", "TX Broadcast Packets"),
-    ("fcs_errors", "FCS Errors"),
-    ("alignment_errors", "Alignment Errors"),
-    ("false_carrier_detections", "False Carrier Detections"),
-    ("rx_runt_packets", "RX Runt Packets"),
-    ("rx_jabber_packets", "RX Jabber Packets"),
-    ("rx_pause_xon_frames", "RX Pause XON Frames"),
-    ("rx_pause_xoff_frames", "RX Pause XOFF Frames"),
-    ("tx_pause_xon_frames", "TX Pause XON Frames"),
-    ("tx_pause_xoff_frames", "TX Pause XOFF Frames"),
-    ("tx_single_collision_frames", "TX Single Collision Frames"),
-    ("tx_multiple_collision_frames", "TX Multiple Collision Frames"),
-    ("tx_late_collision_frames", "TX Late Collision Frames"),
-    ("tx_excessive_collision_frames", "TX Excessive Collision Frames"),
-    ("rx_control_frames", "RX Control Frames"),
-    ("rx_64_byte_frames", "RX 64 Byte Frames"),
-    ("rx_65_to_127_byte_frames", "RX 65 To 127 Byte Frames"),
-    ("rx_128_to_255_byte_frames", "RX 128 To 255 Byte Frames"),
-    ("rx_256_to_511_byte_frames", "RX 256 To 511 Byte Frames"),
-    ("rx_512_to_1023_byte_frames", "RX 512 To 1023 Byte Frames"),
-    ("rx_1024_to_1522_byte_frames", "RX 1024 To 1522 Byte Frames"),
-    ("rx_1523_to_9022_byte_frames", "RX 1523 To 9022 Byte Frames"),
-    ("tx_64_byte_frames", "TX 64 Byte Frames"),
-    ("tx_65_to_127_byte_frames", "TX 65 To 127 Byte Frames"),
-    ("tx_128_to_255_byte_frames", "TX 128 To 255 Byte Frames"),
-    ("tx_256_to_511_byte_frames", "TX 256 To 511 Byte Frames"),
-    ("tx_512_to_1023_byte_frames", "TX 512 To 1023 Byte Frames"),
-    ("tx_1024_to_1522_byte_frames", "TX 1024 To 1522 Byte Frames"),
-    ("tx_1523_to_9022_byte_frames", "TX 1523 To 9022 Byte Frames"),
-    ("rx_valid_bytes", "RX Valid Bytes"),
-    ("rx_error_runt_packets", "RX Error Runt Packets"),
-    ("rx_error_jabber_packets", "RX Error Jabber Packets"),
-)
-
-_NCSI_STATISTICS_FIELDS = (
-    ("rx_commands", "RX Commands"),
-    ("dropped_commands", "Dropped Commands"),
-    ("command_type_errors", "Command Type Errors"),
-    ("command_checksum_errors", "Command Checksum Errors"),
-    ("rx_packets", "RX Packets"),
-    ("tx_packets", "TX Packets"),
-    ("tx_aen_packets", "TX AEN Packets"),
-)
-
-_NCSI_PASS_THROUGH_STATISTICS_FIELDS = (
-    ("tx_packets", "TX Packets"),
-    ("tx_dropped_packets", "TX Dropped Packets"),
-    ("tx_channel_errors", "TX Channel Errors"),
-    ("tx_undersize_errors", "TX Undersize Errors"),
-    ("rx_packets", "RX Packets"),
-    ("rx_dropped_packets", "RX Dropped Packets"),
-    ("rx_channel_errors", "RX Channel Errors"),
-    ("rx_undersize_errors", "RX Undersize Errors"),
-    ("rx_oversize_errors", "RX Oversize Errors"),
-)

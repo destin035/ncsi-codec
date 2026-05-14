@@ -17,6 +17,12 @@ from ncsi_codec.models import (
     EnableGlobalMulticastFilteringCommand,
     GetLinkStatusCommand,
     GetLinkStatusResponse,
+    GetControllerPacketStatisticsCommand,
+    GetControllerPacketStatisticsResponse,
+    GetNcsiPassThroughStatisticsCommand,
+    GetNcsiPassThroughStatisticsResponse,
+    GetNcsiStatisticsCommand,
+    GetNcsiStatisticsResponse,
     GetVersionIdCommand,
     GetVersionIdResponse,
     LinkStatusFlags,
@@ -514,6 +520,114 @@ class PayloadDescriptorTests(unittest.TestCase):
                 self.assertEqual(descriptor.decode_body(command.package_id, command.channel_id, command.instance_id, descriptor.encode_body(command)), command)
                 self.assertEqual(descriptor.to_json(command)["mode"], command.mode)
                 self.assertIn(human_line, descriptor.human_body_lines(command))
+
+    def test_statistics_descriptors_define_counter_order_widths_and_labels(self):
+        command_examples = (
+            (GetControllerPacketStatisticsCommand, "Get Controller Packet Statistics", "get-controller-packet-statistics"),
+            (GetNcsiStatisticsCommand, "Get NC-SI Statistics", "get-ncsi-statistics"),
+            (
+                GetNcsiPassThroughStatisticsCommand,
+                "Get NC-SI Pass-through Statistics",
+                "get-ncsi-pass-through-statistics",
+            ),
+        )
+        for model, name, cli_name in command_examples:
+            with self.subTest(command=model.__name__):
+                descriptor = descriptor_for_model(model)
+                self.assertEqual(descriptor.name, name)
+                self.assertEqual(descriptor.cli_name, cli_name)
+                self.assertEqual(descriptor.body_length, 0)
+                self.assertEqual(descriptor.body_fields, ())
+                self.assertEqual(descriptor.encode_parameters, ())
+
+        response_examples = (
+            (
+                GetControllerPacketStatisticsResponse,
+                204,
+                (
+                    ("counter_cleared", 8, "Counter Cleared"),
+                    ("rx_bytes", 8, "RX Bytes"),
+                    ("tx_bytes", 8, "TX Bytes"),
+                    ("rx_unicast_packets", 8, "RX Unicast Packets"),
+                    ("rx_multicast_packets", 8, "RX Multicast Packets"),
+                    ("rx_broadcast_packets", 8, "RX Broadcast Packets"),
+                    ("tx_unicast_packets", 8, "TX Unicast Packets"),
+                    ("tx_multicast_packets", 8, "TX Multicast Packets"),
+                    ("tx_broadcast_packets", 8, "TX Broadcast Packets"),
+                    ("fcs_errors", 4, "FCS Errors"),
+                    ("alignment_errors", 4, "Alignment Errors"),
+                    ("false_carrier_detections", 4, "False Carrier Detections"),
+                    ("rx_runt_packets", 4, "RX Runt Packets"),
+                    ("rx_jabber_packets", 4, "RX Jabber Packets"),
+                    ("rx_pause_xon_frames", 4, "RX Pause XON Frames"),
+                    ("rx_pause_xoff_frames", 4, "RX Pause XOFF Frames"),
+                    ("tx_pause_xon_frames", 4, "TX Pause XON Frames"),
+                    ("tx_pause_xoff_frames", 4, "TX Pause XOFF Frames"),
+                    ("tx_single_collision_frames", 4, "TX Single Collision Frames"),
+                    ("tx_multiple_collision_frames", 4, "TX Multiple Collision Frames"),
+                    ("tx_late_collision_frames", 4, "TX Late Collision Frames"),
+                    ("tx_excessive_collision_frames", 4, "TX Excessive Collision Frames"),
+                    ("rx_control_frames", 4, "RX Control Frames"),
+                    ("rx_64_byte_frames", 4, "RX 64 Byte Frames"),
+                    ("rx_65_to_127_byte_frames", 4, "RX 65 To 127 Byte Frames"),
+                    ("rx_128_to_255_byte_frames", 4, "RX 128 To 255 Byte Frames"),
+                    ("rx_256_to_511_byte_frames", 4, "RX 256 To 511 Byte Frames"),
+                    ("rx_512_to_1023_byte_frames", 4, "RX 512 To 1023 Byte Frames"),
+                    ("rx_1024_to_1522_byte_frames", 4, "RX 1024 To 1522 Byte Frames"),
+                    ("rx_1523_to_9022_byte_frames", 4, "RX 1523 To 9022 Byte Frames"),
+                    ("tx_64_byte_frames", 4, "TX 64 Byte Frames"),
+                    ("tx_65_to_127_byte_frames", 4, "TX 65 To 127 Byte Frames"),
+                    ("tx_128_to_255_byte_frames", 4, "TX 128 To 255 Byte Frames"),
+                    ("tx_256_to_511_byte_frames", 4, "TX 256 To 511 Byte Frames"),
+                    ("tx_512_to_1023_byte_frames", 4, "TX 512 To 1023 Byte Frames"),
+                    ("tx_1024_to_1522_byte_frames", 4, "TX 1024 To 1522 Byte Frames"),
+                    ("tx_1523_to_9022_byte_frames", 4, "TX 1523 To 9022 Byte Frames"),
+                    ("rx_valid_bytes", 8, "RX Valid Bytes"),
+                    ("rx_error_runt_packets", 4, "RX Error Runt Packets"),
+                    ("rx_error_jabber_packets", 4, "RX Error Jabber Packets"),
+                ),
+            ),
+            (
+                GetNcsiStatisticsResponse,
+                32,
+                (
+                    ("rx_commands", 4, "RX Commands"),
+                    ("dropped_commands", 4, "Dropped Commands"),
+                    ("command_type_errors", 4, "Command Type Errors"),
+                    ("command_checksum_errors", 4, "Command Checksum Errors"),
+                    ("rx_packets", 4, "RX Packets"),
+                    ("tx_packets", 4, "TX Packets"),
+                    ("tx_aen_packets", 4, "TX AEN Packets"),
+                ),
+            ),
+            (
+                GetNcsiPassThroughStatisticsResponse,
+                40,
+                (
+                    ("tx_packets", 4, "TX Packets"),
+                    ("tx_dropped_packets", 4, "TX Dropped Packets"),
+                    ("tx_channel_errors", 4, "TX Channel Errors"),
+                    ("tx_undersize_errors", 4, "TX Undersize Errors"),
+                    ("rx_packets", 4, "RX Packets"),
+                    ("rx_dropped_packets", 4, "RX Dropped Packets"),
+                    ("rx_channel_errors", 4, "RX Channel Errors"),
+                    ("rx_undersize_errors", 4, "RX Undersize Errors"),
+                    ("rx_oversize_errors", 4, "RX Oversize Errors"),
+                ),
+            ),
+        )
+        for model, body_length, counters in response_examples:
+            with self.subTest(response=model.__name__):
+                descriptor = descriptor_for_model(model)
+                self.assertEqual(descriptor.body_length, body_length)
+                self.assertEqual(
+                    tuple((field.name, field.width, field.label) for field in descriptor.body_fields[2:]),
+                    counters,
+                )
+                self.assertEqual(
+                    tuple(parameter.option for parameter in descriptor.encode_parameters[2:]),
+                    tuple("--" + field.replace("_", "-") for field, _width, _label in counters),
+                )
 
 def _get_version_id_response():
     return GetVersionIdResponse(

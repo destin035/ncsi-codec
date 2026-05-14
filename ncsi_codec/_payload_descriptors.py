@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 from struct import pack, unpack
-from typing import Callable, Tuple
+from typing import Callable, Optional, Tuple
 
 from .errors import EncodeError, ValidationError
 from .models import (
@@ -26,8 +26,14 @@ from .models import (
     EnableGlobalMulticastFilteringResponse,
     EnableVlanCommand,
     EnableVlanResponse,
+    GetControllerPacketStatisticsCommand,
+    GetControllerPacketStatisticsResponse,
     GetLinkStatusCommand,
     GetLinkStatusResponse,
+    GetNcsiPassThroughStatisticsCommand,
+    GetNcsiPassThroughStatisticsResponse,
+    GetNcsiStatisticsCommand,
+    GetNcsiStatisticsResponse,
     GetVersionIdCommand,
     GetVersionIdResponse,
     LinkStatusFlags,
@@ -51,6 +57,7 @@ class BodyField:
     name: str
     width: int
     reserved: bool = False
+    label: Optional[str] = None
 
 
 @dataclass(frozen=True)
@@ -311,6 +318,53 @@ def _encode_get_link_status_response_body(_descriptor, payload):
         payload.other_indications,
         payload.oem_link_status,
     )
+
+
+def _encode_statistics_response_body(descriptor, payload):
+    counters = tuple(field for field in descriptor.body_fields[2:] if not field.reserved)
+    format_suffix = "".join(_integer_format_for_width(field.width) for field in counters)
+    values = [getattr(payload, field.name) for field in counters]
+    return pack(
+        "!HH" + format_suffix,
+        payload.response_result.code,
+        payload.response_result.reason,
+        *values,
+    )
+
+
+def _decode_statistics_response_body(
+    descriptor,
+    package_id,
+    channel_id,
+    instance_id,
+    body,
+    *,
+    strict=True,
+    diagnostics=None,
+):
+    if len(body) != descriptor.body_length:
+        raise ValidationError(
+            "%s Control Response payload must be %d bytes" % (descriptor.name, descriptor.body_length)
+        )
+    counters = tuple(field for field in descriptor.body_fields[2:] if not field.reserved)
+    unpacked = unpack("!HH" + "".join(_integer_format_for_width(field.width) for field in counters), body)
+    response_code, reason_code = unpacked[:2]
+    counter_values = {field.name: value for field, value in zip(counters, unpacked[2:])}
+    return descriptor.model(
+        package_id=package_id,
+        channel_id=channel_id,
+        instance_id=instance_id,
+        response_result=ResponseResult(response_code, reason_code),
+        **counter_values,
+    )
+
+
+def _integer_format_for_width(width):
+    if width == 4:
+        return "I"
+    if width == 8:
+        return "Q"
+    raise AssertionError("unsupported statistics counter width")
 
 
 def _validate_byte(name, value):
@@ -599,6 +653,25 @@ def _get_link_status_response_human_body_lines(_descriptor, payload):
     ]
 
 
+def _statistics_response_to_json(descriptor, payload):
+    result = _simple_response_to_json(descriptor, payload)
+    for field in descriptor.body_fields[2:]:
+        if not field.reserved:
+            result[field.name] = getattr(payload, field.name)
+    return result
+
+
+def _statistics_response_human_body_lines(descriptor, payload):
+    lines = [
+        "Response Code: %d" % payload.response_result.code,
+        "Reason Code: %d" % payload.response_result.reason,
+    ]
+    for field in descriptor.body_fields[2:]:
+        if not field.reserved:
+            lines.append("%s: %d" % (field.label, getattr(payload, field.name)))
+    return lines
+
+
 def _set_vlan_filter_command_to_json(descriptor, payload):
     result = _command_to_json(descriptor, payload)
     result.update(
@@ -733,6 +806,30 @@ def _u32_command_descriptor(model, packet_type, name, cli_name, human_body_lines
     )
 
 
+def _statistics_response_descriptor(model, packet_type, name, cli_name, counters):
+    return PayloadDescriptor(
+        model=model,
+        packet_type=packet_type,
+        kind="control_response",
+        name=name,
+        cli_name=cli_name,
+        body_fields=(
+            BodyField("response_code", 2),
+            BodyField("reason_code", 2),
+            *tuple(BodyField(field, width, label=label) for field, width, label in counters),
+        ),
+        encode_parameters=(
+            EncodeParameter("--response-code", "response_code"),
+            EncodeParameter("--reason-code", "reason_code"),
+            *tuple(EncodeParameter("--" + field.replace("_", "-"), field) for field, _width, _label in counters),
+        ),
+        _encode_body=_encode_statistics_response_body,
+        _decode_body=_decode_statistics_response_body,
+        _to_json=_statistics_response_to_json,
+        _human_body_lines=_statistics_response_human_body_lines,
+    )
+
+
 CLEAR_INITIAL_STATE_COMMAND_DESCRIPTOR = _empty_command_descriptor(
     ClearInitialStateCommand,
     PacketType.CLEAR_INITIAL_STATE_COMMAND,
@@ -762,6 +859,30 @@ GET_LINK_STATUS_COMMAND_DESCRIPTOR = _empty_command_descriptor(
     PacketType.GET_LINK_STATUS_COMMAND,
     "Get Link Status",
     "get-link-status",
+)
+
+
+GET_CONTROLLER_PACKET_STATISTICS_COMMAND_DESCRIPTOR = _empty_command_descriptor(
+    GetControllerPacketStatisticsCommand,
+    PacketType.GET_CONTROLLER_PACKET_STATISTICS_COMMAND,
+    "Get Controller Packet Statistics",
+    "get-controller-packet-statistics",
+)
+
+
+GET_NCSI_STATISTICS_COMMAND_DESCRIPTOR = _empty_command_descriptor(
+    GetNcsiStatisticsCommand,
+    PacketType.GET_NCSI_STATISTICS_COMMAND,
+    "Get NC-SI Statistics",
+    "get-ncsi-statistics",
+)
+
+
+GET_NCSI_PASS_THROUGH_STATISTICS_COMMAND_DESCRIPTOR = _empty_command_descriptor(
+    GetNcsiPassThroughStatisticsCommand,
+    PacketType.GET_NCSI_PASS_THROUGH_STATISTICS_COMMAND,
+    "Get NC-SI Pass-through Statistics",
+    "get-ncsi-pass-through-statistics",
 )
 
 
@@ -963,6 +1084,92 @@ SET_MAC_ADDRESS_COMMAND_DESCRIPTOR = PayloadDescriptor(
 )
 
 
+GET_CONTROLLER_PACKET_STATISTICS_RESPONSE_DESCRIPTOR = _statistics_response_descriptor(
+    GetControllerPacketStatisticsResponse,
+    PacketType.GET_CONTROLLER_PACKET_STATISTICS_RESPONSE,
+    "Get Controller Packet Statistics",
+    "get-controller-packet-statistics-response",
+    (
+        ("counter_cleared", 8, "Counter Cleared"),
+        ("rx_bytes", 8, "RX Bytes"),
+        ("tx_bytes", 8, "TX Bytes"),
+        ("rx_unicast_packets", 8, "RX Unicast Packets"),
+        ("rx_multicast_packets", 8, "RX Multicast Packets"),
+        ("rx_broadcast_packets", 8, "RX Broadcast Packets"),
+        ("tx_unicast_packets", 8, "TX Unicast Packets"),
+        ("tx_multicast_packets", 8, "TX Multicast Packets"),
+        ("tx_broadcast_packets", 8, "TX Broadcast Packets"),
+        ("fcs_errors", 4, "FCS Errors"),
+        ("alignment_errors", 4, "Alignment Errors"),
+        ("false_carrier_detections", 4, "False Carrier Detections"),
+        ("rx_runt_packets", 4, "RX Runt Packets"),
+        ("rx_jabber_packets", 4, "RX Jabber Packets"),
+        ("rx_pause_xon_frames", 4, "RX Pause XON Frames"),
+        ("rx_pause_xoff_frames", 4, "RX Pause XOFF Frames"),
+        ("tx_pause_xon_frames", 4, "TX Pause XON Frames"),
+        ("tx_pause_xoff_frames", 4, "TX Pause XOFF Frames"),
+        ("tx_single_collision_frames", 4, "TX Single Collision Frames"),
+        ("tx_multiple_collision_frames", 4, "TX Multiple Collision Frames"),
+        ("tx_late_collision_frames", 4, "TX Late Collision Frames"),
+        ("tx_excessive_collision_frames", 4, "TX Excessive Collision Frames"),
+        ("rx_control_frames", 4, "RX Control Frames"),
+        ("rx_64_byte_frames", 4, "RX 64 Byte Frames"),
+        ("rx_65_to_127_byte_frames", 4, "RX 65 To 127 Byte Frames"),
+        ("rx_128_to_255_byte_frames", 4, "RX 128 To 255 Byte Frames"),
+        ("rx_256_to_511_byte_frames", 4, "RX 256 To 511 Byte Frames"),
+        ("rx_512_to_1023_byte_frames", 4, "RX 512 To 1023 Byte Frames"),
+        ("rx_1024_to_1522_byte_frames", 4, "RX 1024 To 1522 Byte Frames"),
+        ("rx_1523_to_9022_byte_frames", 4, "RX 1523 To 9022 Byte Frames"),
+        ("tx_64_byte_frames", 4, "TX 64 Byte Frames"),
+        ("tx_65_to_127_byte_frames", 4, "TX 65 To 127 Byte Frames"),
+        ("tx_128_to_255_byte_frames", 4, "TX 128 To 255 Byte Frames"),
+        ("tx_256_to_511_byte_frames", 4, "TX 256 To 511 Byte Frames"),
+        ("tx_512_to_1023_byte_frames", 4, "TX 512 To 1023 Byte Frames"),
+        ("tx_1024_to_1522_byte_frames", 4, "TX 1024 To 1522 Byte Frames"),
+        ("tx_1523_to_9022_byte_frames", 4, "TX 1523 To 9022 Byte Frames"),
+        ("rx_valid_bytes", 8, "RX Valid Bytes"),
+        ("rx_error_runt_packets", 4, "RX Error Runt Packets"),
+        ("rx_error_jabber_packets", 4, "RX Error Jabber Packets"),
+    ),
+)
+
+
+GET_NCSI_STATISTICS_RESPONSE_DESCRIPTOR = _statistics_response_descriptor(
+    GetNcsiStatisticsResponse,
+    PacketType.GET_NCSI_STATISTICS_RESPONSE,
+    "Get NC-SI Statistics",
+    "get-ncsi-statistics-response",
+    (
+        ("rx_commands", 4, "RX Commands"),
+        ("dropped_commands", 4, "Dropped Commands"),
+        ("command_type_errors", 4, "Command Type Errors"),
+        ("command_checksum_errors", 4, "Command Checksum Errors"),
+        ("rx_packets", 4, "RX Packets"),
+        ("tx_packets", 4, "TX Packets"),
+        ("tx_aen_packets", 4, "TX AEN Packets"),
+    ),
+)
+
+
+GET_NCSI_PASS_THROUGH_STATISTICS_RESPONSE_DESCRIPTOR = _statistics_response_descriptor(
+    GetNcsiPassThroughStatisticsResponse,
+    PacketType.GET_NCSI_PASS_THROUGH_STATISTICS_RESPONSE,
+    "Get NC-SI Pass-through Statistics",
+    "get-ncsi-pass-through-statistics-response",
+    (
+        ("tx_packets", 4, "TX Packets"),
+        ("tx_dropped_packets", 4, "TX Dropped Packets"),
+        ("tx_channel_errors", 4, "TX Channel Errors"),
+        ("tx_undersize_errors", 4, "TX Undersize Errors"),
+        ("rx_packets", 4, "RX Packets"),
+        ("rx_dropped_packets", 4, "RX Dropped Packets"),
+        ("rx_channel_errors", 4, "RX Channel Errors"),
+        ("rx_undersize_errors", 4, "RX Undersize Errors"),
+        ("rx_oversize_errors", 4, "RX Oversize Errors"),
+    ),
+)
+
+
 ENABLE_BROADCAST_FILTERING_COMMAND_DESCRIPTOR = _u32_command_descriptor(
     EnableBroadcastFilteringCommand,
     PacketType.ENABLE_BROADCAST_FILTERING_COMMAND,
@@ -1103,6 +1310,9 @@ _DESCRIPTORS = (
     DESELECT_PACKAGE_COMMAND_DESCRIPTOR,
     ENABLE_CHANNEL_COMMAND_DESCRIPTOR,
     GET_LINK_STATUS_COMMAND_DESCRIPTOR,
+    GET_CONTROLLER_PACKET_STATISTICS_COMMAND_DESCRIPTOR,
+    GET_NCSI_STATISTICS_COMMAND_DESCRIPTOR,
+    GET_NCSI_PASS_THROUGH_STATISTICS_COMMAND_DESCRIPTOR,
     SET_LINK_COMMAND_DESCRIPTOR,
     GET_LINK_STATUS_RESPONSE_DESCRIPTOR,
     SET_VLAN_FILTER_COMMAND_DESCRIPTOR,
@@ -1110,6 +1320,9 @@ _DESCRIPTORS = (
     DISABLE_VLAN_COMMAND_DESCRIPTOR,
     SET_NCSI_FLOW_CONTROL_COMMAND_DESCRIPTOR,
     SET_MAC_ADDRESS_COMMAND_DESCRIPTOR,
+    GET_CONTROLLER_PACKET_STATISTICS_RESPONSE_DESCRIPTOR,
+    GET_NCSI_STATISTICS_RESPONSE_DESCRIPTOR,
+    GET_NCSI_PASS_THROUGH_STATISTICS_RESPONSE_DESCRIPTOR,
     ENABLE_BROADCAST_FILTERING_COMMAND_DESCRIPTOR,
     DISABLE_BROADCAST_FILTERING_COMMAND_DESCRIPTOR,
     ENABLE_GLOBAL_MULTICAST_FILTERING_COMMAND_DESCRIPTOR,
