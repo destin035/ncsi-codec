@@ -243,6 +243,46 @@ class PackagingAndDocsTests(unittest.TestCase):
         self.assertIn("not parsed as PLDM protocol semantics", reference)
         self.assertIn("not Raw Body fallback", reference)
 
+    def test_protocol_reference_documents_validation_guidance_and_wire_examples(self):
+        reference = pathlib.Path("docs/ncsi-protocol-reference.md").read_text(encoding="utf-8")
+
+        self.assertIn("## Protocol Validation Guidance", reference)
+        self.assertIn("checksum placement and calculation expectations", reference)
+        self.assertIn("checksum is calculated over the NC-SI common header and Payload Body", reference)
+        self.assertIn("not over an Ethernet Frame", reference)
+        self.assertIn("Payload Length must be consistent", reference)
+        self.assertIn("trailing bytes", reference)
+        self.assertIn("reserved-field handling", reference)
+        self.assertIn("illegal-value validation", reference)
+        self.assertIn("Strict Decode", reference)
+        self.assertIn("Lenient Decode", reference)
+        self.assertIn("Validation Diagnostic", reference)
+        self.assertNotIn("ValidationError", reference)
+        self.assertNotIn("DecodeError", reference)
+
+        self.assertIn("## Canonical Wire Examples", reference)
+        self.assertIn("illustrative protocol examples", reference)
+        self.assertIn("not exhaustive test-vector coverage", reference)
+        expected_examples = (
+            ("Control Command", "Get Version ID", "0001002a152200000000000000000000ffffeab3"),
+            (
+                "Control Response",
+                "Get Version ID Response",
+                "0001002a952200280000000000000000"
+                "00000000010203000000000066772d312e30000000000000"
+                "01020304123456789abcdef000000157fffcbcfc",
+            ),
+            ("Asynchronous Event Notification", "Configuration Required", "0001002aff220004000000000000000000000001ffff00ae"),
+            ("Malformed", "Invalid checksum", "0001002a152200000000000000000000ffffea00"),
+        )
+        for kind, name, payload_hex in expected_examples:
+            self.assertIn(kind, reference)
+            self.assertIn(name, reference)
+            self.assertIn(payload_hex, reference)
+
+        self.assertIn("NC-SI Payload example", reference)
+        self.assertIn("Wire Checksum", reference)
+
 
 if __name__ == "__main__":
     unittest.main()

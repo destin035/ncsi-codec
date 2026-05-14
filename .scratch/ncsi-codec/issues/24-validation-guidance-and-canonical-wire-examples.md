@@ -1,6 +1,6 @@
 # Validation Guidance and Canonical Wire Examples
 
-Status: ready-for-agent
+Status: ready-for-human
 Category: documentation
 
 ## What to build
@@ -9,12 +9,12 @@ Extend the **NC-SI Protocol Reference** with protocol-level validation guidance 
 
 ## Acceptance criteria
 
-- [ ] The reference explains checksum placement and calculation expectations at the NC-SI payload level.
-- [ ] The reference explains payload length consistency, trailing bytes, reserved-field handling, and illegal-value validation as protocol-level concerns.
-- [ ] The reference distinguishes **Strict Decode** and **Lenient Decode** expectations without making `ncsi-codec` exception classes the primary model.
-- [ ] The reference includes canonical hex examples for one **Control Command**, one successful **Control Response**, one **Asynchronous Event Notification**, and one malformed or checksum-invalid payload.
-- [ ] If an Ethernet-carried example is included, it clearly distinguishes **Ethernet Frame** wrapping from the core **NC-SI Payload**.
-- [ ] Examples are described as illustrative protocol examples, not as exhaustive test-vector coverage for every command.
+- [x] The reference explains checksum placement and calculation expectations at the NC-SI payload level.
+- [x] The reference explains payload length consistency, trailing bytes, reserved-field handling, and illegal-value validation as protocol-level concerns.
+- [x] The reference distinguishes **Strict Decode** and **Lenient Decode** expectations without making `ncsi-codec` exception classes the primary model.
+- [x] The reference includes canonical hex examples for one **Control Command**, one successful **Control Response**, one **Asynchronous Event Notification**, and one malformed or checksum-invalid payload.
+- [x] If an Ethernet-carried example is included, it clearly distinguishes **Ethernet Frame** wrapping from the core **NC-SI Payload**.
+- [x] Examples are described as illustrative protocol examples, not as exhaustive test-vector coverage for every command.
 
 ## Blocked by
 

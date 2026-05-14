@@ -257,3 +257,61 @@ PLDM-over-NC-SI-over-RBT messages are standard NC-SI messages, not OEM Extension
 The nested PLDM bytes carried by those messages are Opaque Standard Body data. They remain part of a recognized standard Control Command or Control Response, but nested PLDM bytes are not parsed as PLDM protocol semantics.
 
 Opaque Standard Body is not Raw Body fallback. Raw Body is for uninterpreted bytes in unknown, future, malformed, or explicitly unmodeled payload bodies; Opaque Standard Body is for standards-defined NC-SI bodies whose nested protocol data is deliberately preserved without becoming a PLDM codec.
+
+## Protocol Validation Guidance
+
+This section gives checksum placement and calculation expectations, length checks, and decode-mode expectations at the NC-SI Payload level. These are protocol-level concerns for implementers and test authors, not transport-session behavior.
+
+The Wire Checksum is placed after the NC-SI common header, the Payload Body, and any checksum-alignment padding. The checksum is calculated over the NC-SI common header and Payload Body bytes, not over an Ethernet Frame, Ethernet header, VLAN tag, packet capture record, trailing bytes outside the payload, or the checksum field itself.
+
+Payload Length must be consistent with the bytes present in the NC-SI Payload. It describes only the Payload Body. It excludes the 16-octet common header, checksum-alignment padding, the Wire Checksum, and any trailing bytes. If Payload Length points beyond the available bytes, the payload is malformed. If extra bytes appear after the expected Wire Checksum, those bytes are trailing bytes and should be reported as a protocol issue rather than silently treated as part of the Payload Body.
+
+The reserved-field handling rule is also a protocol-level validation concern. Reserved fields in the common header, AEN header, and command-specific or response-specific bodies should carry the value required by the Target Specification. Non-zero reserved bits or octets are validation issues unless a later standard section gives them meaning.
+
+The illegal-value validation rule covers recognized fields whose raw values fall outside the range or value set allowed by the Target Specification. Examples include unsupported packet revisions, body lengths that are invalid for a known message, list-count fields that do not match variable-length body data, and enum-like fields with values that are not legal for that field.
+
+Strict Decode rejects malformed NC-SI Payload bytes instead of returning a partial interpretation. Lenient Decode preserves the best available decoded structure when enough wire data remains meaningful and reports each Validation Diagnostic, such as invalid checksum, trailing bytes, reserved fields, or invalid known body length. Both modes are protocol policies; exception class names are not the primary model in this reference.
+
+## Canonical Wire Examples
+
+These are illustrative protocol examples, not exhaustive test-vector coverage for every command. They are intentionally small and stable so implementers can check byte ordering, Payload Length, Wire Checksum placement, and decode-mode behavior.
+
+### Control Command: Get Version ID
+
+NC-SI Payload example:
+
+```hex
+0001002a152200000000000000000000ffffeab3
+```
+
+This Control Command has Packet Type `0x15`, Package `0x1`, Channel `0x02`, Instance ID `0x2A`, an empty Payload Body, and Wire Checksum `0xffffeab3`.
+
+### Control Response: Get Version ID Response
+
+NC-SI Payload example:
+
+```hex
+0001002a95220028000000000000000000000000010203000000000066772d312e3000000000000001020304123456789abcdef000000157fffcbcfc
+```
+
+This successful Control Response has Packet Type `0x95`, Response Result `0x0000/0x0000`, Payload Length `0x0028`, version and firmware-identification fields, and Wire Checksum `0xfffcbcfc`.
+
+### Asynchronous Event Notification: Configuration Required
+
+NC-SI Payload example:
+
+```hex
+0001002aff220004000000000000000000000001ffff00ae
+```
+
+This Asynchronous Event Notification has Packet Type `0xFF`, AEN Type `0x01`, no event-specific fields beyond the shared AEN header, and Wire Checksum `0xffff00ae`.
+
+### Malformed: Invalid checksum
+
+NC-SI Payload example:
+
+```hex
+0001002a152200000000000000000000ffffea00
+```
+
+This payload is the Get Version ID Control Command shape with the observed Wire Checksum changed to `0xffffea00`. Strict Decode should reject it. Lenient Decode may preserve the command interpretation and report a Validation Diagnostic for the invalid checksum, with the calculated checksum remaining `0xffffeab3`.
