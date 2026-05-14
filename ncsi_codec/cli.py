@@ -66,6 +66,8 @@ from .models import (
     SetLinkResponse,
     SetMacAddressCommand,
     SetMacAddressResponse,
+    SetNcsiFlowControlCommand,
+    SetNcsiFlowControlResponse,
     SetVlanFilterCommand,
     SetVlanFilterResponse,
 )
@@ -197,6 +199,15 @@ def _build_parser():
     _add_identifiers(disable_global_multicast_filtering_response)
     disable_global_multicast_filtering_response.add_argument("--response-code", type=_parse_int, required=True)
     disable_global_multicast_filtering_response.add_argument("--reason-code", type=_parse_int, required=True)
+
+    set_ncsi_flow_control = encode_commands.add_parser("set-ncsi-flow-control")
+    _add_identifiers(set_ncsi_flow_control)
+    set_ncsi_flow_control.add_argument("--mode", type=_parse_int, required=True)
+
+    set_ncsi_flow_control_response = encode_commands.add_parser("set-ncsi-flow-control-response")
+    _add_identifiers(set_ncsi_flow_control_response)
+    set_ncsi_flow_control_response.add_argument("--response-code", type=_parse_int, required=True)
+    set_ncsi_flow_control_response.add_argument("--reason-code", type=_parse_int, required=True)
 
     get_version_id = encode_commands.add_parser("get-version-id")
     _add_identifiers(get_version_id)
@@ -474,6 +485,20 @@ def _run_encode(args):
             instance_id=InstanceId(args.instance_id),
             response_result=ResponseResult(args.response_code, args.reason_code),
         )
+    elif args.command == "set-ncsi-flow-control":
+        payload = SetNcsiFlowControlCommand(
+            package_id=PackageId(args.package_id),
+            channel_id=ChannelId(args.channel_id),
+            instance_id=InstanceId(args.instance_id),
+            mode=args.mode,
+        )
+    elif args.command == "set-ncsi-flow-control-response":
+        payload = SetNcsiFlowControlResponse(
+            package_id=PackageId(args.package_id),
+            channel_id=ChannelId(args.channel_id),
+            instance_id=InstanceId(args.instance_id),
+            response_result=ResponseResult(args.response_code, args.reason_code),
+        )
     elif args.command == "get-version-id":
         payload = GetVersionIdCommand(
             package_id=PackageId(args.package_id),
@@ -724,6 +749,8 @@ def _decoded_to_json_dict(decoded):
         result.update({"kind": "control_command", "name": "Enable Global Multicast Filtering", "mode": payload.mode})
     elif isinstance(payload, DisableGlobalMulticastFilteringCommand):
         result.update({"kind": "control_command", "name": "Disable Global Multicast Filtering"})
+    elif isinstance(payload, SetNcsiFlowControlCommand):
+        result.update({"kind": "control_command", "name": "Set NC-SI Flow Control", "mode": payload.mode})
     elif isinstance(payload, EnableChannelNetworkTxCommand):
         result.update({"kind": "control_command", "name": "Enable Channel Network TX"})
     elif isinstance(payload, DisableChannelNetworkTxCommand):
@@ -843,6 +870,17 @@ def _decoded_to_json_dict(decoded):
             {
                 "kind": "control_response",
                 "name": _MAC_FILTER_NAMES[type(payload)],
+                "response_result": {
+                    "code": payload.response_result.code,
+                    "reason": payload.response_result.reason,
+                },
+            }
+        )
+    elif isinstance(payload, SetNcsiFlowControlResponse):
+        result.update(
+            {
+                "kind": "control_response",
+                "name": "Set NC-SI Flow Control",
                 "response_result": {
                     "code": payload.response_result.code,
                     "reason": payload.response_result.reason,
@@ -977,6 +1015,8 @@ def _decoded_to_human_text(decoded):
         lines.append("Control Command: Enable Global Multicast Filtering")
     elif isinstance(payload, DisableGlobalMulticastFilteringCommand):
         lines.append("Control Command: Disable Global Multicast Filtering")
+    elif isinstance(payload, SetNcsiFlowControlCommand):
+        lines.append("Control Command: Set NC-SI Flow Control")
     elif isinstance(payload, EnableChannelNetworkTxCommand):
         lines.append("Control Command: Enable Channel Network TX")
     elif isinstance(payload, DisableChannelNetworkTxCommand):
@@ -997,6 +1037,8 @@ def _decoded_to_human_text(decoded):
         lines.append("Control Response: %s" % _VLAN_NAMES[type(payload)])
     elif isinstance(payload, _MAC_FILTER_RESPONSE_MODELS):
         lines.append("Control Response: %s" % _MAC_FILTER_NAMES[type(payload)])
+    elif isinstance(payload, SetNcsiFlowControlResponse):
+        lines.append("Control Response: Set NC-SI Flow Control")
     elif isinstance(payload, GetControllerPacketStatisticsResponse):
         lines.append("Control Response: Get Controller Packet Statistics")
     elif isinstance(payload, GetNcsiStatisticsResponse):
@@ -1071,6 +1113,8 @@ def _decoded_to_human_text(decoded):
         lines.append("Broadcast Filtering Mode: 0x%08x" % payload.mode)
     elif isinstance(payload, EnableGlobalMulticastFilteringCommand):
         lines.append("Global Multicast Filtering Mode: 0x%08x" % payload.mode)
+    elif isinstance(payload, SetNcsiFlowControlCommand):
+        lines.append("Flow Control Mode: %d" % payload.mode)
     elif isinstance(payload, AenEnableCommand):
         lines.extend(
             [
@@ -1131,6 +1175,13 @@ def _decoded_to_human_text(decoded):
             ]
         )
     elif isinstance(payload, _MAC_FILTER_RESPONSE_MODELS):
+        lines.extend(
+            [
+                "Response Code: %d" % payload.response_result.code,
+                "Reason Code: %d" % payload.response_result.reason,
+            ]
+        )
+    elif isinstance(payload, SetNcsiFlowControlResponse):
         lines.extend(
             [
                 "Response Code: %d" % payload.response_result.code,

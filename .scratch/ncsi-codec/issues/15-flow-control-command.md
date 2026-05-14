@@ -1,6 +1,6 @@
 # Flow Control Command
 
-Status: ready-for-agent
+Status: ready-for-human
 Category: enhancement
 
 ## Parent
@@ -13,12 +13,12 @@ Add end-to-end strong modeling for the DSP0222 NC-SI 1.2.0 `Set NC-SI Flow Contr
 
 ## Acceptance criteria
 
-- [ ] Python models exist for `Set NC-SI Flow Control` Control Command and Control Response.
-- [ ] Encoding and strict/lenient decoding round-trip the command and response through the public API.
-- [ ] Strict Decode validates known body length and reserved fields for the command and response.
-- [ ] Codec CLI parameterized encode subcommands exist for the command and response.
-- [ ] Human-readable Decode Output and JSON Decode Output identify the message by standard name and include the raw flow-control mode.
-- [ ] Regression tests prove the standard opcode no longer decodes as `RawPayload` when its wire representation is valid.
+- [x] Python models exist for `Set NC-SI Flow Control` Control Command and Control Response.
+- [x] Encoding and strict/lenient decoding round-trip the command and response through the public API.
+- [x] Strict Decode validates known body length and reserved fields for the command and response.
+- [x] Codec CLI parameterized encode subcommands exist for the command and response.
+- [x] Human-readable Decode Output and JSON Decode Output identify the message by standard name and include the raw flow-control mode.
+- [x] Regression tests prove the standard opcode no longer decodes as `RawPayload` when its wire representation is valid.
 
 ## Blocked by
 

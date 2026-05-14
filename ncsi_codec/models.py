@@ -42,6 +42,8 @@ class PacketType(IntEnum):
     ENABLE_GLOBAL_MULTICAST_FILTERING_RESPONSE = 0x92
     DISABLE_GLOBAL_MULTICAST_FILTERING_COMMAND = 0x13
     DISABLE_GLOBAL_MULTICAST_FILTERING_RESPONSE = 0x93
+    SET_NCSI_FLOW_CONTROL_COMMAND = 0x14
+    SET_NCSI_FLOW_CONTROL_RESPONSE = 0x94
     GET_VERSION_ID_COMMAND = 0x15
     GET_VERSION_ID_RESPONSE = 0x95
     GET_CAPABILITIES_COMMAND = 0x16
@@ -319,6 +321,14 @@ class DisableGlobalMulticastFilteringCommand:
 
 
 @dataclass(frozen=True)
+class SetNcsiFlowControlCommand:
+    package_id: PackageId
+    channel_id: ChannelId
+    instance_id: InstanceId
+    mode: int
+
+
+@dataclass(frozen=True)
 class GetControllerPacketStatisticsCommand:
     package_id: PackageId
     channel_id: ChannelId
@@ -487,6 +497,14 @@ class EnableGlobalMulticastFilteringResponse:
 
 @dataclass(frozen=True)
 class DisableGlobalMulticastFilteringResponse:
+    package_id: PackageId
+    channel_id: ChannelId
+    instance_id: InstanceId
+    response_result: ResponseResult
+
+
+@dataclass(frozen=True)
+class SetNcsiFlowControlResponse:
     package_id: PackageId
     channel_id: ChannelId
     instance_id: InstanceId
@@ -705,6 +723,7 @@ Payload = Union[
     DisableBroadcastFilteringCommand,
     EnableGlobalMulticastFilteringCommand,
     DisableGlobalMulticastFilteringCommand,
+    SetNcsiFlowControlCommand,
     GetControllerPacketStatisticsCommand,
     GetNcsiStatisticsCommand,
     GetVersionIdCommand,
@@ -727,6 +746,7 @@ Payload = Union[
     DisableBroadcastFilteringResponse,
     EnableGlobalMulticastFilteringResponse,
     DisableGlobalMulticastFilteringResponse,
+    SetNcsiFlowControlResponse,
     EnableChannelNetworkTxResponse,
     DisableChannelNetworkTxResponse,
     AenEnableResponse,

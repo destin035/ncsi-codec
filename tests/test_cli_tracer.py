@@ -264,6 +264,33 @@ class CliTracerTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(result.stdout.strip(), expected_hex)
 
+    def test_cli_encodes_flow_control_command_and_response_as_normalized_hex(self):
+        examples = [
+            (
+                ("set-ncsi-flow-control", "--mode", "3"),
+                "0001002a14220004000000000000000000000003ffffebac",
+            ),
+            (
+                ("set-ncsi-flow-control-response", "--response-code", "1", "--reason-code", "2"),
+                "0001002a94220004000000000000000000010002ffff6bac",
+            ),
+        ]
+        for command_args, expected_hex in examples:
+            with self.subTest(command=command_args[0]):
+                result = self.run_cli(
+                    "encode",
+                    *command_args,
+                    "--package-id",
+                    "1",
+                    "--channel-id",
+                    "2",
+                    "--instance-id",
+                    "42",
+                )
+
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stdout.strip(), expected_hex)
+
     def test_cli_encodes_statistics_commands_as_normalized_hex(self):
         examples = [
             (
@@ -667,6 +694,46 @@ class CliTracerTests(unittest.TestCase):
         self.assertEqual(decoded["name"], "Enable Global Multicast Filtering")
         self.assertEqual(decoded["response_result"], {"code": 1, "reason": 2})
         self.assertTrue(decoded["wire_checksum"]["valid"])
+
+    def test_cli_decodes_flow_control_command_as_json(self):
+        result = self.run_cli(
+            "decode",
+            "--hex",
+            "0001002a14220004000000000000000000000003ffffebac",
+            "--json",
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        decoded = json.loads(result.stdout)
+        self.assertEqual(decoded["kind"], "control_command")
+        self.assertEqual(decoded["name"], "Set NC-SI Flow Control")
+        self.assertEqual(decoded["mode"], 3)
+        self.assertTrue(decoded["wire_checksum"]["valid"])
+
+    def test_cli_decodes_flow_control_command_as_human_readable_output(self):
+        result = self.run_cli(
+            "decode",
+            "--hex",
+            "0001002a14220004000000000000000000000003ffffebac",
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Control Command: Set NC-SI Flow Control", result.stdout)
+        self.assertIn("Flow Control Mode: 3", result.stdout)
+        self.assertIn("Wire Checksum: 0xffffebac (valid)", result.stdout)
+
+    def test_cli_decodes_flow_control_response_as_human_readable_output(self):
+        result = self.run_cli(
+            "decode",
+            "--hex",
+            "0001002a94220004000000000000000000010002ffff6bac",
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Control Response: Set NC-SI Flow Control", result.stdout)
+        self.assertIn("Response Code: 1", result.stdout)
+        self.assertIn("Reason Code: 2", result.stdout)
+        self.assertIn("Wire Checksum: 0xffff6bac (valid)", result.stdout)
 
     def test_cli_decodes_enable_vlan_response_as_human_readable_output(self):
         result = self.run_cli(

@@ -65,6 +65,8 @@ from .models import (
     SetLinkResponse,
     SetMacAddressCommand,
     SetMacAddressResponse,
+    SetNcsiFlowControlCommand,
+    SetNcsiFlowControlResponse,
     SetVlanFilterResponse,
     WireChecksum,
     AenType,
@@ -142,6 +144,14 @@ def encode_payload(payload, *, checksum_override=None):
         )
     if isinstance(payload, DisableGlobalMulticastFilteringCommand):
         return _encode_empty_command(payload, PacketType.DISABLE_GLOBAL_MULTICAST_FILTERING_COMMAND, checksum_override)
+    if isinstance(payload, SetNcsiFlowControlCommand):
+        return _encode_single_byte_command(
+            payload,
+            PacketType.SET_NCSI_FLOW_CONTROL_COMMAND,
+            payload.mode,
+            "mode",
+            checksum_override,
+        )
     if isinstance(payload, GetControllerPacketStatisticsCommand):
         return _encode_empty_command(
             payload,
@@ -196,6 +206,8 @@ def encode_payload(payload, *, checksum_override=None):
         return _encode_simple_response(payload, PacketType.ENABLE_GLOBAL_MULTICAST_FILTERING_RESPONSE, checksum_override)
     if isinstance(payload, DisableGlobalMulticastFilteringResponse):
         return _encode_simple_response(payload, PacketType.DISABLE_GLOBAL_MULTICAST_FILTERING_RESPONSE, checksum_override)
+    if isinstance(payload, SetNcsiFlowControlResponse):
+        return _encode_simple_response(payload, PacketType.SET_NCSI_FLOW_CONTROL_RESPONSE, checksum_override)
     if isinstance(payload, GetControllerPacketStatisticsResponse):
         return _encode_get_controller_packet_statistics_response(payload, checksum_override)
     if isinstance(payload, GetNcsiStatisticsResponse):
@@ -407,6 +419,18 @@ def decode_payload(data, *, strict=True):
                 raise ValidationError("Disable Global Multicast Filtering Control Command payload must be empty")
             diagnostics.append("invalid known body length")
         payload = DisableGlobalMulticastFilteringCommand(package_id, channel_id, instance_id)
+    elif packet_type == PacketType.SET_NCSI_FLOW_CONTROL_COMMAND:
+        payload = _decode_single_byte_command(
+            SetNcsiFlowControlCommand,
+            "Set NC-SI Flow Control",
+            "mode",
+            package_id,
+            channel_id,
+            instance_id,
+            payload_bytes,
+            strict=strict,
+            diagnostics=diagnostics,
+        )
     elif packet_type == PacketType.GET_CONTROLLER_PACKET_STATISTICS_COMMAND:
         if payload_length != 0:
             raise ValidationError("Get Controller Packet Statistics Control Command payload must be empty")
@@ -602,6 +626,17 @@ def decode_payload(data, *, strict=True):
         payload = _decode_simple_response(
             DisableGlobalMulticastFilteringResponse,
             "Disable Global Multicast Filtering",
+            package_id,
+            channel_id,
+            instance_id,
+            payload_bytes,
+            strict=strict,
+            diagnostics=diagnostics,
+        )
+    elif packet_type == PacketType.SET_NCSI_FLOW_CONTROL_RESPONSE:
+        payload = _decode_simple_response(
+            SetNcsiFlowControlResponse,
+            "Set NC-SI Flow Control",
             package_id,
             channel_id,
             instance_id,
