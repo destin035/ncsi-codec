@@ -36,6 +36,8 @@ class PacketType(IntEnum):
     GET_CONTROLLER_PACKET_STATISTICS_RESPONSE = 0x98
     GET_NCSI_STATISTICS_COMMAND = 0x19
     GET_NCSI_STATISTICS_RESPONSE = 0x99
+    OEM_COMMAND = 0x50
+    OEM_RESPONSE = 0xD0
 
 
 @dataclass(frozen=True)
@@ -63,6 +65,15 @@ class InstanceId:
     def __post_init__(self):
         if not 0 <= self.value <= 0xFF:
             raise ValueError("InstanceId must be in range 0..255")
+
+
+@dataclass(frozen=True)
+class IanaEnterpriseNumber:
+    value: int
+
+    def __post_init__(self):
+        if not 0 <= self.value <= 0xFFFFFF:
+            raise ValueError("IanaEnterpriseNumber must be in range 0..0xffffff")
 
 
 @dataclass(frozen=True)
@@ -259,6 +270,15 @@ class GetParametersCommand:
     package_id: PackageId
     channel_id: ChannelId
     instance_id: InstanceId
+
+
+@dataclass(frozen=True)
+class OemControlCommand:
+    package_id: PackageId
+    channel_id: ChannelId
+    instance_id: InstanceId
+    iana_enterprise_number: IanaEnterpriseNumber
+    raw_body: bytes
 
 
 @dataclass(frozen=True)
@@ -475,6 +495,16 @@ class GetParametersResponse:
 
 
 @dataclass(frozen=True)
+class OemControlResponse:
+    package_id: PackageId
+    channel_id: ChannelId
+    instance_id: InstanceId
+    response_result: ResponseResult
+    iana_enterprise_number: IanaEnterpriseNumber
+    raw_body: bytes
+
+
+@dataclass(frozen=True)
 class LinkStatusChangeAen:
     package_id: PackageId
     channel_id: ChannelId
@@ -527,6 +557,7 @@ Payload = Union[
     GetVersionIdCommand,
     GetCapabilitiesCommand,
     GetParametersCommand,
+    OemControlCommand,
     ClearInitialStateResponse,
     SelectPackageResponse,
     DeselectPackageResponse,
@@ -543,6 +574,7 @@ Payload = Union[
     GetVersionIdResponse,
     GetCapabilitiesResponse,
     GetParametersResponse,
+    OemControlResponse,
     LinkStatusChangeAen,
     ConfigurationRequiredAen,
     HostNetworkControllerDriverStatusChangeAen,

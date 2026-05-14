@@ -1,6 +1,6 @@
 # OEM Command and Response Envelopes
 
-Status: ready-for-agent
+Status: ready-for-human
 
 ## Parent
 
@@ -12,16 +12,16 @@ Add OEM Control Command and OEM Control Response support using the agreed OEM En
 
 ## Acceptance criteria
 
-- [ ] Strong immutable models exist for OEM Control Commands and OEM Control Responses.
-- [ ] OEM Envelope includes IANA Enterprise Number with 24-bit range validation.
-- [ ] Bytes after the standard OEM Envelope are preserved as uninterpreted Raw Body.
-- [ ] API supports encoding and decoding OEM Control Commands and OEM Control Responses.
-- [ ] CLI supports encoding and decoding OEM Control Commands and OEM Control Responses.
-- [ ] CLI accepts IANA Enterprise Number as decimal or `0x` hex input.
-- [ ] CLI human output displays IANA Enterprise Number as decimal and fixed-width hex.
-- [ ] JSON output represents IANA Enterprise Number in a stable structured form and raw OEM payload bytes as lowercase continuous hex.
-- [ ] No OEM extension registry, plugin mechanism, vendor-name mapping, or strongly modeled OEM AEN behavior is introduced.
-- [ ] Tests cover API encode/decode, CLI encode/decode, IANA range validation, raw vendor payload preservation, JSON/human output, and absence of registry assumptions.
+- [x] Strong immutable models exist for OEM Control Commands and OEM Control Responses.
+- [x] OEM Envelope includes IANA Enterprise Number with 24-bit range validation.
+- [x] Bytes after the standard OEM Envelope are preserved as uninterpreted Raw Body.
+- [x] API supports encoding and decoding OEM Control Commands and OEM Control Responses.
+- [x] CLI supports encoding and decoding OEM Control Commands and OEM Control Responses.
+- [x] CLI accepts IANA Enterprise Number as decimal or `0x` hex input.
+- [x] CLI human output displays IANA Enterprise Number as decimal and fixed-width hex.
+- [x] JSON output represents IANA Enterprise Number in a stable structured form and raw OEM payload bytes as lowercase continuous hex.
+- [x] No OEM extension registry, plugin mechanism, vendor-name mapping, or strongly modeled OEM AEN behavior is introduced.
+- [x] Tests cover API encode/decode, CLI encode/decode, IANA range validation, raw vendor payload preservation, JSON/human output, and absence of registry assumptions.
 
 ## Blocked by
 

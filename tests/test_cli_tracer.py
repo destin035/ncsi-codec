@@ -213,6 +213,48 @@ class CliTracerTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.strip(), "0001002aff22000800000000000000000000000280000001fffe80a8")
 
+    def test_cli_encodes_oem_command_as_normalized_hex(self):
+        result = self.run_cli(
+            "encode",
+            "oem-command",
+            "--package-id",
+            "1",
+            "--channel-id",
+            "2",
+            "--instance-id",
+            "42",
+            "--iana-enterprise-number",
+            "0x112233",
+            "--body",
+            "deadbeef",
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), "0001002a50220008000000000000000000112233deadbeeffffdefcb")
+
+    def test_cli_encodes_oem_response_as_normalized_hex(self):
+        result = self.run_cli(
+            "encode",
+            "oem-response",
+            "--package-id",
+            "1",
+            "--channel-id",
+            "2",
+            "--instance-id",
+            "42",
+            "--response-code",
+            "1",
+            "--reason-code",
+            "2",
+            "--iana-enterprise-number",
+            "1122867",
+            "--body",
+            "cafebabe",
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), "0001002ad022000c00000000000000000001000200112233cafebabefffd87a4")
+
     def test_cli_encodes_get_capabilities_command_as_normalized_hex(self):
         result = self.run_cli(
             "encode",
@@ -701,6 +743,54 @@ class CliTracerTests(unittest.TestCase):
         self.assertIn("Known Host Driver Status Flags: host_driver_ready", result.stdout)
         self.assertIn("Unknown Host Driver Status Mask: 0x80000000", result.stdout)
         self.assertIn("Wire Checksum: 0xfffe80a8 (valid)", result.stdout)
+
+    def test_cli_decodes_oem_command_as_json(self):
+        result = self.run_cli(
+            "decode",
+            "--hex",
+            "0001002a50220008000000000000000000112233deadbeeffffdefcb",
+            "--json",
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        decoded = json.loads(result.stdout)
+        self.assertEqual(decoded["kind"], "oem_control_command")
+        self.assertEqual(decoded["name"], "OEM Control Command")
+        self.assertEqual(decoded["packet_type"], 0x50)
+        self.assertEqual(decoded["iana_enterprise_number"], {"value": 0x112233, "hex": "0x112233"})
+        self.assertEqual(decoded["raw_body_hex"], "deadbeef")
+        self.assertTrue(decoded["wire_checksum"]["valid"])
+
+    def test_cli_decodes_oem_response_as_json(self):
+        result = self.run_cli(
+            "decode",
+            "--hex",
+            "0001002ad022000c00000000000000000001000200112233cafebabefffd87a4",
+            "--json",
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        decoded = json.loads(result.stdout)
+        self.assertEqual(decoded["kind"], "oem_control_response")
+        self.assertEqual(decoded["name"], "OEM Control Response")
+        self.assertEqual(decoded["packet_type"], 0xD0)
+        self.assertEqual(decoded["response_result"], {"code": 1, "reason": 2})
+        self.assertEqual(decoded["iana_enterprise_number"], {"value": 0x112233, "hex": "0x112233"})
+        self.assertEqual(decoded["raw_body_hex"], "cafebabe")
+        self.assertTrue(decoded["wire_checksum"]["valid"])
+
+    def test_cli_decodes_oem_command_as_human_readable_output(self):
+        result = self.run_cli(
+            "decode",
+            "--hex",
+            "0001002a50220008000000000000000000112233deadbeeffffdefcb",
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("OEM Control Command", result.stdout)
+        self.assertIn("IANA Enterprise Number: 1122867 (0x112233)", result.stdout)
+        self.assertIn("Raw OEM Body: deadbeef", result.stdout)
+        self.assertIn("Wire Checksum: 0xfffdefcb (valid)", result.stdout)
 
 
 if __name__ == "__main__":

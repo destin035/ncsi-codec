@@ -35,10 +35,13 @@ from .models import (
     GetParametersCommand,
     GetParametersResponse,
     InstanceId,
+    IanaEnterpriseNumber,
     LinkStatusChangeAen,
     LinkStatusFlags,
     PackageId,
     PacketType,
+    OemControlCommand,
+    OemControlResponse,
     RawPayload,
     ResponseResult,
     ResetChannelCommand,
@@ -105,6 +108,8 @@ def encode_payload(payload, *, checksum_override=None):
         return _encode_empty_command(payload, PacketType.GET_CAPABILITIES_COMMAND, checksum_override)
     if isinstance(payload, GetParametersCommand):
         return _encode_empty_command(payload, PacketType.GET_PARAMETERS_COMMAND, checksum_override)
+    if isinstance(payload, OemControlCommand):
+        return _encode_oem_control_command(payload, checksum_override)
     if isinstance(payload, ClearInitialStateResponse):
         return _encode_simple_response(payload, PacketType.CLEAR_INITIAL_STATE_RESPONSE, checksum_override)
     if isinstance(payload, SelectPackageResponse):
@@ -137,6 +142,8 @@ def encode_payload(payload, *, checksum_override=None):
         return _encode_get_capabilities_response(payload, checksum_override)
     if isinstance(payload, GetParametersResponse):
         return _encode_get_parameters_response(payload, checksum_override)
+    if isinstance(payload, OemControlResponse):
+        return _encode_oem_control_response(payload, checksum_override)
     if isinstance(payload, LinkStatusChangeAen):
         return _encode_link_status_change_aen(payload, checksum_override)
     if isinstance(payload, ConfigurationRequiredAen):
@@ -286,6 +293,8 @@ def decode_payload(data, *, strict=True):
         if payload_length != 0:
             raise ValidationError("Get Parameters Control Command payload must be empty")
         payload = GetParametersCommand(package_id, channel_id, instance_id)
+    elif packet_type == PacketType.OEM_COMMAND:
+        payload = _decode_oem_control_command(package_id, channel_id, instance_id, payload_bytes)
     elif packet_type == PacketType.CLEAR_INITIAL_STATE_RESPONSE:
         payload = _decode_simple_response(
             ClearInitialStateResponse,
@@ -405,6 +414,8 @@ def decode_payload(data, *, strict=True):
         payload = _decode_get_capabilities_response(package_id, channel_id, instance_id, payload_bytes)
     elif packet_type == PacketType.GET_PARAMETERS_RESPONSE:
         payload = _decode_get_parameters_response(package_id, channel_id, instance_id, payload_bytes)
+    elif packet_type == PacketType.OEM_RESPONSE:
+        payload = _decode_oem_control_response(package_id, channel_id, instance_id, payload_bytes)
     else:
         if packet_type < 0x80:
             payload = RawPayload(
@@ -685,6 +696,53 @@ def _encode_raw_payload(payload, checksum_override):
         len(body),
     )
     return _append_checksum(header, body, checksum_override)
+
+
+def _encode_oem_control_command(command, checksum_override):
+    body = _encode_iana_enterprise_number(command.iana_enterprise_number) + command.raw_body
+    header = _build_header(command.instance_id, PacketType.OEM_COMMAND, command.package_id, command.channel_id, len(body))
+    return _append_checksum(header, body, checksum_override)
+
+
+def _encode_oem_control_response(response, checksum_override):
+    body = pack("!HH", response.response_result.code, response.response_result.reason)
+    body += _encode_iana_enterprise_number(response.iana_enterprise_number) + response.raw_body
+    header = _build_header(response.instance_id, PacketType.OEM_RESPONSE, response.package_id, response.channel_id, len(body))
+    return _append_checksum(header, body, checksum_override)
+
+
+def _decode_oem_control_command(package_id, channel_id, instance_id, payload_bytes):
+    if len(payload_bytes) < 4:
+        raise ValidationError("OEM Control Command payload must include OEM Envelope")
+    return OemControlCommand(
+        package_id=package_id,
+        channel_id=channel_id,
+        instance_id=instance_id,
+        iana_enterprise_number=_decode_iana_enterprise_number(payload_bytes[:4]),
+        raw_body=payload_bytes[4:],
+    )
+
+
+def _decode_oem_control_response(package_id, channel_id, instance_id, payload_bytes):
+    if len(payload_bytes) < 8:
+        raise ValidationError("OEM Control Response payload must include Response Result and OEM Envelope")
+    response_code, reason_code = unpack("!HH", payload_bytes[:4])
+    return OemControlResponse(
+        package_id=package_id,
+        channel_id=channel_id,
+        instance_id=instance_id,
+        response_result=ResponseResult(response_code, reason_code),
+        iana_enterprise_number=_decode_iana_enterprise_number(payload_bytes[4:8]),
+        raw_body=payload_bytes[8:],
+    )
+
+
+def _encode_iana_enterprise_number(value):
+    return value.value.to_bytes(4, "big")
+
+
+def _decode_iana_enterprise_number(data):
+    return IanaEnterpriseNumber(int.from_bytes(data, "big"))
 
 
 def _encode_link_status_change_aen(aen, checksum_override):
