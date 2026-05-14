@@ -36,6 +36,8 @@ from .models import (
     GetControllerPacketStatisticsResponse,
     GetLinkStatusCommand,
     GetLinkStatusResponse,
+    GetNcsiPassThroughStatisticsCommand,
+    GetNcsiPassThroughStatisticsResponse,
     GetNcsiStatisticsCommand,
     GetNcsiStatisticsResponse,
     GetVersionIdCommand,
@@ -160,6 +162,12 @@ def encode_payload(payload, *, checksum_override=None):
         )
     if isinstance(payload, GetNcsiStatisticsCommand):
         return _encode_empty_command(payload, PacketType.GET_NCSI_STATISTICS_COMMAND, checksum_override)
+    if isinstance(payload, GetNcsiPassThroughStatisticsCommand):
+        return _encode_empty_command(
+            payload,
+            PacketType.GET_NCSI_PASS_THROUGH_STATISTICS_COMMAND,
+            checksum_override,
+        )
     if isinstance(payload, GetVersionIdCommand):
         return _encode_get_version_id_command(payload, checksum_override)
     if isinstance(payload, GetCapabilitiesCommand):
@@ -212,6 +220,8 @@ def encode_payload(payload, *, checksum_override=None):
         return _encode_get_controller_packet_statistics_response(payload, checksum_override)
     if isinstance(payload, GetNcsiStatisticsResponse):
         return _encode_get_ncsi_statistics_response(payload, checksum_override)
+    if isinstance(payload, GetNcsiPassThroughStatisticsResponse):
+        return _encode_get_ncsi_pass_through_statistics_response(payload, checksum_override)
     if isinstance(payload, GetVersionIdResponse):
         return _encode_get_version_id_response(payload, checksum_override)
     if isinstance(payload, GetCapabilitiesResponse):
@@ -439,6 +449,10 @@ def decode_payload(data, *, strict=True):
         if payload_length != 0:
             raise ValidationError("Get NC-SI Statistics Control Command payload must be empty")
         payload = GetNcsiStatisticsCommand(package_id, channel_id, instance_id)
+    elif packet_type == PacketType.GET_NCSI_PASS_THROUGH_STATISTICS_COMMAND:
+        if payload_length != 0:
+            raise ValidationError("Get NC-SI Pass-through Statistics Control Command payload must be empty")
+        payload = GetNcsiPassThroughStatisticsCommand(package_id, channel_id, instance_id)
     elif packet_type == PacketType.GET_VERSION_ID_COMMAND:
         if payload_length != 0:
             raise ValidationError("Get Version ID Control Command payload must be empty")
@@ -650,6 +664,13 @@ def decode_payload(data, *, strict=True):
         )
     elif packet_type == PacketType.GET_NCSI_STATISTICS_RESPONSE:
         payload = _decode_get_ncsi_statistics_response(package_id, channel_id, instance_id, payload_bytes)
+    elif packet_type == PacketType.GET_NCSI_PASS_THROUGH_STATISTICS_RESPONSE:
+        payload = _decode_get_ncsi_pass_through_statistics_response(
+            package_id,
+            channel_id,
+            instance_id,
+            payload_bytes,
+        )
     elif packet_type == PacketType.GET_VERSION_ID_RESPONSE:
         try:
             payload = _decode_get_version_id_response(
@@ -941,6 +962,24 @@ def _encode_get_ncsi_statistics_response(response, checksum_override):
     header = _build_header(
         response.instance_id,
         PacketType.GET_NCSI_STATISTICS_RESPONSE,
+        response.package_id,
+        response.channel_id,
+        len(body),
+    )
+    return _append_checksum(header, body, checksum_override)
+
+
+def _encode_get_ncsi_pass_through_statistics_response(response, checksum_override):
+    values = [getattr(response, field) for field in _NCSI_PASS_THROUGH_STATISTICS_FIELDS]
+    body = pack(
+        "!HH" + "I" * 9,
+        response.response_result.code,
+        response.response_result.reason,
+        *values,
+    )
+    header = _build_header(
+        response.instance_id,
+        PacketType.GET_NCSI_PASS_THROUGH_STATISTICS_RESPONSE,
         response.package_id,
         response.channel_id,
         len(body),
@@ -1344,6 +1383,21 @@ def _decode_get_ncsi_statistics_response(package_id, channel_id, instance_id, pa
     )
 
 
+def _decode_get_ncsi_pass_through_statistics_response(package_id, channel_id, instance_id, payload_bytes):
+    if len(payload_bytes) != 40:
+        raise ValidationError("Get NC-SI Pass-through Statistics Control Response payload must be 40 bytes")
+    unpacked = unpack("!HH" + "I" * 9, payload_bytes)
+    response_code, reason_code = unpacked[:2]
+    counters = dict(zip(_NCSI_PASS_THROUGH_STATISTICS_FIELDS, unpacked[2:]))
+    return GetNcsiPassThroughStatisticsResponse(
+        package_id=package_id,
+        channel_id=channel_id,
+        instance_id=instance_id,
+        response_result=ResponseResult(response_code, reason_code),
+        **counters,
+    )
+
+
 def _decode_get_parameters_response(package_id, channel_id, instance_id, payload_bytes):
     if len(payload_bytes) != 40:
         raise ValidationError("Get Parameters Control Response payload must be 40 bytes")
@@ -1485,4 +1539,16 @@ _NCSI_STATISTICS_FIELDS = (
     "rx_packets",
     "tx_packets",
     "tx_aen_packets",
+)
+
+_NCSI_PASS_THROUGH_STATISTICS_FIELDS = (
+    "tx_packets",
+    "tx_dropped_packets",
+    "tx_channel_errors",
+    "tx_undersize_errors",
+    "rx_packets",
+    "rx_dropped_packets",
+    "rx_channel_errors",
+    "rx_undersize_errors",
+    "rx_oversize_errors",
 )

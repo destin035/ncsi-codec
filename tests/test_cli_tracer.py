@@ -301,6 +301,10 @@ class CliTracerTests(unittest.TestCase):
                 "get-ncsi-statistics",
                 "0001002a192200000000000000000000ffffe6b3",
             ),
+            (
+                "get-ncsi-pass-through-statistics",
+                "0001002a1a2200000000000000000000ffffe5b3",
+            ),
         ]
         for command, expected_hex in examples:
             with self.subTest(command=command):
@@ -317,6 +321,48 @@ class CliTracerTests(unittest.TestCase):
 
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(result.stdout.strip(), expected_hex)
+
+    def test_cli_encodes_pass_through_statistics_response_as_normalized_hex(self):
+        result = self.run_cli(
+            "encode",
+            "get-ncsi-pass-through-statistics-response",
+            "--package-id",
+            "1",
+            "--channel-id",
+            "2",
+            "--instance-id",
+            "42",
+            "--response-code",
+            "0",
+            "--reason-code",
+            "0",
+            "--tx-packets",
+            "1",
+            "--tx-dropped-packets",
+            "2",
+            "--tx-channel-errors",
+            "3",
+            "--tx-undersize-errors",
+            "4",
+            "--rx-packets",
+            "5",
+            "--rx-dropped-packets",
+            "6",
+            "--rx-channel-errors",
+            "7",
+            "--rx-undersize-errors",
+            "8",
+            "--rx-oversize-errors",
+            "9",
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(
+            result.stdout.strip(),
+            "0001002a9a2200280000000000000000"
+            "0000000000000001000000020000000300000004"
+            "0000000500000006000000070000000800000009ffff655e",
+        )
 
     def test_cli_encodes_link_status_change_aen_as_normalized_hex(self):
         result = self.run_cli(
@@ -782,6 +828,48 @@ class CliTracerTests(unittest.TestCase):
         self.assertEqual(decoded["dropped_commands"], 2)
         self.assertEqual(decoded["tx_aen_packets"], 7)
         self.assertTrue(decoded["wire_checksum"]["valid"])
+
+    def test_cli_decodes_get_ncsi_pass_through_statistics_response_as_json(self):
+        result = self.run_cli(
+            "decode",
+            "--hex",
+            "0001002a9a2200280000000000000000"
+            "0000000000000001000000020000000300000004"
+            "0000000500000006000000070000000800000009ffff655e",
+            "--json",
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        decoded = json.loads(result.stdout)
+        self.assertEqual(decoded["kind"], "control_response")
+        self.assertEqual(decoded["name"], "Get NC-SI Pass-through Statistics")
+        self.assertEqual(decoded["response_result"], {"code": 0, "reason": 0})
+        self.assertEqual(decoded["tx_packets"], 1)
+        self.assertEqual(decoded["tx_dropped_packets"], 2)
+        self.assertEqual(decoded["tx_channel_errors"], 3)
+        self.assertEqual(decoded["tx_undersize_errors"], 4)
+        self.assertEqual(decoded["rx_packets"], 5)
+        self.assertEqual(decoded["rx_dropped_packets"], 6)
+        self.assertEqual(decoded["rx_channel_errors"], 7)
+        self.assertEqual(decoded["rx_undersize_errors"], 8)
+        self.assertEqual(decoded["rx_oversize_errors"], 9)
+        self.assertTrue(decoded["wire_checksum"]["valid"])
+
+    def test_cli_decodes_get_ncsi_pass_through_statistics_response_as_human_readable_output(self):
+        result = self.run_cli(
+            "decode",
+            "--hex",
+            "0001002a9a2200280000000000000000"
+            "0000000000000001000000020000000300000004"
+            "0000000500000006000000070000000800000009ffff655e",
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Control Response: Get NC-SI Pass-through Statistics", result.stdout)
+        self.assertIn("TX Packets: 1", result.stdout)
+        self.assertIn("TX Dropped Packets: 2", result.stdout)
+        self.assertIn("RX Oversize Errors: 9", result.stdout)
+        self.assertIn("Wire Checksum: 0xffff655e (valid)", result.stdout)
 
     def test_cli_decodes_get_controller_packet_statistics_response_as_human_readable_output(self):
         result = self.run_cli(

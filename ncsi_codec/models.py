@@ -54,6 +54,8 @@ class PacketType(IntEnum):
     GET_CONTROLLER_PACKET_STATISTICS_RESPONSE = 0x98
     GET_NCSI_STATISTICS_COMMAND = 0x19
     GET_NCSI_STATISTICS_RESPONSE = 0x99
+    GET_NCSI_PASS_THROUGH_STATISTICS_COMMAND = 0x1A
+    GET_NCSI_PASS_THROUGH_STATISTICS_RESPONSE = 0x9A
     OEM_COMMAND = 0x50
     OEM_RESPONSE = 0xD0
 
@@ -343,6 +345,13 @@ class GetNcsiStatisticsCommand:
 
 
 @dataclass(frozen=True)
+class GetNcsiPassThroughStatisticsCommand:
+    package_id: PackageId
+    channel_id: ChannelId
+    instance_id: InstanceId
+
+
+@dataclass(frozen=True)
 class GetVersionIdCommand:
     package_id: PackageId
     channel_id: ChannelId
@@ -599,6 +608,23 @@ class GetNcsiStatisticsResponse:
 
 
 @dataclass(frozen=True)
+class GetNcsiPassThroughStatisticsResponse:
+    package_id: PackageId
+    channel_id: ChannelId
+    instance_id: InstanceId
+    response_result: ResponseResult
+    tx_packets: int
+    tx_dropped_packets: int
+    tx_channel_errors: int
+    tx_undersize_errors: int
+    rx_packets: int
+    rx_dropped_packets: int
+    rx_channel_errors: int
+    rx_undersize_errors: int
+    rx_oversize_errors: int
+
+
+@dataclass(frozen=True)
 class GetVersionIdResponse:
     package_id: PackageId
     channel_id: ChannelId
@@ -726,6 +752,7 @@ Payload = Union[
     SetNcsiFlowControlCommand,
     GetControllerPacketStatisticsCommand,
     GetNcsiStatisticsCommand,
+    GetNcsiPassThroughStatisticsCommand,
     GetVersionIdCommand,
     GetCapabilitiesCommand,
     GetParametersCommand,
@@ -752,6 +779,7 @@ Payload = Union[
     AenEnableResponse,
     GetControllerPacketStatisticsResponse,
     GetNcsiStatisticsResponse,
+    GetNcsiPassThroughStatisticsResponse,
     GetVersionIdResponse,
     GetCapabilitiesResponse,
     GetParametersResponse,
