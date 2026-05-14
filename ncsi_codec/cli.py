@@ -55,16 +55,11 @@ from .models import (
     OemControlCommand,
     OemControlResponse,
     PackageId,
-    PldmRequestOverNcsiOverRbtCommand,
-    PldmRequestOverNcsiOverRbtResponse,
     QueryPendingNcPldmRequestCommand,
-    QueryPendingNcPldmRequestResponse,
     RawPayload,
     ResponseResult,
     ResetChannelCommand,
     ResetChannelResponse,
-    SendNcPldmReplyCommand,
-    SendNcPldmReplyResponse,
     SelectPackageCommand,
     SelectPackageResponse,
     SetLinkCommand,
@@ -165,35 +160,7 @@ def _build_parser():
     get_package_uuid_response.add_argument("--reason-code", type=_parse_int, required=True)
     get_package_uuid_response.add_argument("--uuid", required=True)
 
-    pldm_request = encode_commands.add_parser("pldm-request-over-ncsi-over-rbt")
-    _add_identifiers(pldm_request)
-    pldm_request.add_argument("--opaque-body", required=True)
-
-    pldm_request_response = encode_commands.add_parser("pldm-request-over-ncsi-over-rbt-response")
-    _add_identifiers(pldm_request_response)
-    pldm_request_response.add_argument("--response-code", type=_parse_int, required=True)
-    pldm_request_response.add_argument("--reason-code", type=_parse_int, required=True)
-    pldm_request_response.add_argument("--opaque-body", required=True)
-
     _add_identifiers(encode_commands.add_parser("query-pending-nc-pldm-request"))
-
-    query_pending_nc_pldm_request_response = encode_commands.add_parser(
-        "query-pending-nc-pldm-request-response"
-    )
-    _add_identifiers(query_pending_nc_pldm_request_response)
-    query_pending_nc_pldm_request_response.add_argument("--response-code", type=_parse_int, required=True)
-    query_pending_nc_pldm_request_response.add_argument("--reason-code", type=_parse_int, required=True)
-    query_pending_nc_pldm_request_response.add_argument("--opaque-body", required=True)
-
-    send_nc_pldm_reply = encode_commands.add_parser("send-nc-pldm-reply")
-    _add_identifiers(send_nc_pldm_reply)
-    send_nc_pldm_reply.add_argument("--opaque-body", required=True)
-
-    send_nc_pldm_reply_response = encode_commands.add_parser("send-nc-pldm-reply-response")
-    _add_identifiers(send_nc_pldm_reply_response)
-    send_nc_pldm_reply_response.add_argument("--response-code", type=_parse_int, required=True)
-    send_nc_pldm_reply_response.add_argument("--reason-code", type=_parse_int, required=True)
-    send_nc_pldm_reply_response.add_argument("--pending-request", type=_parse_int, required=True)
 
     link_status_change_aen = encode_commands.add_parser("link-status-change-aen")
     _add_identifiers(link_status_change_aen)
@@ -568,49 +535,11 @@ def _run_encode(args):
             response_result=ResponseResult(args.response_code, args.reason_code),
             uuid=_parse_uuid(args.uuid),
         )
-    elif args.command == "pldm-request-over-ncsi-over-rbt":
-        payload = PldmRequestOverNcsiOverRbtCommand(
-            package_id=PackageId(args.package_id),
-            channel_id=ChannelId(args.channel_id),
-            instance_id=InstanceId(args.instance_id),
-            opaque_body=_parse_hex(args.opaque_body),
-        )
-    elif args.command == "pldm-request-over-ncsi-over-rbt-response":
-        payload = PldmRequestOverNcsiOverRbtResponse(
-            package_id=PackageId(args.package_id),
-            channel_id=ChannelId(args.channel_id),
-            instance_id=InstanceId(args.instance_id),
-            response_result=ResponseResult(args.response_code, args.reason_code),
-            opaque_body=_parse_hex(args.opaque_body),
-        )
     elif args.command == "query-pending-nc-pldm-request":
         payload = QueryPendingNcPldmRequestCommand(
             package_id=PackageId(args.package_id),
             channel_id=ChannelId(args.channel_id),
             instance_id=InstanceId(args.instance_id),
-        )
-    elif args.command == "query-pending-nc-pldm-request-response":
-        payload = QueryPendingNcPldmRequestResponse(
-            package_id=PackageId(args.package_id),
-            channel_id=ChannelId(args.channel_id),
-            instance_id=InstanceId(args.instance_id),
-            response_result=ResponseResult(args.response_code, args.reason_code),
-            opaque_body=_parse_hex(args.opaque_body),
-        )
-    elif args.command == "send-nc-pldm-reply":
-        payload = SendNcPldmReplyCommand(
-            package_id=PackageId(args.package_id),
-            channel_id=ChannelId(args.channel_id),
-            instance_id=InstanceId(args.instance_id),
-            opaque_body=_parse_hex(args.opaque_body),
-        )
-    elif args.command == "send-nc-pldm-reply-response":
-        payload = SendNcPldmReplyResponse(
-            package_id=PackageId(args.package_id),
-            channel_id=ChannelId(args.channel_id),
-            instance_id=InstanceId(args.instance_id),
-            response_result=ResponseResult(args.response_code, args.reason_code),
-            pending_request=args.pending_request,
         )
     elif args.command == "link-status-change-aen":
         payload = LinkStatusChangeAen(
@@ -827,15 +756,6 @@ def _decoded_to_json_dict(decoded):
         result.update({"kind": "control_command", "name": "Get MC MAC Address"})
     elif isinstance(payload, QueryPendingNcPldmRequestCommand):
         result.update({"kind": "control_command", "name": "Query Pending NC PLDM Request"})
-    elif isinstance(payload, _OPAQUE_STANDARD_BODY_COMMAND_MODELS):
-        result.update(
-            {
-                "kind": "control_command",
-                "name": _OPAQUE_STANDARD_BODY_NAMES[type(payload)],
-                "body_kind": "opaque_standard_body",
-                "opaque_body_hex": payload.opaque_body.hex(),
-            }
-        )
     elif isinstance(payload, SetLinkCommand):
         result.update(
             {
@@ -993,31 +913,6 @@ def _decoded_to_json_dict(decoded):
                 "uuid_hex": payload.uuid.hex(),
             }
         )
-    elif isinstance(payload, _OPAQUE_STANDARD_BODY_RESPONSE_MODELS):
-        result.update(
-            {
-                "kind": "control_response",
-                "name": _OPAQUE_STANDARD_BODY_NAMES[type(payload)],
-                "body_kind": "opaque_standard_body",
-                "response_result": {
-                    "code": payload.response_result.code,
-                    "reason": payload.response_result.reason,
-                },
-                "opaque_body_hex": payload.opaque_body.hex(),
-            }
-        )
-    elif isinstance(payload, SendNcPldmReplyResponse):
-        result.update(
-            {
-                "kind": "control_response",
-                "name": "Send NC PLDM Reply",
-                "response_result": {
-                    "code": payload.response_result.code,
-                    "reason": payload.response_result.reason,
-                },
-                "pending_request": payload.pending_request,
-            }
-        )
     elif isinstance(payload, LinkStatusChangeAen):
         result.update(
             {
@@ -1126,8 +1021,6 @@ def _decoded_to_human_text(decoded):
         lines.append("Control Command: Get MC MAC Address")
     elif isinstance(payload, QueryPendingNcPldmRequestCommand):
         lines.append("Control Command: Query Pending NC PLDM Request")
-    elif isinstance(payload, _OPAQUE_STANDARD_BODY_COMMAND_MODELS):
-        lines.append("Control Command: %s" % _OPAQUE_STANDARD_BODY_NAMES[type(payload)])
     elif isinstance(payload, SetLinkCommand):
         lines.append("Control Command: Set Link")
     elif isinstance(payload, GetLinkStatusCommand):
@@ -1172,10 +1065,6 @@ def _decoded_to_human_text(decoded):
         lines.append("Control Response: Get Package Status")
     elif isinstance(payload, GetPackageUuidResponse):
         lines.append("Control Response: Get Package UUID")
-    elif isinstance(payload, _OPAQUE_STANDARD_BODY_RESPONSE_MODELS):
-        lines.append("Control Response: %s" % _OPAQUE_STANDARD_BODY_NAMES[type(payload)])
-    elif isinstance(payload, SendNcPldmReplyResponse):
-        lines.append("Control Response: Send NC PLDM Reply")
     elif isinstance(payload, LinkStatusChangeAen):
         lines.append("Asynchronous Event Notification: Link Status Change")
     elif isinstance(payload, ConfigurationRequiredAen):
@@ -1307,24 +1196,6 @@ def _decoded_to_human_text(decoded):
                 "Response Code: %d" % payload.response_result.code,
                 "Reason Code: %d" % payload.response_result.reason,
                 "UUID: %s" % payload.uuid.hex(),
-            ]
-        )
-    elif isinstance(payload, _OPAQUE_STANDARD_BODY_COMMAND_MODELS):
-        lines.append("Opaque Standard Body: %s" % payload.opaque_body.hex())
-    elif isinstance(payload, _OPAQUE_STANDARD_BODY_RESPONSE_MODELS):
-        lines.extend(
-            [
-                "Response Code: %d" % payload.response_result.code,
-                "Reason Code: %d" % payload.response_result.reason,
-                "Opaque Standard Body: %s" % payload.opaque_body.hex(),
-            ]
-        )
-    elif isinstance(payload, SendNcPldmReplyResponse):
-        lines.extend(
-            [
-                "Response Code: %d" % payload.response_result.code,
-                "Reason Code: %d" % payload.response_result.reason,
-                "Pending Request: %d" % payload.pending_request,
             ]
         )
     elif isinstance(payload, LinkStatusChangeAen):
@@ -1486,23 +1357,6 @@ _MAC_FILTER_RESPONSE_MODELS = (
     DisableBroadcastFilteringResponse,
     EnableGlobalMulticastFilteringResponse,
     DisableGlobalMulticastFilteringResponse,
-)
-
-_OPAQUE_STANDARD_BODY_NAMES = {
-    PldmRequestOverNcsiOverRbtCommand: "PLDM Request over NC-SI over RBT",
-    PldmRequestOverNcsiOverRbtResponse: "PLDM Request over NC-SI over RBT",
-    QueryPendingNcPldmRequestResponse: "Query Pending NC PLDM Request",
-    SendNcPldmReplyCommand: "Send NC PLDM Reply",
-}
-
-_OPAQUE_STANDARD_BODY_COMMAND_MODELS = (
-    PldmRequestOverNcsiOverRbtCommand,
-    SendNcPldmReplyCommand,
-)
-
-_OPAQUE_STANDARD_BODY_RESPONSE_MODELS = (
-    PldmRequestOverNcsiOverRbtResponse,
-    QueryPendingNcPldmRequestResponse,
 )
 
 _DESCRIPTOR_ENCODE_COMMANDS = {descriptor.cli_name: descriptor for descriptor in descriptors()}

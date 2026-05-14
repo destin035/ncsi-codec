@@ -62,16 +62,11 @@ from .models import (
     PacketType,
     OemControlCommand,
     OemControlResponse,
-    PldmRequestOverNcsiOverRbtCommand,
-    PldmRequestOverNcsiOverRbtResponse,
     QueryPendingNcPldmRequestCommand,
-    QueryPendingNcPldmRequestResponse,
     RawPayload,
     ResponseResult,
     ResetChannelCommand,
     ResetChannelResponse,
-    SendNcPldmReplyCommand,
-    SendNcPldmReplyResponse,
     SelectPackageCommand,
     SelectPackageResponse,
     SetLinkCommand,
@@ -169,13 +164,6 @@ def encode_payload(payload, *, checksum_override=None):
         return _encode_empty_command(payload, PacketType.GET_PARAMETERS_COMMAND, checksum_override)
     if isinstance(payload, OemControlCommand):
         return _encode_oem_control_command(payload, checksum_override)
-    if isinstance(payload, PldmRequestOverNcsiOverRbtCommand):
-        return _encode_opaque_standard_body_command(
-            payload,
-            PacketType.PLDM_REQUEST_OVER_NCSI_OVER_RBT_COMMAND,
-            "PLDM Request over NC-SI over RBT",
-            checksum_override,
-        )
     if isinstance(payload, GetPackageUuidCommand):
         return _encode_empty_command(payload, PacketType.GET_PACKAGE_UUID_COMMAND, checksum_override)
     if isinstance(payload, GetMcMacAddressCommand):
@@ -186,13 +174,6 @@ def encode_payload(payload, *, checksum_override=None):
             PacketType.QUERY_PENDING_NC_PLDM_REQUEST_COMMAND,
             checksum_override,
         )
-    if isinstance(payload, SendNcPldmReplyCommand):
-        return _encode_opaque_standard_body_command(
-            payload,
-            PacketType.SEND_NC_PLDM_REPLY_COMMAND,
-            "Send NC PLDM Reply",
-            checksum_override,
-        )
     if isinstance(payload, GetLinkStatusResponse):
         return _encode_get_link_status_response(payload, checksum_override)
     if isinstance(payload, GetPackageStatusResponse):
@@ -201,25 +182,8 @@ def encode_payload(payload, *, checksum_override=None):
         return _encode_get_capabilities_response(payload, checksum_override)
     if isinstance(payload, OemControlResponse):
         return _encode_oem_control_response(payload, checksum_override)
-    if isinstance(payload, PldmRequestOverNcsiOverRbtResponse):
-        return _encode_opaque_standard_body_response(
-            payload,
-            PacketType.PLDM_REQUEST_OVER_NCSI_OVER_RBT_RESPONSE,
-            "PLDM Request over NC-SI over RBT",
-            checksum_override,
-        )
     if isinstance(payload, GetPackageUuidResponse):
         return _encode_get_package_uuid_response(payload, checksum_override)
-    if isinstance(payload, QueryPendingNcPldmRequestResponse):
-        return _encode_opaque_standard_body_response(
-            payload,
-            PacketType.QUERY_PENDING_NC_PLDM_REQUEST_RESPONSE,
-            "Query Pending NC PLDM Request",
-            checksum_override,
-            allow_empty=True,
-        )
-    if isinstance(payload, SendNcPldmReplyResponse):
-        return _encode_send_nc_pldm_reply_response(payload, checksum_override)
     if isinstance(payload, LinkStatusChangeAen):
         return _encode_link_status_change_aen(payload, checksum_override)
     if isinstance(payload, ConfigurationRequiredAen):
@@ -464,15 +428,6 @@ def decode_payload(data, *, strict=True):
         payload = GetParametersCommand(package_id, channel_id, instance_id)
     elif packet_type == PacketType.OEM_COMMAND:
         payload = _decode_oem_control_command(package_id, channel_id, instance_id, payload_bytes)
-    elif packet_type == PacketType.PLDM_REQUEST_OVER_NCSI_OVER_RBT_COMMAND:
-        payload = _decode_opaque_standard_body_command(
-            PldmRequestOverNcsiOverRbtCommand,
-            "PLDM Request over NC-SI over RBT",
-            package_id,
-            channel_id,
-            instance_id,
-            payload_bytes,
-        )
     elif packet_type == PacketType.GET_PACKAGE_UUID_COMMAND:
         if payload_length != 0:
             raise ValidationError("Get Package UUID Control Command payload must be empty")
@@ -485,15 +440,6 @@ def decode_payload(data, *, strict=True):
         if payload_length != 0:
             raise ValidationError("Query Pending NC PLDM Request Control Command payload must be empty")
         payload = QueryPendingNcPldmRequestCommand(package_id, channel_id, instance_id)
-    elif packet_type == PacketType.SEND_NC_PLDM_REPLY_COMMAND:
-        payload = _decode_opaque_standard_body_command(
-            SendNcPldmReplyCommand,
-            "Send NC PLDM Reply",
-            package_id,
-            channel_id,
-            instance_id,
-            payload_bytes,
-        )
     elif packet_type == PacketType.GET_LINK_STATUS_RESPONSE:
         payload = _decode_get_link_status_response(package_id, channel_id, instance_id, payload_bytes)
     elif packet_type == PacketType.GET_PACKAGE_STATUS_RESPONSE:
@@ -502,37 +448,8 @@ def decode_payload(data, *, strict=True):
         payload = _decode_get_capabilities_response(package_id, channel_id, instance_id, payload_bytes)
     elif packet_type == PacketType.OEM_RESPONSE:
         payload = _decode_oem_control_response(package_id, channel_id, instance_id, payload_bytes)
-    elif packet_type == PacketType.PLDM_REQUEST_OVER_NCSI_OVER_RBT_RESPONSE:
-        payload = _decode_opaque_standard_body_response(
-            PldmRequestOverNcsiOverRbtResponse,
-            "PLDM Request over NC-SI over RBT",
-            package_id,
-            channel_id,
-            instance_id,
-            payload_bytes,
-            allow_empty=False,
-        )
     elif packet_type == PacketType.GET_PACKAGE_UUID_RESPONSE:
         payload = _decode_get_package_uuid_response(package_id, channel_id, instance_id, payload_bytes)
-    elif packet_type == PacketType.QUERY_PENDING_NC_PLDM_REQUEST_RESPONSE:
-        payload = _decode_opaque_standard_body_response(
-            QueryPendingNcPldmRequestResponse,
-            "Query Pending NC PLDM Request",
-            package_id,
-            channel_id,
-            instance_id,
-            payload_bytes,
-            allow_empty=True,
-        )
-    elif packet_type == PacketType.SEND_NC_PLDM_REPLY_RESPONSE:
-        payload = _decode_send_nc_pldm_reply_response(
-            package_id,
-            channel_id,
-            instance_id,
-            payload_bytes,
-            strict=strict,
-            diagnostics=diagnostics,
-        )
     else:
         if packet_type < 0x80:
             payload = RawPayload(
@@ -789,59 +706,6 @@ def _encode_oem_control_response(response, checksum_override):
     return _append_checksum(header, body, checksum_override)
 
 
-def _encode_opaque_standard_body_command(command, packet_type, name, checksum_override):
-    _validate_opaque_standard_body(name, command.opaque_body, allow_empty=False)
-    header = _build_header(
-        command.instance_id,
-        packet_type,
-        command.package_id,
-        command.channel_id,
-        len(command.opaque_body),
-    )
-    return _append_checksum(header, command.opaque_body, checksum_override)
-
-
-def _encode_opaque_standard_body_response(
-    response,
-    packet_type,
-    name,
-    checksum_override,
-    *,
-    allow_empty=False,
-):
-    _validate_opaque_standard_body(name, response.opaque_body, allow_empty=allow_empty)
-    body = pack("!HH", response.response_result.code, response.response_result.reason)
-    body += response.opaque_body
-    header = _build_header(
-        response.instance_id,
-        packet_type,
-        response.package_id,
-        response.channel_id,
-        len(body),
-    )
-    return _append_checksum(header, body, checksum_override)
-
-
-def _encode_send_nc_pldm_reply_response(response, checksum_override):
-    pending_request = _validate_byte("pending_request", response.pending_request)
-    if pending_request not in (0, 1):
-        raise EncodeError("pending_request must be 0 or 1")
-    body = pack(
-        "!HH3xB",
-        response.response_result.code,
-        response.response_result.reason,
-        pending_request,
-    )
-    header = _build_header(
-        response.instance_id,
-        PacketType.SEND_NC_PLDM_REPLY_RESPONSE,
-        response.package_id,
-        response.channel_id,
-        len(body),
-    )
-    return _append_checksum(header, body, checksum_override)
-
-
 def _encode_get_package_uuid_response(response, checksum_override):
     if len(response.uuid) != 16:
         raise EncodeError("uuid must be exactly 16 bytes")
@@ -879,84 +743,6 @@ def _decode_oem_control_response(package_id, channel_id, instance_id, payload_by
         response_result=ResponseResult(response_code, reason_code),
         iana_enterprise_number=_decode_iana_enterprise_number(payload_bytes[4:8]),
         raw_body=payload_bytes[8:],
-    )
-
-
-def _decode_opaque_standard_body_command(model, name, package_id, channel_id, instance_id, payload_bytes):
-    _validate_opaque_standard_body(name, payload_bytes, allow_empty=False)
-    return model(
-        package_id=package_id,
-        channel_id=channel_id,
-        instance_id=instance_id,
-        opaque_body=payload_bytes,
-    )
-
-
-def _decode_opaque_standard_body_response(
-    model,
-    name,
-    package_id,
-    channel_id,
-    instance_id,
-    payload_bytes,
-    *,
-    allow_empty,
-):
-    if len(payload_bytes) < 4:
-        raise ValidationError("%s Control Response payload must include Response Result" % name)
-    response_code, reason_code = unpack("!HH", payload_bytes[:4])
-    opaque_body = payload_bytes[4:]
-    _validate_opaque_standard_body(name, opaque_body, allow_empty=allow_empty)
-    return model(
-        package_id=package_id,
-        channel_id=channel_id,
-        instance_id=instance_id,
-        response_result=ResponseResult(response_code, reason_code),
-        opaque_body=opaque_body,
-    )
-
-
-def _validate_opaque_standard_body(name, body, *, allow_empty):
-    if not body and allow_empty:
-        return
-    if len(body) < 4:
-        raise ValidationError("%s opaque standard body must include PLDM Message Common Fields" % name)
-
-
-def _decode_send_nc_pldm_reply_response(
-    package_id,
-    channel_id,
-    instance_id,
-    payload_bytes,
-    *,
-    strict=True,
-    diagnostics=None,
-):
-    if len(payload_bytes) < 8:
-        raise ValidationError("Send NC PLDM Reply Control Response payload must be 8 bytes")
-    if len(payload_bytes) != 8:
-        if strict:
-            raise ValidationError("Send NC PLDM Reply Control Response payload must be 8 bytes")
-        if diagnostics is not None:
-            diagnostics.append("invalid known body length")
-    response_code, reason_code = unpack("!HH", payload_bytes[:4])
-    if payload_bytes[4:7] != b"\x00\x00\x00":
-        if strict:
-            raise ValidationError("Send NC PLDM Reply Control Response reserved fields must be zero")
-        if diagnostics is not None:
-            diagnostics.append("reserved response fields")
-    pending_request = payload_bytes[7] & 0x01
-    if payload_bytes[7] & 0xFE:
-        if strict:
-            raise ValidationError("Send NC PLDM Reply Control Response reserved flag bits must be zero")
-        if diagnostics is not None:
-            diagnostics.append("reserved response fields")
-    return SendNcPldmReplyResponse(
-        package_id=package_id,
-        channel_id=channel_id,
-        instance_id=instance_id,
-        response_result=ResponseResult(response_code, reason_code),
-        pending_request=pending_request,
     )
 
 

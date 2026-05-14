@@ -40,8 +40,13 @@ from .models import (
     GetVersionIdResponse,
     LinkStatusFlags,
     PacketType,
+    PldmRequestOverNcsiOverRbtCommand,
+    PldmRequestOverNcsiOverRbtResponse,
+    QueryPendingNcPldmRequestResponse,
     ResponseResult,
     ResetChannelResponse,
+    SendNcPldmReplyCommand,
+    SendNcPldmReplyResponse,
     SelectPackageResponse,
     SetLinkCommand,
     SetLinkResponse,
@@ -85,6 +90,7 @@ class PayloadDescriptor:
     _decode_body: Callable
     _to_json: Callable
     _human_body_lines: Callable
+    allow_empty_opaque_body: bool = False
 
     @property
     def body_length(self):
@@ -619,6 +625,115 @@ def _decode_set_mac_address_command_body(
     )
 
 
+def _encode_opaque_standard_body(_descriptor, payload):
+    _validate_opaque_standard_body(_descriptor.name, payload.opaque_body, allow_empty=False)
+    return payload.opaque_body
+
+
+def _encode_opaque_standard_body_response(_descriptor, payload):
+    _validate_opaque_standard_body(
+        _descriptor.name,
+        payload.opaque_body,
+        allow_empty=_descriptor.allow_empty_opaque_body,
+    )
+    return pack("!HH", payload.response_result.code, payload.response_result.reason) + payload.opaque_body
+
+
+def _decode_opaque_standard_body_command(
+    descriptor,
+    package_id,
+    channel_id,
+    instance_id,
+    body,
+    *,
+    strict=True,
+    diagnostics=None,
+):
+    _validate_opaque_standard_body(descriptor.name, body, allow_empty=False)
+    return descriptor.model(package_id, channel_id, instance_id, body)
+
+
+def _decode_opaque_standard_body_response(
+    descriptor,
+    package_id,
+    channel_id,
+    instance_id,
+    body,
+    *,
+    strict=True,
+    diagnostics=None,
+):
+    if len(body) < 4:
+        raise ValidationError("%s Control Response payload must include Response Result" % descriptor.name)
+    response_code, reason_code = unpack("!HH", body[:4])
+    opaque_body = body[4:]
+    _validate_opaque_standard_body(descriptor.name, opaque_body, allow_empty=descriptor.allow_empty_opaque_body)
+    return descriptor.model(
+        package_id=package_id,
+        channel_id=channel_id,
+        instance_id=instance_id,
+        response_result=ResponseResult(response_code, reason_code),
+        opaque_body=opaque_body,
+    )
+
+
+def _encode_send_nc_pldm_reply_response_body(_descriptor, payload):
+    pending_request = _validate_byte("pending_request", payload.pending_request)
+    if pending_request not in (0, 1):
+        raise EncodeError("pending_request must be 0 or 1")
+    return pack(
+        "!HH3xB",
+        payload.response_result.code,
+        payload.response_result.reason,
+        pending_request,
+    )
+
+
+def _decode_send_nc_pldm_reply_response_body(
+    descriptor,
+    package_id,
+    channel_id,
+    instance_id,
+    body,
+    *,
+    strict=True,
+    diagnostics=None,
+):
+    if len(body) < descriptor.body_length:
+        raise ValidationError("Send NC PLDM Reply Control Response payload must be 8 bytes")
+    if len(body) != descriptor.body_length:
+        if strict:
+            raise ValidationError("Send NC PLDM Reply Control Response payload must be 8 bytes")
+        if diagnostics is not None:
+            diagnostics.append("invalid known body length")
+    response_code, reason_code = unpack("!HH", body[:4])
+    if body[4:7] != b"\x00\x00\x00":
+        if strict:
+            raise ValidationError("Send NC PLDM Reply Control Response reserved fields must be zero")
+        if diagnostics is not None:
+            diagnostics.append("reserved response fields")
+    pending_request = body[7] & 0x01
+    if body[7] & 0xFE:
+        if strict:
+            raise ValidationError("Send NC PLDM Reply Control Response reserved flag bits must be zero")
+        if diagnostics is not None:
+            diagnostics.append("reserved response fields")
+    return SendNcPldmReplyResponse(
+        package_id=package_id,
+        channel_id=channel_id,
+        instance_id=instance_id,
+        response_result=ResponseResult(response_code, reason_code),
+        pending_request=pending_request,
+    )
+
+
+def _validate_opaque_standard_body(name, body, *, allow_empty):
+    if not body and allow_empty:
+        return
+    if len(body) < 4:
+        raise ValidationError("%s opaque standard body must include PLDM Message Common Fields" % name)
+
+
 def _decode_set_vlan_filter_command_body(
     descriptor,
     package_id,
@@ -948,6 +1063,54 @@ def _set_mac_address_command_human_body_lines(_descriptor, payload):
     ]
 
 
+def _opaque_standard_body_to_json(descriptor, payload):
+    result = _command_to_json(descriptor, payload)
+    result.update(
+        {
+            "body_kind": "opaque_standard_body",
+            "opaque_body_hex": payload.opaque_body.hex(),
+        }
+    )
+    return result
+
+
+def _opaque_standard_body_response_to_json(descriptor, payload):
+    result = _simple_response_to_json(descriptor, payload)
+    result.update(
+        {
+            "body_kind": "opaque_standard_body",
+            "opaque_body_hex": payload.opaque_body.hex(),
+        }
+    )
+    return result
+
+
+def _opaque_standard_body_human_lines(_descriptor, payload):
+    return ["Opaque Standard Body: %s" % payload.opaque_body.hex()]
+
+
+def _opaque_standard_body_response_human_lines(_descriptor, payload):
+    return [
+        "Response Code: %d" % payload.response_result.code,
+        "Reason Code: %d" % payload.response_result.reason,
+        "Opaque Standard Body: %s" % payload.opaque_body.hex(),
+    ]
+
+
+def _send_nc_pldm_reply_response_to_json(descriptor, payload):
+    result = _simple_response_to_json(descriptor, payload)
+    result["pending_request"] = payload.pending_request
+    return result
+
+
+def _send_nc_pldm_reply_response_human_lines(_descriptor, payload):
+    return [
+        "Response Code: %d" % payload.response_result.code,
+        "Reason Code: %d" % payload.response_result.reason,
+        "Pending Request: %d" % payload.pending_request,
+    ]
+
+
 def _empty_command_descriptor(model, packet_type, name, cli_name):
     return PayloadDescriptor(
         model=model,
@@ -961,6 +1124,47 @@ def _empty_command_descriptor(model, packet_type, name, cli_name):
         _decode_body=_decode_empty_command_body,
         _to_json=_command_to_json,
         _human_body_lines=_empty_human_body_lines,
+    )
+
+
+def _opaque_standard_body_command_descriptor(model, packet_type, name, cli_name):
+    return PayloadDescriptor(
+        model=model,
+        packet_type=packet_type,
+        kind="control_command",
+        name=name,
+        cli_name=cli_name,
+        body_fields=(BodyField("opaque_body", 1, repeated=True),),
+        encode_parameters=(EncodeParameter("--opaque-body", "opaque_body", value_type="hex"),),
+        _encode_body=_encode_opaque_standard_body,
+        _decode_body=_decode_opaque_standard_body_command,
+        _to_json=_opaque_standard_body_to_json,
+        _human_body_lines=_opaque_standard_body_human_lines,
+    )
+
+
+def _opaque_standard_body_response_descriptor(model, packet_type, name, cli_name, *, allow_empty=False):
+    return PayloadDescriptor(
+        model=model,
+        packet_type=packet_type,
+        kind="control_response",
+        name=name,
+        cli_name=cli_name,
+        body_fields=(
+            BodyField("response_code", 2),
+            BodyField("reason_code", 2),
+            BodyField("opaque_body", 1, repeated=True),
+        ),
+        encode_parameters=(
+            EncodeParameter("--response-code", "response_code"),
+            EncodeParameter("--reason-code", "reason_code"),
+            EncodeParameter("--opaque-body", "opaque_body", value_type="hex"),
+        ),
+        _encode_body=_encode_opaque_standard_body_response,
+        _decode_body=_decode_opaque_standard_body_response,
+        _to_json=_opaque_standard_body_response_to_json,
+        _human_body_lines=_opaque_standard_body_response_human_lines,
+        allow_empty_opaque_body=allow_empty,
     )
 
 
@@ -1474,6 +1678,63 @@ ENABLE_GLOBAL_MULTICAST_FILTERING_COMMAND_DESCRIPTOR = _u32_command_descriptor(
 )
 
 
+PLDM_REQUEST_OVER_NCSI_OVER_RBT_COMMAND_DESCRIPTOR = _opaque_standard_body_command_descriptor(
+    PldmRequestOverNcsiOverRbtCommand,
+    PacketType.PLDM_REQUEST_OVER_NCSI_OVER_RBT_COMMAND,
+    "PLDM Request over NC-SI over RBT",
+    "pldm-request-over-ncsi-over-rbt",
+)
+
+
+PLDM_REQUEST_OVER_NCSI_OVER_RBT_RESPONSE_DESCRIPTOR = _opaque_standard_body_response_descriptor(
+    PldmRequestOverNcsiOverRbtResponse,
+    PacketType.PLDM_REQUEST_OVER_NCSI_OVER_RBT_RESPONSE,
+    "PLDM Request over NC-SI over RBT",
+    "pldm-request-over-ncsi-over-rbt-response",
+)
+
+
+QUERY_PENDING_NC_PLDM_REQUEST_RESPONSE_DESCRIPTOR = _opaque_standard_body_response_descriptor(
+    QueryPendingNcPldmRequestResponse,
+    PacketType.QUERY_PENDING_NC_PLDM_REQUEST_RESPONSE,
+    "Query Pending NC PLDM Request",
+    "query-pending-nc-pldm-request-response",
+    allow_empty=True,
+)
+
+
+SEND_NC_PLDM_REPLY_RESPONSE_DESCRIPTOR = PayloadDescriptor(
+    model=SendNcPldmReplyResponse,
+    packet_type=PacketType.SEND_NC_PLDM_REPLY_RESPONSE,
+    kind="control_response",
+    name="Send NC PLDM Reply",
+    cli_name="send-nc-pldm-reply-response",
+    body_fields=(
+        BodyField("response_code", 2),
+        BodyField("reason_code", 2),
+        BodyField("reserved", 3, reserved=True),
+        BodyField("pending_request", 1),
+    ),
+    encode_parameters=(
+        EncodeParameter("--response-code", "response_code"),
+        EncodeParameter("--reason-code", "reason_code"),
+        EncodeParameter("--pending-request", "pending_request"),
+    ),
+    _encode_body=_encode_send_nc_pldm_reply_response_body,
+    _decode_body=_decode_send_nc_pldm_reply_response_body,
+    _to_json=_send_nc_pldm_reply_response_to_json,
+    _human_body_lines=_send_nc_pldm_reply_response_human_lines,
+)
+
+
+SEND_NC_PLDM_REPLY_COMMAND_DESCRIPTOR = _opaque_standard_body_command_descriptor(
+    SendNcPldmReplyCommand,
+    PacketType.SEND_NC_PLDM_REPLY_COMMAND,
+    "Send NC PLDM Reply",
+    "send-nc-pldm-reply",
+)
+
+
 SIMPLE_RESPONSE_DESCRIPTORS = (
     _simple_response_descriptor(
         ClearInitialStateResponse,
@@ -1617,6 +1878,11 @@ _DESCRIPTORS = (
     GET_VERSION_ID_RESPONSE_DESCRIPTOR,
     GET_PARAMETERS_RESPONSE_DESCRIPTOR,
     GET_MC_MAC_ADDRESS_RESPONSE_DESCRIPTOR,
+    PLDM_REQUEST_OVER_NCSI_OVER_RBT_COMMAND_DESCRIPTOR,
+    PLDM_REQUEST_OVER_NCSI_OVER_RBT_RESPONSE_DESCRIPTOR,
+    QUERY_PENDING_NC_PLDM_REQUEST_RESPONSE_DESCRIPTOR,
+    SEND_NC_PLDM_REPLY_COMMAND_DESCRIPTOR,
+    SEND_NC_PLDM_REPLY_RESPONSE_DESCRIPTOR,
     *SIMPLE_RESPONSE_DESCRIPTORS,
 )
 _DESCRIPTORS_BY_MODEL = {descriptor.model: descriptor for descriptor in _DESCRIPTORS}

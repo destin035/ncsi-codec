@@ -189,6 +189,19 @@ class CompleteStandardOpcodeCoverageTests(unittest.TestCase):
             with self.subTest(model=model.__name__):
                 self.assertEqual(descriptor_for_model(model).name, name)
 
+    def test_opaque_standard_body_payloads_have_payload_descriptors(self):
+        expected = (
+            (PldmRequestOverNcsiOverRbtCommand, "PLDM Request over NC-SI over RBT"),
+            (PldmRequestOverNcsiOverRbtResponse, "PLDM Request over NC-SI over RBT"),
+            (QueryPendingNcPldmRequestResponse, "Query Pending NC PLDM Request"),
+            (SendNcPldmReplyCommand, "Send NC PLDM Reply"),
+            (SendNcPldmReplyResponse, "Send NC PLDM Reply"),
+        )
+
+        for model, name in expected:
+            with self.subTest(model=model.__name__):
+                self.assertEqual(descriptor_for_model(model).name, name)
+
 
 def _standard_command_examples():
     ids = _ids()

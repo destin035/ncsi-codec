@@ -28,8 +28,13 @@ from ncsi_codec.models import (
     GetVersionIdCommand,
     GetVersionIdResponse,
     LinkStatusFlags,
+    PldmRequestOverNcsiOverRbtCommand,
+    PldmRequestOverNcsiOverRbtResponse,
+    QueryPendingNcPldmRequestResponse,
     RawPayload,
     ResponseResult,
+    SendNcPldmReplyCommand,
+    SendNcPldmReplyResponse,
     SetVlanFilterCommand,
     SetLinkCommand,
     SetMacAddressCommand,
@@ -783,6 +788,171 @@ class PayloadDescriptorTests(unittest.TestCase):
         self.assertEqual(diagnostics, ["list count fields do not match body length"])
         self.assertEqual(decoded.address_count, 1)
         self.assertEqual(decoded.mac_addresses, (b"\x0a\x0b\x0c\x0d\x0e\x0f",))
+
+    def test_opaque_standard_body_command_descriptor_preserves_nested_bytes(self):
+        descriptor = descriptor_for_model(PldmRequestOverNcsiOverRbtCommand)
+        command = PldmRequestOverNcsiOverRbtCommand(
+            package_id=PackageId(1),
+            channel_id=ChannelId(2),
+            instance_id=InstanceId(42),
+            opaque_body=bytes.fromhex("80010203deadbe"),
+        )
+
+        self.assertEqual(descriptor.name, "PLDM Request over NC-SI over RBT")
+        self.assertEqual(descriptor.cli_name, "pldm-request-over-ncsi-over-rbt")
+        self.assertEqual(descriptor.body_length, 0)
+        self.assertEqual(
+            tuple((field.name, field.width, field.repeated) for field in descriptor.body_fields),
+            (("opaque_body", 1, True),),
+        )
+        self.assertEqual(tuple(parameter.option for parameter in descriptor.encode_parameters), ("--opaque-body",))
+        self.assertEqual(descriptor.encode_body(command).hex(), "80010203deadbe")
+        self.assertEqual(
+            descriptor.decode_body(command.package_id, command.channel_id, command.instance_id, descriptor.encode_body(command)),
+            command,
+        )
+        self.assertEqual(descriptor.to_json(command)["opaque_body_hex"], "80010203deadbe")
+        self.assertIn("Opaque Standard Body: 80010203deadbe", descriptor.human_body_lines(command))
+
+        with self.assertRaises(ValidationError):
+            descriptor.decode_body(command.package_id, command.channel_id, command.instance_id, b"\x80\x01\x02")
+
+    def test_opaque_standard_body_response_descriptor_preserves_nested_bytes(self):
+        descriptor = descriptor_for_model(PldmRequestOverNcsiOverRbtResponse)
+        response = PldmRequestOverNcsiOverRbtResponse(
+            package_id=PackageId(1),
+            channel_id=ChannelId(2),
+            instance_id=InstanceId(42),
+            response_result=ResponseResult(code=0, reason=0),
+            opaque_body=bytes.fromhex("8001020300cafeba"),
+        )
+
+        self.assertEqual(descriptor.name, "PLDM Request over NC-SI over RBT")
+        self.assertEqual(descriptor.cli_name, "pldm-request-over-ncsi-over-rbt-response")
+        self.assertEqual(descriptor.body_length, 4)
+        self.assertEqual(
+            tuple((field.name, field.width, field.repeated) for field in descriptor.body_fields),
+            (("response_code", 2, False), ("reason_code", 2, False), ("opaque_body", 1, True)),
+        )
+        self.assertEqual(
+            tuple(parameter.option for parameter in descriptor.encode_parameters),
+            ("--response-code", "--reason-code", "--opaque-body"),
+        )
+        self.assertEqual(descriptor.encode_body(response).hex(), "000000008001020300cafeba")
+        self.assertEqual(
+            descriptor.decode_body(response.package_id, response.channel_id, response.instance_id, descriptor.encode_body(response)),
+            response,
+        )
+        self.assertEqual(descriptor.to_json(response)["opaque_body_hex"], "8001020300cafeba")
+        self.assertIn("Opaque Standard Body: 8001020300cafeba", descriptor.human_body_lines(response))
+
+        with self.assertRaises(ValidationError):
+            descriptor.decode_body(response.package_id, response.channel_id, response.instance_id, b"\x00\x00\x00")
+        with self.assertRaises(ValidationError):
+            descriptor.decode_body(response.package_id, response.channel_id, response.instance_id, b"\x00\x00\x00\x00\x80")
+
+    def test_opaque_standard_body_response_descriptor_allows_empty_body_when_standard_allows_it(self):
+        descriptor = descriptor_for_model(QueryPendingNcPldmRequestResponse)
+        empty_response = QueryPendingNcPldmRequestResponse(
+            package_id=PackageId(1),
+            channel_id=ChannelId(2),
+            instance_id=InstanceId(42),
+            response_result=ResponseResult(code=0, reason=0),
+            opaque_body=b"",
+        )
+        non_empty_response = QueryPendingNcPldmRequestResponse(
+            package_id=PackageId(1),
+            channel_id=ChannelId(2),
+            instance_id=InstanceId(42),
+            response_result=ResponseResult(code=0, reason=0),
+            opaque_body=bytes.fromhex("8001020300cafeba"),
+        )
+
+        self.assertEqual(descriptor.name, "Query Pending NC PLDM Request")
+        self.assertEqual(descriptor.cli_name, "query-pending-nc-pldm-request-response")
+        self.assertEqual(descriptor.encode_body(empty_response).hex(), "00000000")
+        self.assertEqual(
+            descriptor.decode_body(
+                empty_response.package_id,
+                empty_response.channel_id,
+                empty_response.instance_id,
+                descriptor.encode_body(empty_response),
+            ),
+            empty_response,
+        )
+        self.assertEqual(descriptor.encode_body(non_empty_response).hex(), "000000008001020300cafeba")
+        self.assertEqual(
+            descriptor.decode_body(
+                non_empty_response.package_id,
+                non_empty_response.channel_id,
+                non_empty_response.instance_id,
+                descriptor.encode_body(non_empty_response),
+            ),
+            non_empty_response,
+        )
+
+    def test_send_nc_pldm_reply_command_descriptor_preserves_opaque_standard_body(self):
+        descriptor = descriptor_for_model(SendNcPldmReplyCommand)
+        command = SendNcPldmReplyCommand(
+            package_id=PackageId(1),
+            channel_id=ChannelId(2),
+            instance_id=InstanceId(42),
+            opaque_body=bytes.fromhex("8001020300cafeba"),
+        )
+
+        self.assertEqual(descriptor.name, "Send NC PLDM Reply")
+        self.assertEqual(descriptor.cli_name, "send-nc-pldm-reply")
+        self.assertEqual(tuple(parameter.option for parameter in descriptor.encode_parameters), ("--opaque-body",))
+        self.assertEqual(descriptor.encode_body(command).hex(), "8001020300cafeba")
+        self.assertEqual(
+            descriptor.decode_body(command.package_id, command.channel_id, command.instance_id, descriptor.encode_body(command)),
+            command,
+        )
+        self.assertEqual(descriptor.to_json(command)["opaque_body_hex"], "8001020300cafeba")
+
+    def test_send_nc_pldm_reply_response_descriptor_owns_reserved_flag_validation(self):
+        descriptor = descriptor_for_model(SendNcPldmReplyResponse)
+        response = SendNcPldmReplyResponse(
+            package_id=PackageId(1),
+            channel_id=ChannelId(2),
+            instance_id=InstanceId(42),
+            response_result=ResponseResult(code=0, reason=0),
+            pending_request=1,
+        )
+
+        self.assertEqual(descriptor.name, "Send NC PLDM Reply")
+        self.assertEqual(descriptor.cli_name, "send-nc-pldm-reply-response")
+        self.assertEqual(descriptor.body_length, 8)
+        self.assertEqual(
+            tuple((field.name, field.width, field.reserved) for field in descriptor.body_fields),
+            (("response_code", 2, False), ("reason_code", 2, False), ("reserved", 3, True), ("pending_request", 1, False)),
+        )
+        self.assertEqual(
+            tuple(parameter.option for parameter in descriptor.encode_parameters),
+            ("--response-code", "--reason-code", "--pending-request"),
+        )
+        self.assertEqual(descriptor.encode_body(response).hex(), "0000000000000001")
+        self.assertEqual(
+            descriptor.decode_body(response.package_id, response.channel_id, response.instance_id, descriptor.encode_body(response)),
+            response,
+        )
+        self.assertEqual(descriptor.to_json(response)["pending_request"], 1)
+        self.assertIn("Pending Request: 1", descriptor.human_body_lines(response))
+
+        with self.assertRaises(ValidationError):
+            descriptor.decode_body(response.package_id, response.channel_id, response.instance_id, b"\x00\x00\x00\x00\x00\x00\x00\x81")
+
+        diagnostics = []
+        decoded = descriptor.decode_body(
+            response.package_id,
+            response.channel_id,
+            response.instance_id,
+            b"\x00\x00\x00\x00\x00\x00\x00\x81",
+            strict=False,
+            diagnostics=diagnostics,
+        )
+        self.assertEqual(decoded, response)
+        self.assertEqual(diagnostics, ["reserved response fields"])
 
 def _get_version_id_response():
     return GetVersionIdResponse(
