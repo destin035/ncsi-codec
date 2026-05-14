@@ -56,6 +56,10 @@ _Avoid_: introductory tutorial, implementation status report, conformance matrix
 The NC-SI protocol bytes carried after an Ethernet header with EtherType `0x88F8`.
 _Avoid_: Ethernet frame, raw packet
 
+**Payload Descriptor**:
+A project-owned description of one **NC-SI Payload** shape, including its wire identity, modeled value, field layout, and presentation metadata.
+_Avoid_: parser table, message registry, command schema
+
 **Ethernet Frame**:
 A layer-2 frame that may carry exactly one **NC-SI Payload**.
 _Avoid_: NC-SI payload
@@ -171,6 +175,7 @@ _Avoid_: sequence number, transaction id
 - The **NC-SI Protocol Reference** is organized by implementer reading path rather than by **Target Specification** chapter order or source-code module order.
 - The **NC-SI Protocol Reference** cites the **Target Specification** at the top level rather than carrying per-section or per-table specification references.
 - The **NC-SI Protocol Reference** covers the **Complete Standard Control Command Set** and all standard **Asynchronous Event Notification** semantics from the **Target Specification**, with **NC-SI Codec** support status separated from protocol facts.
+- Each strongly modeled **NC-SI Payload** may have a **Payload Descriptor** used by both the **NC-SI Codec** and **Codec CLI** to keep protocol behavior and presentation metadata equivalent.
 - A decoded **NC-SI Payload** is a **Control Command**, **Control Response**, or **Asynchronous Event Notification**.
 - A payload kind can be recognized even when its body is represented as a **Raw Body**.
 - The **Bring-up Command Set** includes `Clear Initial State`, `Select Package`, `Deselect Package`, `Enable Channel`, `Disable Channel`, `Reset Channel`, `Get Version ID`, `Get Capabilities`, `Get Parameters`, `Get Controller Packet Statistics`, `Get NC-SI Statistics`, `Set Link`, `Get Link Status`, `Disable Channel Network TX`, `Enable Channel Network TX`, and `AEN Enable`.
