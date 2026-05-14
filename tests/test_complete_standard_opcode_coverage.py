@@ -113,6 +113,19 @@ class CompleteStandardOpcodeCoverageTests(unittest.TestCase):
             with self.subTest(model=type(payload).__name__):
                 self.assertIsNotNone(descriptor_for_model_or_none(type(payload)))
 
+    def test_migrated_ordinary_payloads_use_payload_fields(self):
+        expected = (
+            EnableVlanCommand,
+            ConfigurationRequiredAen,
+            GetLinkStatusResponse,
+            GetMcMacAddressResponse,
+            GetPackageStatusResponse,
+        )
+
+        for model in expected:
+            with self.subTest(model=model.__name__):
+                self.assertTrue(descriptor_for_model(model).payload_fields)
+
     def test_unknown_future_payloads_still_decode_as_raw_body_when_wire_valid(self):
         examples = (
             RawPayload(

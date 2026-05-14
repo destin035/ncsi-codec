@@ -1,6 +1,6 @@
 # Migrate Ordinary Payload Descriptors To Payload Fields
 
-Status: ready-for-agent
+Status: ready-for-human
 Category: architecture
 
 ## What to build
@@ -9,11 +9,11 @@ Migrate ordinary **Payload Descriptors** to **Payload Fields** so most strongly 
 
 ## Acceptance criteria
 
-- [ ] Ordinary fixed-layout **Control Commands** and **Control Responses** use **Payload Fields** rather than payload-specific encode/decode/render functions.
-- [ ] Ordinary **Asynchronous Event Notifications** use **Payload Fields** where their body shape fits the field model.
-- [ ] Custom descriptor Implementation remains only for documented non-ordinary payload shapes.
-- [ ] Coverage tests prove every strongly modeled payload still has a descriptor and still crosses the descriptor seam.
-- [ ] Obsolete tests that only protect old shallow helper functions are removed or rewritten through public codec, CLI, or descriptor behavior.
+- [x] Ordinary fixed-layout **Control Commands** and **Control Responses** use **Payload Fields** rather than payload-specific encode/decode/render functions.
+- [x] Ordinary **Asynchronous Event Notifications** use **Payload Fields** where their body shape fits the field model.
+- [x] Custom descriptor Implementation remains only for documented non-ordinary payload shapes.
+- [x] Coverage tests prove every strongly modeled payload still has a descriptor and still crosses the descriptor seam.
+- [x] Obsolete tests that only protect old shallow helper functions are removed or rewritten through public codec, CLI, or descriptor behavior.
 
 ## Blocked by
 
