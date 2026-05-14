@@ -326,7 +326,7 @@ def _standard_response_examples():
         (0xD2, GetPackageUuidResponse(*ids, result, uuid=b"\x00\x11\x22\x33\x44\x55\x66\x77\x88\x99\xaa\xbb\xcc\xdd\xee\xff")),
         (0xD6, QueryPendingNcPldmRequestResponse(*ids, result, opaque_body=b"")),
         (0xD7, SendNcPldmReplyResponse(*ids, result, pending_request=1)),
-        (0xD8, GetMcMacAddressResponse(*ids, result, mac_addresses=(b"\x0a\x0b\x0c\x0d\x0e\x0f", b"\x1a\x1b\x1c\x1d\x1e\x1f"))),
+        (0xD8, GetMcMacAddressResponse(*ids, mac_addresses=(b"\x0a\x0b\x0c\x0d\x0e\x0f", b"\x1a\x1b\x1c\x1d\x1e\x1f"))),
     )
 
 

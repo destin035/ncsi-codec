@@ -703,12 +703,8 @@ class GetMcMacAddressResponse:
     package_id: PackageId
     channel_id: ChannelId
     instance_id: InstanceId
-    response_result: ResponseResult
     mac_addresses: Tuple[bytes, ...]
-
-    @property
-    def address_count(self):
-        return len(self.mac_addresses)
+    response_result: ResponseResult = field(default=ResponseResult(0, 0), compare=False)
 
 
 @dataclass(frozen=True)

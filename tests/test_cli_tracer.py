@@ -596,10 +596,6 @@ class CliTracerTests(unittest.TestCase):
             "2",
             "--instance-id",
             "42",
-            "--response-code",
-            "0",
-            "--reason-code",
-            "0",
             "--mac-address",
             "0a:0b:0c:0d:0e:0f",
             "--mac-address",
@@ -1446,7 +1442,6 @@ class CliTracerTests(unittest.TestCase):
         self.assertEqual(decoded["kind"], "control_response")
         self.assertEqual(decoded["name"], "Get MC MAC Address")
         self.assertEqual(decoded["response_result"], {"code": 0, "reason": 0})
-        self.assertEqual(decoded["address_count"], 2)
         self.assertEqual(decoded["mac_addresses_hex"], ["0a0b0c0d0e0f", "1a1b1c1d1e1f"])
         self.assertTrue(decoded["wire_checksum"]["valid"])
 
@@ -1460,7 +1455,6 @@ class CliTracerTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("Control Response: Get MC MAC Address", result.stdout)
-        self.assertIn("Address Count: 2", result.stdout)
         self.assertIn("MAC Addresses: 0a0b0c0d0e0f, 1a1b1c1d1e1f", result.stdout)
         self.assertIn("Wire Checksum: 0xfffead21 (valid)", result.stdout)
 

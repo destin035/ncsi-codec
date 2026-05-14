@@ -862,7 +862,7 @@ class PayloadDescriptorTests(unittest.TestCase):
         )
         self.assertEqual(
             tuple(parameter.option for parameter in descriptor.encode_parameters),
-            ("--response-code", "--reason-code", "--mac-address"),
+            ("--mac-address",),
         )
         self.assertEqual(
             descriptor.encode_body(response).hex(),
@@ -887,8 +887,74 @@ class PayloadDescriptorTests(unittest.TestCase):
         )
 
         self.assertEqual(diagnostics, ["list count fields do not match body length"])
-        self.assertEqual(decoded.address_count, 1)
         self.assertEqual(decoded.mac_addresses, (b"\x0a\x0b\x0c\x0d\x0e\x0f",))
+
+    def test_payload_field_count_tracer_does_not_expose_derivable_count_field(self):
+        response = GetMcMacAddressResponse(
+            package_id=PackageId(1),
+            channel_id=ChannelId(2),
+            instance_id=InstanceId(42),
+            response_result=ResponseResult(code=0, reason=0),
+            mac_addresses=(b"\x0a\x0b\x0c\x0d\x0e\x0f",),
+        )
+
+        self.assertFalse(hasattr(response, "address_count"))
+
+    def test_payload_field_count_tracer_derives_count_and_reserved_fields(self):
+        response = GetMcMacAddressResponse(
+            package_id=PackageId(1),
+            channel_id=ChannelId(2),
+            instance_id=InstanceId(42),
+            response_result=ResponseResult(code=0, reason=0),
+            mac_addresses=(
+                b"\x0a\x0b\x0c\x0d\x0e\x0f",
+                b"\x1a\x1b\x1c\x1d\x1e\x1f",
+            ),
+        )
+
+        encoded = encode_payload(response)
+
+        self.assertEqual(
+            encoded.hex(),
+            "0001002ad82200140000000000000000"
+            "00000000020000000a0b0c0d0e0f1a1b1c1d1e1ffffead21",
+        )
+        self.assertEqual(decode_payload(encoded).payload, response)
+
+    def test_payload_field_count_tracer_validates_reserved_and_count_fields(self):
+        reserved_nonzero = encode_payload(
+            RawPayload(
+                package_id=PackageId(1),
+                channel_id=ChannelId(2),
+                instance_id=InstanceId(42),
+                packet_type=0xD8,
+                name="Get MC MAC Address",
+                response_result=ResponseResult(code=0, reason=0),
+                raw_body=b"\x01\x00\x01\x02\x0a\x0b\x0c\x0d\x0e\x0f",
+            )
+        )
+        count_mismatch = encode_payload(
+            RawPayload(
+                package_id=PackageId(1),
+                channel_id=ChannelId(2),
+                instance_id=InstanceId(42),
+                packet_type=0xD8,
+                name="Get MC MAC Address",
+                response_result=ResponseResult(code=0, reason=0),
+                raw_body=b"\x02\x00\x00\x00\x0a\x0b\x0c\x0d\x0e\x0f",
+            )
+        )
+
+        with self.assertRaises(ValidationError):
+            decode_payload(reserved_nonzero)
+        with self.assertRaises(ValidationError):
+            decode_payload(count_mismatch)
+
+        decoded_reserved = decode_payload(reserved_nonzero, strict=False)
+        decoded_count = decode_payload(count_mismatch, strict=False)
+
+        self.assertEqual(decoded_reserved.diagnostics, ("reserved response fields",))
+        self.assertEqual(decoded_count.diagnostics, ("list count fields do not match body length",))
 
     def test_payload_field_tracer_derives_get_package_status_response_behavior(self):
         descriptor = descriptor_for_model(GetPackageStatusResponse)

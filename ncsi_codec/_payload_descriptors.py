@@ -108,9 +108,15 @@ class PayloadField:
     presentation: str = "decimal"
     label: Optional[str] = None
     value_type: str = "int"
+    repeated: bool = False
+    count_name: Optional[str] = None
+    reserved_after_count: int = 0
+    option_name: Optional[str] = None
 
     @property
     def option(self):
+        if self.option_name is not None:
+            return self.option_name
         return "--" + self.name.replace("_", "-")
 
     @property
@@ -520,9 +526,28 @@ def _encode_payload_field_response_body(descriptor, payload):
     body = pack("!HH", response_result.code, response_result.reason)
     for field in descriptor.payload_fields:
         value = getattr(payload, field.name)
-        _validate_uint(field.name, value, field.width)
-        body += value.to_bytes(field.width, "big")
+        if field.repeated:
+            body += _encode_payload_field_count(field, value)
+            for item in value:
+                body += _encode_payload_field_value(field, item)
+        else:
+            body += _encode_payload_field_value(field, value)
     return body
+
+
+def _encode_payload_field_count(field, values):
+    count = len(values)
+    _validate_uint(field.count_name or field.name + "_count", count, 1)
+    return count.to_bytes(1, "big") + b"\x00" * field.reserved_after_count
+
+
+def _encode_payload_field_value(field, value):
+    if field.value_type == "mac":
+        if len(value) != field.width:
+            raise EncodeError("%s entries must be exactly %d bytes" % (field.name, field.width))
+        return value
+    _validate_uint(field.name, value, field.width)
+    return value.to_bytes(field.width, "big")
 
 
 def _decode_payload_field_response_body(
@@ -537,7 +562,8 @@ def _decode_payload_field_response_body(
 ):
     if len(body) < descriptor.body_length:
         raise ValidationError("%s Control Response payload must be %d bytes" % (descriptor.name, descriptor.body_length))
-    if len(body) != descriptor.body_length:
+    has_repeated_fields = any(field.repeated for field in descriptor.payload_fields)
+    if len(body) != descriptor.body_length and not has_repeated_fields:
         if strict:
             raise ValidationError("%s Control Response payload must be %d bytes" % (descriptor.name, descriptor.body_length))
         if diagnostics is not None:
@@ -551,9 +577,38 @@ def _decode_payload_field_response_body(
         "response_result": ResponseResult(response_code, reason_code),
     }
     for field in descriptor.payload_fields:
-        kwargs[field.name] = int.from_bytes(body[offset : offset + field.width], "big")
-        offset += field.width
+        if field.repeated:
+            count = body[offset]
+            offset += 1
+            if body[offset : offset + field.reserved_after_count] != b"\x00" * field.reserved_after_count:
+                if strict:
+                    raise ValidationError("%s Control Response reserved fields must be zero" % descriptor.name)
+                if diagnostics is not None:
+                    diagnostics.append("reserved response fields")
+            offset += field.reserved_after_count
+            expected_length = offset + count * field.width
+            if len(body) != expected_length:
+                if strict:
+                    raise ValidationError("%s Control Response payload length does not match list counts" % descriptor.name)
+                if diagnostics is not None:
+                    diagnostics.append("list count fields do not match body length")
+            list_bytes = body[offset:expected_length]
+            kwargs[field.name] = tuple(
+                _decode_payload_field_value(field, list_bytes[index : index + field.width])
+                for index in range(0, len(list_bytes), field.width)
+                if len(list_bytes[index : index + field.width]) == field.width
+            )
+            offset = expected_length
+        else:
+            kwargs[field.name] = _decode_payload_field_value(field, body[offset : offset + field.width])
+            offset += field.width
     return descriptor.model(**kwargs)
+
+
+def _decode_payload_field_value(field, value):
+    if field.value_type == "mac":
+        return value
+    return int.from_bytes(value, "big")
 
 
 def _encode_get_package_uuid_response_body(_descriptor, payload):
@@ -1418,7 +1473,9 @@ def _payload_field_response_to_json(descriptor, payload):
     result = _simple_response_to_json(descriptor, payload)
     for field in descriptor.payload_fields:
         value = getattr(payload, field.name)
-        if field.presentation == "bytes_hex":
+        if field.repeated and field.presentation == "bytes_hex":
+            result[field.name + "_hex"] = [item.hex() for item in value]
+        elif field.presentation == "bytes_hex":
             result[field.name + "_hex"] = value.hex()
         else:
             result[field.name] = value
@@ -1432,7 +1489,9 @@ def _payload_field_response_human_body_lines(descriptor, payload):
     ]
     for field in descriptor.payload_fields:
         value = getattr(payload, field.name)
-        if field.presentation == "hex":
+        if field.repeated and field.presentation == "bytes_hex":
+            lines.append("%s: %s" % (field.human_label, _format_hex_list(value)))
+        elif field.presentation == "hex":
             lines.append("%s: 0x%s" % (field.human_label, value.to_bytes(field.width, "big").hex()))
         elif field.presentation == "bytes_hex":
             lines.append("%s: %s" % (field.human_label, value.hex()))
@@ -1930,15 +1989,32 @@ def _payload_field_response_descriptor(model, packet_type, name, cli_name, paylo
         body_fields=(
             BodyField("response_code", 2),
             BodyField("reason_code", 2),
-            *tuple(BodyField(field.name, field.width, label=field.human_label) for field in payload_fields),
+            *tuple(
+                body_field
+                for field in payload_fields
+                for body_field in _body_fields_for_payload_field(field)
+            ),
         ),
-        encode_parameters=tuple(EncodeParameter(field.option, field.name, value_type=field.value_type) for field in payload_fields),
+        encode_parameters=tuple(
+            EncodeParameter(field.option, field.name, value_type=field.value_type, repeated=field.repeated)
+            for field in payload_fields
+        ),
         _encode_body=_encode_payload_field_response_body,
         _decode_body=_decode_payload_field_response_body,
         _to_json=_payload_field_response_to_json,
         _human_body_lines=_payload_field_response_human_body_lines,
         payload_fields=tuple(payload_fields),
     )
+
+
+def _body_fields_for_payload_field(field):
+    if not field.repeated:
+        return (BodyField(field.name, field.width, label=field.human_label),)
+    fields = [BodyField(field.count_name or field.name + "_count", 1)]
+    if field.reserved_after_count:
+        fields.append(BodyField("reserved", field.reserved_after_count, reserved=True))
+    fields.append(BodyField(field.name, field.width, label=field.human_label, repeated=True))
+    return tuple(fields)
 
 
 GET_PARAMETERS_RESPONSE_DESCRIPTOR = PayloadDescriptor(
@@ -1987,28 +2063,24 @@ GET_PARAMETERS_RESPONSE_DESCRIPTOR = PayloadDescriptor(
 )
 
 
-GET_MC_MAC_ADDRESS_RESPONSE_DESCRIPTOR = PayloadDescriptor(
-    model=GetMcMacAddressResponse,
-    packet_type=PacketType.GET_MC_MAC_ADDRESS_RESPONSE,
-    kind="control_response",
-    name="Get MC MAC Address",
-    cli_name="get-mc-mac-address-response",
-    body_fields=(
-        BodyField("response_code", 2),
-        BodyField("reason_code", 2),
-        BodyField("address_count", 1),
-        BodyField("reserved", 3, reserved=True),
-        BodyField("mac_addresses", 6, repeated=True),
+GET_MC_MAC_ADDRESS_RESPONSE_DESCRIPTOR = _payload_field_response_descriptor(
+    GetMcMacAddressResponse,
+    PacketType.GET_MC_MAC_ADDRESS_RESPONSE,
+    "Get MC MAC Address",
+    "get-mc-mac-address-response",
+    (
+        PayloadField(
+            "mac_addresses",
+            6,
+            presentation="bytes_hex",
+            label="MAC Addresses",
+            value_type="mac",
+            repeated=True,
+            count_name="address_count",
+            reserved_after_count=3,
+            option_name="--mac-address",
+        ),
     ),
-    encode_parameters=(
-        EncodeParameter("--response-code", "response_code"),
-        EncodeParameter("--reason-code", "reason_code"),
-        EncodeParameter("--mac-address", "mac_addresses", value_type="mac", repeated=True),
-    ),
-    _encode_body=_encode_get_mc_mac_address_response_body,
-    _decode_body=_decode_get_mc_mac_address_response_body,
-    _to_json=_get_mc_mac_address_response_to_json,
-    _human_body_lines=_get_mc_mac_address_response_human_body_lines,
 )
 
 

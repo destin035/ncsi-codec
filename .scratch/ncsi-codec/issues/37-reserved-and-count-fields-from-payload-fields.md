@@ -1,6 +1,6 @@
 # Reserved And Count Fields From Payload Fields
 
-Status: ready-for-agent
+Status: ready-for-human
 Category: architecture
 
 ## What to build
@@ -9,10 +9,10 @@ Derive reserved-field and count-field behavior from **Payload Fields** so public
 
 ## Acceptance criteria
 
-- [ ] Migrated payloads do not expose reserved fields in their public model shape.
-- [ ] Migrated variable-list responses derive count fields from the corresponding model lists during encoding.
-- [ ] Decoding validates reserved fields and count/list consistency in strict and lenient modes through descriptor-owned behavior.
-- [ ] Tests cover at least one reserved-field payload and one count-field payload through public codec or CLI entry points.
+- [x] Migrated payloads do not expose reserved fields in their public model shape.
+- [x] Migrated variable-list responses derive count fields from the corresponding model lists during encoding.
+- [x] Decoding validates reserved fields and count/list consistency in strict and lenient modes through descriptor-owned behavior.
+- [x] Tests cover at least one reserved-field payload and one count-field payload through public codec or CLI entry points.
 
 ## Blocked by
 
