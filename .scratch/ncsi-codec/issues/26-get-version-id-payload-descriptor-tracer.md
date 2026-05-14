@@ -1,6 +1,6 @@
 # Get Version ID Payload Descriptor Tracer
 
-Status: ready-for-agent
+Status: ready-for-human
 Category: architecture
 
 ## What to build
@@ -9,12 +9,12 @@ Introduce the first package-internal **Payload Descriptor** path for Get Version
 
 ## Acceptance criteria
 
-- [ ] Get Version ID command and response encode/decode through **Payload Descriptor** body behavior while codec core still owns header, padding, **Wire Checksum**, **Package**, **Channel**, and **Instance ID** handling.
-- [ ] The **Codec CLI** uses descriptor metadata for Get Version ID command/response names, encode parameter handling, **JSON Decode Output**, and **Human-readable Decode Output**.
-- [ ] Descriptor tests cover the Get Version ID wire field order, field widths, reserved field ownership, and body length expectations.
-- [ ] Codec tests still cover strict and lenient decode behavior for Get Version ID through the public codec entry points.
-- [ ] CLI tests verify the descriptor-driven command encode path and both decode renderings.
-- [ ] Coverage tests can observe that Get Version ID command and response have descriptors.
+- [x] Get Version ID command and response encode/decode through **Payload Descriptor** body behavior while codec core still owns header, padding, **Wire Checksum**, **Package**, **Channel**, and **Instance ID** handling.
+- [x] The **Codec CLI** uses descriptor metadata for Get Version ID command/response names, encode parameter handling, **JSON Decode Output**, and **Human-readable Decode Output**.
+- [x] Descriptor tests cover the Get Version ID wire field order, field widths, reserved field ownership, and body length expectations.
+- [x] Codec tests still cover strict and lenient decode behavior for Get Version ID through the public codec entry points.
+- [x] CLI tests verify the descriptor-driven command encode path and both decode renderings.
+- [x] Coverage tests can observe that Get Version ID command and response have descriptors.
 
 ## Blocked by
 

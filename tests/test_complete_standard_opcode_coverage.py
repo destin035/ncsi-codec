@@ -1,6 +1,7 @@
 import unittest
 
 from ncsi_codec import ChannelId, InstanceId, PackageId, decode_payload, encode_payload
+from ncsi_codec._payload_descriptors import descriptor_for_model
 from ncsi_codec.models import (
     AenEnableCommand,
     AenEnableResponse,
@@ -133,6 +134,10 @@ class CompleteStandardOpcodeCoverageTests(unittest.TestCase):
 
                 self.assertEqual(decoded.payload, payload)
                 self.assertIsInstance(decoded.payload, RawPayload)
+
+    def test_get_version_id_command_and_response_have_payload_descriptors(self):
+        self.assertEqual(descriptor_for_model(GetVersionIdCommand).name, "Get Version ID")
+        self.assertEqual(descriptor_for_model(GetVersionIdResponse).name, "Get Version ID")
 
 
 def _standard_command_examples():

@@ -1,5 +1,6 @@
 from struct import pack, unpack
 
+from ._payload_descriptors import descriptor_for_model, descriptor_for_packet_type
 from .errors import DecodeError, EncodeError, ValidationError
 from .models import (
     AenEnableCommand,
@@ -183,7 +184,7 @@ def encode_payload(payload, *, checksum_override=None):
     if isinstance(payload, GetPackageStatusCommand):
         return _encode_empty_command(payload, PacketType.GET_PACKAGE_STATUS_COMMAND, checksum_override)
     if isinstance(payload, GetVersionIdCommand):
-        return _encode_get_version_id_command(payload, checksum_override)
+        return _encode_descriptor_payload(payload, checksum_override)
     if isinstance(payload, GetCapabilitiesCommand):
         return _encode_empty_command(payload, PacketType.GET_CAPABILITIES_COMMAND, checksum_override)
     if isinstance(payload, GetParametersCommand):
@@ -263,7 +264,7 @@ def encode_payload(payload, *, checksum_override=None):
     if isinstance(payload, GetPackageStatusResponse):
         return _encode_get_package_status_response(payload, checksum_override)
     if isinstance(payload, GetVersionIdResponse):
-        return _encode_get_version_id_response(payload, checksum_override)
+        return _encode_descriptor_payload(payload, checksum_override)
     if isinstance(payload, GetCapabilitiesResponse):
         return _encode_get_capabilities_response(payload, checksum_override)
     if isinstance(payload, GetParametersResponse):
@@ -519,9 +520,14 @@ def decode_payload(data, *, strict=True):
             raise ValidationError("Get Package Status Control Command payload must be empty")
         payload = GetPackageStatusCommand(package_id, channel_id, instance_id)
     elif packet_type == PacketType.GET_VERSION_ID_COMMAND:
-        if payload_length != 0:
-            raise ValidationError("Get Version ID Control Command payload must be empty")
-        payload = GetVersionIdCommand(package_id, channel_id, instance_id)
+        payload = descriptor_for_packet_type(packet_type).decode_body(
+            package_id,
+            channel_id,
+            instance_id,
+            payload_bytes,
+            strict=strict,
+            diagnostics=diagnostics,
+        )
     elif packet_type == PacketType.GET_CAPABILITIES_COMMAND:
         if payload_length != 0:
             raise ValidationError("Get Capabilities Control Command payload must be empty")
@@ -770,8 +776,13 @@ def decode_payload(data, *, strict=True):
         payload = _decode_get_package_status_response(package_id, channel_id, instance_id, payload_bytes)
     elif packet_type == PacketType.GET_VERSION_ID_RESPONSE:
         try:
-            payload = _decode_get_version_id_response(
-                package_id, channel_id, instance_id, payload_bytes
+            payload = descriptor_for_packet_type(packet_type).decode_body(
+                package_id,
+                channel_id,
+                instance_id,
+                payload_bytes,
+                strict=strict,
+                diagnostics=diagnostics,
             )
         except ValidationError:
             if strict:
@@ -782,7 +793,7 @@ def decode_payload(data, *, strict=True):
                 channel_id=channel_id,
                 instance_id=instance_id,
                 packet_type=packet_type,
-                name="Get Version ID",
+                name=descriptor_for_packet_type(packet_type).name,
                 raw_body=payload_bytes,
             )
     elif packet_type == PacketType.GET_CAPABILITIES_RESPONSE:
@@ -887,8 +898,17 @@ def decode_payload(data, *, strict=True):
     )
 
 
-def _encode_get_version_id_command(command, checksum_override):
-    return _encode_empty_command(command, PacketType.GET_VERSION_ID_COMMAND, checksum_override)
+def _encode_descriptor_payload(payload, checksum_override):
+    descriptor = descriptor_for_model(type(payload))
+    body = descriptor.encode_body(payload)
+    header = _build_header(
+        payload.instance_id,
+        descriptor.packet_type,
+        payload.package_id,
+        payload.channel_id,
+        len(body),
+    )
+    return _append_checksum(header, body, checksum_override)
 
 
 def _encode_empty_command(command, packet_type, checksum_override):
@@ -969,37 +989,6 @@ def _encode_set_mac_address_command(command, checksum_override):
         PacketType.SET_MAC_ADDRESS_COMMAND,
         command.package_id,
         command.channel_id,
-        len(body),
-    )
-    return _append_checksum(header, body, checksum_override)
-
-
-def _encode_get_version_id_response(response, checksum_override):
-    firmware_name = response.firmware_name
-    if len(firmware_name) > 12:
-        raise EncodeError("firmware_name must be at most 12 bytes")
-    body = pack(
-        "!HHBBBB3xB12sIHHHHI",
-        response.response_result.code,
-        response.response_result.reason,
-        response.major,
-        response.minor,
-        response.update,
-        response.alpha1,
-        response.alpha2,
-        firmware_name.ljust(12, b"\x00"),
-        response.firmware_version,
-        response.pci_vendor_id,
-        response.pci_device_id,
-        response.pci_subsystem_vendor_id,
-        response.pci_subsystem_id,
-        response.manufacturer_id,
-    )
-    header = _build_header(
-        response.instance_id,
-        PacketType.GET_VERSION_ID_RESPONSE,
-        response.package_id,
-        response.channel_id,
         len(body),
     )
     return _append_checksum(header, body, checksum_override)
@@ -1492,45 +1481,6 @@ def _decode_host_driver_status_change_aen(package_id, channel_id, instance_id, a
         channel_id=channel_id,
         instance_id=instance_id,
         host_driver_status=HostDriverStatusFlags(host_driver_status),
-    )
-
-
-def _decode_get_version_id_response(package_id, channel_id, instance_id, payload_bytes):
-    if len(payload_bytes) != 40:
-        raise ValidationError("Get Version ID Control Response payload must be 40 bytes")
-    (
-        response_code,
-        reason_code,
-        major,
-        minor,
-        update,
-        alpha1,
-        alpha2,
-        firmware_name,
-        firmware_version,
-        pci_vendor_id,
-        pci_device_id,
-        pci_subsystem_vendor_id,
-        pci_subsystem_id,
-        manufacturer_id,
-    ) = unpack("!HHBBBB3xB12sIHHHHI", payload_bytes)
-    return GetVersionIdResponse(
-        package_id=package_id,
-        channel_id=channel_id,
-        instance_id=instance_id,
-        response_result=ResponseResult(response_code, reason_code),
-        major=major,
-        minor=minor,
-        update=update,
-        alpha1=alpha1,
-        alpha2=alpha2,
-        firmware_name=firmware_name.rstrip(b"\x00"),
-        firmware_version=firmware_version,
-        pci_vendor_id=pci_vendor_id,
-        pci_device_id=pci_device_id,
-        pci_subsystem_vendor_id=pci_subsystem_vendor_id,
-        pci_subsystem_id=pci_subsystem_id,
-        manufacturer_id=manufacturer_id,
     )
 
 

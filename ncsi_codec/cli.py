@@ -2,6 +2,7 @@ import argparse
 import json
 import sys
 
+from ._payload_descriptors import descriptor_for_model, descriptors
 from .codec import decode_payload, encode_payload
 from .ethernet import unwrap_ethernet_frame, wrap_ethernet_frame
 from .errors import NcsiCodecError
@@ -53,8 +54,6 @@ from .models import (
     GetPackageUuidResponse,
     GetParametersCommand,
     GetParametersResponse,
-    GetVersionIdCommand,
-    GetVersionIdResponse,
     HostDriverStatusFlags,
     HostNetworkControllerDriverStatusChangeAen,
     IanaEnterpriseNumber,
@@ -240,25 +239,8 @@ def _build_parser():
     set_ncsi_flow_control_response.add_argument("--response-code", type=_parse_int, required=True)
     set_ncsi_flow_control_response.add_argument("--reason-code", type=_parse_int, required=True)
 
-    get_version_id = encode_commands.add_parser("get-version-id")
-    _add_identifiers(get_version_id)
-
-    get_version_id_response = encode_commands.add_parser("get-version-id-response")
-    _add_identifiers(get_version_id_response)
-    get_version_id_response.add_argument("--response-code", type=_parse_int, required=True)
-    get_version_id_response.add_argument("--reason-code", type=_parse_int, required=True)
-    get_version_id_response.add_argument("--major", type=_parse_int, required=True)
-    get_version_id_response.add_argument("--minor", type=_parse_int, required=True)
-    get_version_id_response.add_argument("--update", type=_parse_int, required=True)
-    get_version_id_response.add_argument("--alpha1", type=_parse_int, required=True)
-    get_version_id_response.add_argument("--alpha2", type=_parse_int, required=True)
-    get_version_id_response.add_argument("--firmware-name-hex", required=True)
-    get_version_id_response.add_argument("--firmware-version", type=_parse_int, required=True)
-    get_version_id_response.add_argument("--pci-vendor-id", type=_parse_int, required=True)
-    get_version_id_response.add_argument("--pci-device-id", type=_parse_int, required=True)
-    get_version_id_response.add_argument("--pci-subsystem-vendor-id", type=_parse_int, required=True)
-    get_version_id_response.add_argument("--pci-subsystem-id", type=_parse_int, required=True)
-    get_version_id_response.add_argument("--manufacturer-id", type=_parse_int, required=True)
+    for descriptor in descriptors():
+        _add_descriptor_encode_parser(encode_commands, descriptor)
 
     get_capabilities = encode_commands.add_parser("get-capabilities")
     _add_identifiers(get_capabilities)
@@ -458,6 +440,14 @@ def _add_simple_response_parser(commands, name):
     _add_identifiers(response)
     response.add_argument("--response-code", type=_parse_int, required=True)
     response.add_argument("--reason-code", type=_parse_int, required=True)
+
+
+def _add_descriptor_encode_parser(commands, descriptor):
+    command = commands.add_parser(descriptor.cli_name)
+    _add_identifiers(command)
+    for parameter in descriptor.encode_parameters:
+        value_type = _parse_hex if parameter.value_type == "hex" else _parse_int
+        command.add_argument(parameter.option, dest=parameter.dest, type=value_type, required=True)
 
 
 def _add_counter_arguments(command, fields):
@@ -682,31 +672,8 @@ def _run_encode(args):
             instance_id=InstanceId(args.instance_id),
             response_result=ResponseResult(args.response_code, args.reason_code),
         )
-    elif args.command == "get-version-id":
-        payload = GetVersionIdCommand(
-            package_id=PackageId(args.package_id),
-            channel_id=ChannelId(args.channel_id),
-            instance_id=InstanceId(args.instance_id),
-        )
-    elif args.command == "get-version-id-response":
-        payload = GetVersionIdResponse(
-            package_id=PackageId(args.package_id),
-            channel_id=ChannelId(args.channel_id),
-            instance_id=InstanceId(args.instance_id),
-            response_result=ResponseResult(args.response_code, args.reason_code),
-            major=args.major,
-            minor=args.minor,
-            update=args.update,
-            alpha1=args.alpha1,
-            alpha2=args.alpha2,
-            firmware_name=_parse_hex(args.firmware_name_hex),
-            firmware_version=args.firmware_version,
-            pci_vendor_id=args.pci_vendor_id,
-            pci_device_id=args.pci_device_id,
-            pci_subsystem_vendor_id=args.pci_subsystem_vendor_id,
-            pci_subsystem_id=args.pci_subsystem_id,
-            manufacturer_id=args.manufacturer_id,
-        )
+    elif args.command in _DESCRIPTOR_ENCODE_COMMANDS:
+        payload = _payload_from_descriptor_args(_DESCRIPTOR_ENCODE_COMMANDS[args.command], args)
     elif args.command == "get-capabilities":
         payload = GetCapabilitiesCommand(
             package_id=PackageId(args.package_id),
@@ -964,6 +931,25 @@ def _counter_values(args, fields):
     return {field: getattr(args, field) for field, _label in fields}
 
 
+def _payload_from_descriptor_args(descriptor, args):
+    kwargs = {
+        "package_id": PackageId(args.package_id),
+        "channel_id": ChannelId(args.channel_id),
+        "instance_id": InstanceId(args.instance_id),
+    }
+    body_values = {
+        parameter.dest: getattr(args, parameter.dest)
+        for parameter in descriptor.encode_parameters
+    }
+    if descriptor.kind == "control_response":
+        kwargs["response_result"] = ResponseResult(
+            body_values.pop("response_code"),
+            body_values.pop("reason_code"),
+        )
+    kwargs.update(body_values)
+    return descriptor.model(**kwargs)
+
+
 def _run_decode(args):
     payload = decode_payload(_read_decode_input(args), strict=not args.lenient)
     if args.json:
@@ -1063,8 +1049,8 @@ def _decoded_to_json_dict(decoded):
         "diagnostics": list(decoded.diagnostics),
         "trailing_bytes_hex": decoded.trailing_bytes.hex(),
     }
-    if isinstance(payload, GetVersionIdCommand):
-        result.update({"kind": "control_command", "name": "Get Version ID"})
+    if isinstance(payload, _DESCRIPTOR_MODELS):
+        result.update(descriptor_for_model(type(payload)).to_json(payload))
     elif isinstance(payload, GetCapabilitiesCommand):
         result.update({"kind": "control_command", "name": "Get Capabilities"})
     elif isinstance(payload, GetParametersCommand):
@@ -1156,31 +1142,6 @@ def _decoded_to_json_dict(decoded):
             result["hardware_arbitration"] = payload.hardware_arbitration
         elif isinstance(payload, DisableChannelCommand):
             result["allow_link_down"] = payload.allow_link_down
-    elif isinstance(payload, GetVersionIdResponse):
-        result.update(
-            {
-                "kind": "control_response",
-                "name": "Get Version ID",
-                "response_result": {
-                    "code": payload.response_result.code,
-                    "reason": payload.response_result.reason,
-                },
-                "version": {
-                    "major": payload.major,
-                    "minor": payload.minor,
-                    "update": payload.update,
-                    "alpha1": payload.alpha1,
-                    "alpha2": payload.alpha2,
-                },
-                "firmware_name_hex": payload.firmware_name.hex(),
-                "firmware_version": payload.firmware_version,
-                "pci_vendor_id": payload.pci_vendor_id,
-                "pci_device_id": payload.pci_device_id,
-                "pci_subsystem_vendor_id": payload.pci_subsystem_vendor_id,
-                "pci_subsystem_id": payload.pci_subsystem_id,
-                "manufacturer_id": payload.manufacturer_id,
-            }
-        )
     elif isinstance(payload, GetCapabilitiesResponse):
         result.update(
             {
@@ -1441,8 +1402,8 @@ def _decoded_to_json_dict(decoded):
 def _decoded_to_human_text(decoded):
     payload = decoded.payload
     lines = []
-    if isinstance(payload, GetVersionIdCommand):
-        lines.append("Control Command: Get Version ID")
+    if isinstance(payload, _DESCRIPTOR_MODELS):
+        lines.append(descriptor_for_model(type(payload)).human_header())
     elif isinstance(payload, GetCapabilitiesCommand):
         lines.append("Control Command: Get Capabilities")
     elif isinstance(payload, GetParametersCommand):
@@ -1493,8 +1454,6 @@ def _decoded_to_human_text(decoded):
         lines.append("Control Command: AEN Enable")
     elif isinstance(payload, _LIFECYCLE_COMMAND_MODELS):
         lines.append("Control Command: %s" % _LIFECYCLE_NAMES[type(payload)])
-    elif isinstance(payload, GetVersionIdResponse):
-        lines.append("Control Response: Get Version ID")
     elif isinstance(payload, GetCapabilitiesResponse):
         lines.append("Control Response: Get Capabilities")
     elif isinstance(payload, GetParametersResponse):
@@ -1549,17 +1508,8 @@ def _decoded_to_human_text(decoded):
             "Raw Payload: %s" % decoded.raw.hex(),
         ]
     )
-    if isinstance(payload, GetVersionIdResponse):
-        lines.extend(
-            [
-                "Response Code: %d" % payload.response_result.code,
-                "Reason Code: %d" % payload.response_result.reason,
-                "Version: %d.%d.%d" % (payload.major, payload.minor, payload.update),
-                "Firmware Name: %s" % payload.firmware_name.decode("ascii", "replace"),
-                "Firmware Version: 0x%08x" % payload.firmware_version,
-                "Manufacturer ID: %d" % payload.manufacturer_id,
-            ]
-        )
+    if isinstance(payload, _DESCRIPTOR_MODELS):
+        lines.extend(descriptor_for_model(type(payload)).human_body_lines(payload))
     elif isinstance(payload, SelectPackageCommand):
         lines.append("Hardware Arbitration: %d" % payload.hardware_arbitration)
     elif isinstance(payload, DisableChannelCommand):
@@ -1943,6 +1893,9 @@ _OPAQUE_STANDARD_BODY_RESPONSE_MODELS = (
     PldmRequestOverNcsiOverRbtResponse,
     QueryPendingNcPldmRequestResponse,
 )
+
+_DESCRIPTOR_ENCODE_COMMANDS = {descriptor.cli_name: descriptor for descriptor in descriptors()}
+_DESCRIPTOR_MODELS = tuple(descriptor.model for descriptor in descriptors())
 
 _CONTROLLER_STATISTICS_FIELDS = (
     ("counter_cleared", "Counter Cleared"),
