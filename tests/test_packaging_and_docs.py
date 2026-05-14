@@ -100,6 +100,44 @@ class PackagingAndDocsTests(unittest.TestCase):
         self.assertIn("no session management", readme)
         self.assertIn("no automatic Instance ID allocation", readme)
 
+    def test_protocol_reference_documents_common_wire_model(self):
+        reference = pathlib.Path("docs/ncsi-protocol-reference.md").read_text(encoding="utf-8")
+        reference_lower = reference.lower()
+
+        self.assertIn("DMTF DSP0222 NC-SI 1.2.0", reference)
+        self.assertIn("normative source", reference)
+        self.assertIn("original implementation-oriented reference", reference)
+        self.assertIn("does not copy DSP0222 prose or tables verbatim", reference)
+        self.assertIn("NC-SI Payload", reference)
+        self.assertIn("Ethernet Frame", reference)
+        self.assertIn("client/session/hardware transport behavior is out of scope", reference_lower)
+        self.assertIn("network byte order", reference)
+        self.assertIn("hexadecimal", reference_lower)
+        self.assertIn("Payload Length", reference)
+        self.assertIn("Payload Body", reference)
+        self.assertIn("Wire Checksum", reference)
+        self.assertIn("ASCII byte-layout diagrams", reference)
+        self.assertIn("style commonly used in RFCs", reference)
+        self.assertIn("+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+", reference)
+        self.assertIn("|     MC ID     |      Rev      |    Reserved   |  Instance ID  |", reference)
+        self.assertIn("|  Packet Type  |    Channel    |        Payload Length         |", reference)
+        self.assertIn("~                         Payload Body                          ~", reference)
+        self.assertIn("|                         Wire Checksum                         |", reference)
+
+    def test_protocol_reference_ascii_layout_blocks_are_aligned(self):
+        reference = pathlib.Path("docs/ncsi-protocol-reference.md").read_text(encoding="utf-8")
+        text_blocks = reference.split("```text\n")[1:]
+
+        self.assertGreaterEqual(len(text_blocks), 3)
+        for block in text_blocks:
+            diagram = block.split("```", 1)[0]
+            layout_lines = [
+                line for line in diagram.splitlines() if line.startswith(("+", "|", "~"))
+            ]
+            line_lengths = {len(line) for line in layout_lines}
+
+            self.assertEqual(line_lengths, {len(layout_lines[0])})
+
 
 if __name__ == "__main__":
     unittest.main()
