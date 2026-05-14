@@ -388,7 +388,7 @@ class PayloadDescriptorTests(unittest.TestCase):
         )
         self.assertEqual(
             tuple(parameter.option for parameter in descriptor.encode_parameters),
-            ("--response-code", "--reason-code", "--link-status", "--other-indications", "--oem-link-status"),
+            ("--link-status", "--other-indications", "--oem-link-status"),
         )
         self.assertEqual(descriptor.encode_body(response).hex(), "00000000800000014000000012345678")
         self.assertEqual(
@@ -400,6 +400,47 @@ class PayloadDescriptorTests(unittest.TestCase):
             {"raw": 0x80000001, "known_flags": ["link_up"], "unknown_mask": 0x80000000},
         )
         self.assertIn("Known Link Status Flags: link_up", descriptor.human_body_lines(response))
+        self.assertEqual(
+            tuple((field.name, field.presentation) for field in descriptor.payload_fields),
+            (
+                ("link_status", "bitfield"),
+                ("other_indications", "hex"),
+                ("oem_link_status", "hex"),
+            ),
+        )
+
+    def test_payload_field_bitfield_presentation_drives_cli_decode_output(self):
+        encoded = _run_cli(
+            "encode",
+            "get-link-status-response",
+            "--package-id",
+            "1",
+            "--channel-id",
+            "2",
+            "--instance-id",
+            "42",
+            "--link-status",
+            "0x80000001",
+            "--other-indications",
+            "0x40000000",
+            "--oem-link-status",
+            "0x12345678",
+        )
+
+        self.assertEqual(encoded.returncode, 0, encoded.stderr)
+        self.assertEqual(
+            encoded.stdout.strip(),
+            "0001002a8a220010000000000000000000000000800000014000000012345678fffe4cf6",
+        )
+
+        decoded_json = _run_cli("decode", "--hex", encoded.stdout.strip(), "--json")
+        self.assertEqual(decoded_json.returncode, 0, decoded_json.stderr)
+        self.assertIn('"link_status": {"known_flags": ["link_up"], "raw": 2147483649, "unknown_mask": 2147483648}', decoded_json.stdout)
+
+        decoded_human = _run_cli("decode", "--hex", encoded.stdout.strip())
+        self.assertEqual(decoded_human.returncode, 0, decoded_human.stderr)
+        self.assertIn("Known Link Status Flags: link_up", decoded_human.stdout)
+        self.assertIn("Unknown Link Status Mask: 0x80000000", decoded_human.stdout)
 
     def test_link_status_change_aen_descriptor_preserves_semantic_bitfield_presentation(self):
         descriptor = descriptor_for_model(LinkStatusChangeAen)

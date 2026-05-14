@@ -304,7 +304,7 @@ def _standard_response_examples():
         (0x87, DisableChannelNetworkTxResponse(*ids, result)),
         (0x88, AenEnableResponse(*ids, result)),
         (0x89, SetLinkResponse(*ids, result)),
-        (0x8A, GetLinkStatusResponse(*ids, result, LinkStatusFlags(0x80000001), 0x40000000, 0x12345678)),
+        (0x8A, GetLinkStatusResponse(*ids, LinkStatusFlags(0x80000001), 0x40000000, 0x12345678)),
         (0x8B, SetVlanFilterResponse(*ids, result)),
         (0x8C, EnableVlanResponse(*ids, result)),
         (0x8D, DisableVlanResponse(*ids, result)),

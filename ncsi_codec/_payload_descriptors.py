@@ -108,6 +108,7 @@ class PayloadField:
     presentation: str = "decimal"
     label: Optional[str] = None
     value_type: str = "int"
+    wrapper: Callable = None
     repeated: bool = False
     count_name: Optional[str] = None
     reserved_after_count: int = 0
@@ -440,17 +441,6 @@ def _decode_set_link_command_body(
     return descriptor.model(package_id, channel_id, instance_id, link_mode, oem_link_mode)
 
 
-def _encode_get_link_status_response_body(_descriptor, payload):
-    return pack(
-        "!HHIII",
-        payload.response_result.code,
-        payload.response_result.reason,
-        payload.link_status.raw,
-        payload.other_indications,
-        payload.oem_link_status,
-    )
-
-
 def _encode_get_capabilities_response_body(_descriptor, payload):
     return pack(
         "!HHIIIIIBBBB2xBB",
@@ -546,6 +536,8 @@ def _encode_payload_field_value(field, value):
         if len(value) != field.width:
             raise EncodeError("%s entries must be exactly %d bytes" % (field.name, field.width))
         return value
+    if field.wrapper is not None:
+        value = value.raw
     _validate_uint(field.name, value, field.width)
     return value.to_bytes(field.width, "big")
 
@@ -608,7 +600,10 @@ def _decode_payload_field_response_body(
 def _decode_payload_field_value(field, value):
     if field.value_type == "mac":
         return value
-    return int.from_bytes(value, "big")
+    decoded = int.from_bytes(value, "big")
+    if field.wrapper is not None:
+        return field.wrapper(decoded)
+    return decoded
 
 
 def _encode_get_package_uuid_response_body(_descriptor, payload):
@@ -1190,37 +1185,6 @@ def _decode_set_vlan_filter_command_body(
     )
 
 
-def _decode_get_link_status_response_body(
-    descriptor,
-    package_id,
-    channel_id,
-    instance_id,
-    body,
-    *,
-    strict=True,
-    diagnostics=None,
-):
-    if len(body) < descriptor.body_length:
-        raise ValidationError("Get Link Status Control Response payload must be 16 bytes")
-    if len(body) != descriptor.body_length:
-        if strict:
-            raise ValidationError("Get Link Status Control Response payload must be 16 bytes")
-        if diagnostics is not None:
-            diagnostics.append("invalid known body length")
-    response_code, reason_code, link_status, other_indications, oem_link_status = unpack(
-        "!HHIII", body[: descriptor.body_length]
-    )
-    return descriptor.model(
-        package_id=package_id,
-        channel_id=channel_id,
-        instance_id=instance_id,
-        response_result=ResponseResult(response_code, reason_code),
-        link_status=LinkStatusFlags(link_status),
-        other_indications=other_indications,
-        oem_link_status=oem_link_status,
-    )
-
-
 def _decode_link_status_change_aen_body(
     descriptor,
     package_id,
@@ -1398,30 +1362,6 @@ def _format_flags(flags):
     return "none"
 
 
-def _get_link_status_response_to_json(descriptor, payload):
-    result = _simple_response_to_json(descriptor, payload)
-    result.update(
-        {
-            "link_status": _bitfield_to_json(payload.link_status),
-            "other_indications": payload.other_indications,
-            "oem_link_status": payload.oem_link_status,
-        }
-    )
-    return result
-
-
-def _get_link_status_response_human_body_lines(_descriptor, payload):
-    return [
-        "Response Code: %d" % payload.response_result.code,
-        "Reason Code: %d" % payload.response_result.reason,
-        "Link Status: 0x%08x" % payload.link_status.raw,
-        "Known Link Status Flags: %s" % _format_flags(payload.link_status.known_flags),
-        "Unknown Link Status Mask: 0x%08x" % payload.link_status.unknown_mask,
-        "Other Indications: 0x%08x" % payload.other_indications,
-        "OEM Link Status: 0x%08x" % payload.oem_link_status,
-    ]
-
-
 def _aen_enable_command_to_json(descriptor, payload):
     result = _command_to_json(descriptor, payload)
     result.update({"mc_id": payload.mc_id, "mode": _bitfield_to_json(payload.mode)})
@@ -1475,6 +1415,8 @@ def _payload_field_response_to_json(descriptor, payload):
         value = getattr(payload, field.name)
         if field.repeated and field.presentation == "bytes_hex":
             result[field.name + "_hex"] = [item.hex() for item in value]
+        elif field.presentation == "bitfield":
+            result[field.name] = _bitfield_to_json(value)
         elif field.presentation == "bytes_hex":
             result[field.name + "_hex"] = value.hex()
         else:
@@ -1491,6 +1433,8 @@ def _payload_field_response_human_body_lines(descriptor, payload):
         value = getattr(payload, field.name)
         if field.repeated and field.presentation == "bytes_hex":
             lines.append("%s: %s" % (field.human_label, _format_hex_list(value)))
+        elif field.presentation == "bitfield":
+            lines.extend(_bitfield_human_body_lines(field.human_label, value))
         elif field.presentation == "hex":
             lines.append("%s: 0x%s" % (field.human_label, value.to_bytes(field.width, "big").hex()))
         elif field.presentation == "bytes_hex":
@@ -1498,6 +1442,14 @@ def _payload_field_response_human_body_lines(descriptor, payload):
         else:
             lines.append("%s: %d" % (field.human_label, value))
     return lines
+
+
+def _bitfield_human_body_lines(label, value):
+    return [
+        "%s: 0x%08x" % (label, value.raw),
+        "Known %s Flags: %s" % (label, _format_flags(value.known_flags)),
+        "Unknown %s Mask: 0x%08x" % (label, value.unknown_mask),
+    ]
 
 
 def _get_package_uuid_response_to_json(descriptor, payload):
@@ -1996,7 +1948,13 @@ def _payload_field_response_descriptor(model, packet_type, name, cli_name, paylo
             ),
         ),
         encode_parameters=tuple(
-            EncodeParameter(field.option, field.name, value_type=field.value_type, repeated=field.repeated)
+            EncodeParameter(
+                field.option,
+                field.name,
+                value_type=field.value_type,
+                wrapper=field.wrapper,
+                repeated=field.repeated,
+            )
             for field in payload_fields
         ),
         _encode_body=_encode_payload_field_response_body,
@@ -2395,30 +2353,16 @@ SET_LINK_COMMAND_DESCRIPTOR = PayloadDescriptor(
 )
 
 
-GET_LINK_STATUS_RESPONSE_DESCRIPTOR = PayloadDescriptor(
-    model=GetLinkStatusResponse,
-    packet_type=PacketType.GET_LINK_STATUS_RESPONSE,
-    kind="control_response",
-    name="Get Link Status",
-    cli_name="get-link-status-response",
-    body_fields=(
-        BodyField("response_code", 2),
-        BodyField("reason_code", 2),
-        BodyField("link_status", 4),
-        BodyField("other_indications", 4),
-        BodyField("oem_link_status", 4),
+GET_LINK_STATUS_RESPONSE_DESCRIPTOR = _payload_field_response_descriptor(
+    GetLinkStatusResponse,
+    PacketType.GET_LINK_STATUS_RESPONSE,
+    "Get Link Status",
+    "get-link-status-response",
+    (
+        PayloadField("link_status", 4, presentation="bitfield", label="Link Status", wrapper=LinkStatusFlags),
+        PayloadField("other_indications", 4, presentation="hex", label="Other Indications"),
+        PayloadField("oem_link_status", 4, presentation="hex", label="OEM Link Status"),
     ),
-    encode_parameters=(
-        EncodeParameter("--response-code", "response_code"),
-        EncodeParameter("--reason-code", "reason_code"),
-        EncodeParameter("--link-status", "link_status", wrapper=LinkStatusFlags),
-        EncodeParameter("--other-indications", "other_indications"),
-        EncodeParameter("--oem-link-status", "oem_link_status"),
-    ),
-    _encode_body=_encode_get_link_status_response_body,
-    _decode_body=_decode_get_link_status_response_body,
-    _to_json=_get_link_status_response_to_json,
-    _human_body_lines=_get_link_status_response_human_body_lines,
 )
 
 

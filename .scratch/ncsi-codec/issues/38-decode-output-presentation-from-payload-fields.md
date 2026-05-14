@@ -1,6 +1,6 @@
 # Decode Output Presentation From Payload Fields
 
-Status: ready-for-agent
+Status: ready-for-human
 Category: architecture
 
 ## What to build
@@ -9,10 +9,10 @@ Generate default **JSON Decode Output** and **Human-readable Decode Output** fro
 
 ## Acceptance criteria
 
-- [ ] Migrated payloads render JSON decode fields from **Payload Field** behavior without a payload-specific JSON function for ordinary fields.
-- [ ] Migrated payloads render human-readable decode lines from **Payload Field** behavior without a payload-specific human rendering function for ordinary fields.
-- [ ] Special presentation needs, including at least one semantic bitfield or byte-string field, can be expressed as field-level overrides.
-- [ ] CLI decode tests verify generated JSON and human-readable output for migrated payloads.
+- [x] Migrated payloads render JSON decode fields from **Payload Field** behavior without a payload-specific JSON function for ordinary fields.
+- [x] Migrated payloads render human-readable decode lines from **Payload Field** behavior without a payload-specific human rendering function for ordinary fields.
+- [x] Special presentation needs, including at least one semantic bitfield or byte-string field, can be expressed as field-level overrides.
+- [x] CLI decode tests verify generated JSON and human-readable output for migrated payloads.
 
 ## Blocked by
 

@@ -498,10 +498,10 @@ class GetLinkStatusResponse:
     package_id: PackageId
     channel_id: ChannelId
     instance_id: InstanceId
-    response_result: ResponseResult
     link_status: LinkStatusFlags
     other_indications: int
     oem_link_status: int
+    response_result: ResponseResult = field(default=ResponseResult(0, 0), compare=False)
 
 
 @dataclass(frozen=True)

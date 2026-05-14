@@ -105,10 +105,6 @@ class CliTracerTests(unittest.TestCase):
             (
                 (
                     "get-link-status-response",
-                    "--response-code",
-                    "0",
-                    "--reason-code",
-                    "0",
                     "--link-status",
                     "0x80000001",
                     "--other-indications",
