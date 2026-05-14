@@ -135,6 +135,33 @@ class CliTracerTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(result.stdout.strip(), expected_hex)
 
+    def test_cli_encodes_statistics_commands_as_normalized_hex(self):
+        examples = [
+            (
+                "get-controller-packet-statistics",
+                "0001002a182200000000000000000000ffffe7b3",
+            ),
+            (
+                "get-ncsi-statistics",
+                "0001002a192200000000000000000000ffffe6b3",
+            ),
+        ]
+        for command, expected_hex in examples:
+            with self.subTest(command=command):
+                result = self.run_cli(
+                    "encode",
+                    command,
+                    "--package-id",
+                    "1",
+                    "--channel-id",
+                    "2",
+                    "--instance-id",
+                    "42",
+                )
+
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stdout.strip(), expected_hex)
+
     def test_cli_encodes_get_capabilities_command_as_normalized_hex(self):
         result = self.run_cli(
             "encode",
@@ -372,6 +399,49 @@ class CliTracerTests(unittest.TestCase):
         self.assertIn("Known Link Status Flags: link_up", result.stdout)
         self.assertIn("Unknown Link Status Mask: 0x80000000", result.stdout)
         self.assertIn("Wire Checksum: 0xfffe4cf6 (valid)", result.stdout)
+
+    def test_cli_decodes_get_ncsi_statistics_response_as_json(self):
+        result = self.run_cli(
+            "decode",
+            "--hex",
+            "0001002a992200200000000000000000"
+            "0000000000000001000000020000000300000004"
+            "000000050000000600000007ffff6677",
+            "--json",
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        decoded = json.loads(result.stdout)
+        self.assertEqual(decoded["kind"], "control_response")
+        self.assertEqual(decoded["name"], "Get NC-SI Statistics")
+        self.assertEqual(decoded["response_result"], {"code": 0, "reason": 0})
+        self.assertEqual(decoded["rx_commands"], 1)
+        self.assertEqual(decoded["dropped_commands"], 2)
+        self.assertEqual(decoded["tx_aen_packets"], 7)
+        self.assertTrue(decoded["wire_checksum"]["valid"])
+
+    def test_cli_decodes_get_controller_packet_statistics_response_as_human_readable_output(self):
+        result = self.run_cli(
+            "decode",
+            "--hex",
+            "0001002a982200cc0000000000000000"
+            "0000000000000000000000010000000000000002"
+            "000000000000000300000000000000040000000000000005"
+            "000000000000000600000000000000070000000000000008"
+            "00000000000000090000000a0000000b0000000c0000000d"
+            "0000000e0000000f00000010000000110000001200000013"
+            "000000140000001500000016000000170000001800000019"
+            "0000001a0000001b0000001c0000001d0000001e0000001f"
+            "000000200000002100000022000000230000002400000025"
+            "00000000000000260000002700000028ffff63b3",
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Control Response: Get Controller Packet Statistics", result.stdout)
+        self.assertIn("RX Bytes: 2", result.stdout)
+        self.assertIn("TX Broadcast Packets: 9", result.stdout)
+        self.assertIn("RX Valid Bytes: 38", result.stdout)
+        self.assertIn("Wire Checksum: 0xffff63b3 (valid)", result.stdout)
 
     def test_cli_strict_decode_reports_protocol_errors_on_stderr(self):
         result = self.run_cli(

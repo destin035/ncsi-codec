@@ -23,8 +23,12 @@ from .models import (
     EnableChannelResponse,
     GetCapabilitiesCommand,
     GetCapabilitiesResponse,
+    GetControllerPacketStatisticsCommand,
+    GetControllerPacketStatisticsResponse,
     GetLinkStatusCommand,
     GetLinkStatusResponse,
+    GetNcsiStatisticsCommand,
+    GetNcsiStatisticsResponse,
     GetParametersCommand,
     GetParametersResponse,
     GetVersionIdCommand,
@@ -103,6 +107,9 @@ def _build_parser():
 
     get_parameters = encode_commands.add_parser("get-parameters")
     _add_identifiers(get_parameters)
+
+    _add_identifiers(encode_commands.add_parser("get-controller-packet-statistics"))
+    _add_identifiers(encode_commands.add_parser("get-ncsi-statistics"))
 
     raw_command = encode_commands.add_parser("raw-command")
     raw_command.add_argument("--type", type=_parse_int, required=True)
@@ -236,6 +243,18 @@ def _run_encode(args):
             channel_id=ChannelId(args.channel_id),
             instance_id=InstanceId(args.instance_id),
         )
+    elif args.command == "get-controller-packet-statistics":
+        payload = GetControllerPacketStatisticsCommand(
+            package_id=PackageId(args.package_id),
+            channel_id=ChannelId(args.channel_id),
+            instance_id=InstanceId(args.instance_id),
+        )
+    elif args.command == "get-ncsi-statistics":
+        payload = GetNcsiStatisticsCommand(
+            package_id=PackageId(args.package_id),
+            channel_id=ChannelId(args.channel_id),
+            instance_id=InstanceId(args.instance_id),
+        )
     elif args.command == "raw-command":
         payload = RawPayload(
             package_id=PackageId(args.package_id),
@@ -309,6 +328,10 @@ def _decoded_to_json_dict(decoded):
         result.update({"kind": "control_command", "name": "Get Capabilities"})
     elif isinstance(payload, GetParametersCommand):
         result.update({"kind": "control_command", "name": "Get Parameters"})
+    elif isinstance(payload, GetControllerPacketStatisticsCommand):
+        result.update({"kind": "control_command", "name": "Get Controller Packet Statistics"})
+    elif isinstance(payload, GetNcsiStatisticsCommand):
+        result.update({"kind": "control_command", "name": "Get NC-SI Statistics"})
     elif isinstance(payload, SetLinkCommand):
         result.update(
             {
@@ -423,6 +446,10 @@ def _decoded_to_json_dict(decoded):
                 "oem_link_status": payload.oem_link_status,
             }
         )
+    elif isinstance(payload, GetControllerPacketStatisticsResponse):
+        result.update(_statistics_response_to_json(payload, "Get Controller Packet Statistics", _CONTROLLER_STATISTICS_FIELDS))
+    elif isinstance(payload, GetNcsiStatisticsResponse):
+        result.update(_statistics_response_to_json(payload, "Get NC-SI Statistics", _NCSI_STATISTICS_FIELDS))
     elif isinstance(payload, _LINK_SIMPLE_RESPONSE_MODELS):
         result.update(
             {
@@ -472,6 +499,10 @@ def _decoded_to_human_text(decoded):
         lines.append("Control Command: Get Capabilities")
     elif isinstance(payload, GetParametersCommand):
         lines.append("Control Command: Get Parameters")
+    elif isinstance(payload, GetControllerPacketStatisticsCommand):
+        lines.append("Control Command: Get Controller Packet Statistics")
+    elif isinstance(payload, GetNcsiStatisticsCommand):
+        lines.append("Control Command: Get NC-SI Statistics")
     elif isinstance(payload, SetLinkCommand):
         lines.append("Control Command: Set Link")
     elif isinstance(payload, GetLinkStatusCommand):
@@ -492,6 +523,10 @@ def _decoded_to_human_text(decoded):
         lines.append("Control Response: Get Parameters")
     elif isinstance(payload, GetLinkStatusResponse):
         lines.append("Control Response: Get Link Status")
+    elif isinstance(payload, GetControllerPacketStatisticsResponse):
+        lines.append("Control Response: Get Controller Packet Statistics")
+    elif isinstance(payload, GetNcsiStatisticsResponse):
+        lines.append("Control Response: Get NC-SI Statistics")
     elif isinstance(payload, _LINK_SIMPLE_RESPONSE_MODELS):
         lines.append("Control Response: %s" % _LINK_NAMES[type(payload)])
     elif isinstance(payload, _LIFECYCLE_RESPONSE_MODELS):
@@ -582,6 +617,10 @@ def _decoded_to_human_text(decoded):
                 "OEM Link Status: 0x%08x" % payload.oem_link_status,
             ]
         )
+    elif isinstance(payload, GetControllerPacketStatisticsResponse):
+        lines.extend(_statistics_response_to_human(payload, _CONTROLLER_STATISTICS_FIELDS))
+    elif isinstance(payload, GetNcsiStatisticsResponse):
+        lines.extend(_statistics_response_to_human(payload, _NCSI_STATISTICS_FIELDS))
     elif isinstance(payload, _LINK_SIMPLE_RESPONSE_MODELS):
         lines.extend(
             [
@@ -619,6 +658,30 @@ def _format_flags(flags):
     if flags:
         return ", ".join(flags)
     return "none"
+
+
+def _statistics_response_to_json(payload, name, fields):
+    result = {
+        "kind": "control_response",
+        "name": name,
+        "response_result": {
+            "code": payload.response_result.code,
+            "reason": payload.response_result.reason,
+        },
+    }
+    for field, _label in fields:
+        result[field] = getattr(payload, field)
+    return result
+
+
+def _statistics_response_to_human(payload, fields):
+    lines = [
+        "Response Code: %d" % payload.response_result.code,
+        "Reason Code: %d" % payload.response_result.reason,
+    ]
+    for field, label in fields:
+        lines.append("%s: %d" % (label, getattr(payload, field)))
+    return lines
 
 
 _LIFECYCLE_NAMES = {
@@ -666,4 +729,57 @@ _LINK_SIMPLE_RESPONSE_MODELS = (
     EnableChannelNetworkTxResponse,
     DisableChannelNetworkTxResponse,
     AenEnableResponse,
+)
+
+_CONTROLLER_STATISTICS_FIELDS = (
+    ("counter_cleared", "Counter Cleared"),
+    ("rx_bytes", "RX Bytes"),
+    ("tx_bytes", "TX Bytes"),
+    ("rx_unicast_packets", "RX Unicast Packets"),
+    ("rx_multicast_packets", "RX Multicast Packets"),
+    ("rx_broadcast_packets", "RX Broadcast Packets"),
+    ("tx_unicast_packets", "TX Unicast Packets"),
+    ("tx_multicast_packets", "TX Multicast Packets"),
+    ("tx_broadcast_packets", "TX Broadcast Packets"),
+    ("fcs_errors", "FCS Errors"),
+    ("alignment_errors", "Alignment Errors"),
+    ("false_carrier_detections", "False Carrier Detections"),
+    ("rx_runt_packets", "RX Runt Packets"),
+    ("rx_jabber_packets", "RX Jabber Packets"),
+    ("rx_pause_xon_frames", "RX Pause XON Frames"),
+    ("rx_pause_xoff_frames", "RX Pause XOFF Frames"),
+    ("tx_pause_xon_frames", "TX Pause XON Frames"),
+    ("tx_pause_xoff_frames", "TX Pause XOFF Frames"),
+    ("tx_single_collision_frames", "TX Single Collision Frames"),
+    ("tx_multiple_collision_frames", "TX Multiple Collision Frames"),
+    ("tx_late_collision_frames", "TX Late Collision Frames"),
+    ("tx_excessive_collision_frames", "TX Excessive Collision Frames"),
+    ("rx_control_frames", "RX Control Frames"),
+    ("rx_64_byte_frames", "RX 64 Byte Frames"),
+    ("rx_65_to_127_byte_frames", "RX 65 To 127 Byte Frames"),
+    ("rx_128_to_255_byte_frames", "RX 128 To 255 Byte Frames"),
+    ("rx_256_to_511_byte_frames", "RX 256 To 511 Byte Frames"),
+    ("rx_512_to_1023_byte_frames", "RX 512 To 1023 Byte Frames"),
+    ("rx_1024_to_1522_byte_frames", "RX 1024 To 1522 Byte Frames"),
+    ("rx_1523_to_9022_byte_frames", "RX 1523 To 9022 Byte Frames"),
+    ("tx_64_byte_frames", "TX 64 Byte Frames"),
+    ("tx_65_to_127_byte_frames", "TX 65 To 127 Byte Frames"),
+    ("tx_128_to_255_byte_frames", "TX 128 To 255 Byte Frames"),
+    ("tx_256_to_511_byte_frames", "TX 256 To 511 Byte Frames"),
+    ("tx_512_to_1023_byte_frames", "TX 512 To 1023 Byte Frames"),
+    ("tx_1024_to_1522_byte_frames", "TX 1024 To 1522 Byte Frames"),
+    ("tx_1523_to_9022_byte_frames", "TX 1523 To 9022 Byte Frames"),
+    ("rx_valid_bytes", "RX Valid Bytes"),
+    ("rx_error_runt_packets", "RX Error Runt Packets"),
+    ("rx_error_jabber_packets", "RX Error Jabber Packets"),
+)
+
+_NCSI_STATISTICS_FIELDS = (
+    ("rx_commands", "RX Commands"),
+    ("dropped_commands", "Dropped Commands"),
+    ("command_type_errors", "Command Type Errors"),
+    ("command_checksum_errors", "Command Checksum Errors"),
+    ("rx_packets", "RX Packets"),
+    ("tx_packets", "TX Packets"),
+    ("tx_aen_packets", "TX AEN Packets"),
 )

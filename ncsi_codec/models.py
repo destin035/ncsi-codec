@@ -32,6 +32,10 @@ class PacketType(IntEnum):
     GET_CAPABILITIES_RESPONSE = 0x96
     GET_PARAMETERS_COMMAND = 0x17
     GET_PARAMETERS_RESPONSE = 0x97
+    GET_CONTROLLER_PACKET_STATISTICS_COMMAND = 0x18
+    GET_CONTROLLER_PACKET_STATISTICS_RESPONSE = 0x98
+    GET_NCSI_STATISTICS_COMMAND = 0x19
+    GET_NCSI_STATISTICS_RESPONSE = 0x99
 
 
 @dataclass(frozen=True)
@@ -201,6 +205,20 @@ class GetLinkStatusCommand:
 
 
 @dataclass(frozen=True)
+class GetControllerPacketStatisticsCommand:
+    package_id: PackageId
+    channel_id: ChannelId
+    instance_id: InstanceId
+
+
+@dataclass(frozen=True)
+class GetNcsiStatisticsCommand:
+    package_id: PackageId
+    channel_id: ChannelId
+    instance_id: InstanceId
+
+
+@dataclass(frozen=True)
 class GetVersionIdCommand:
     package_id: PackageId
     channel_id: ChannelId
@@ -313,6 +331,69 @@ class AenEnableResponse:
 
 
 @dataclass(frozen=True)
+class GetControllerPacketStatisticsResponse:
+    package_id: PackageId
+    channel_id: ChannelId
+    instance_id: InstanceId
+    response_result: ResponseResult
+    counter_cleared: int
+    rx_bytes: int
+    tx_bytes: int
+    rx_unicast_packets: int
+    rx_multicast_packets: int
+    rx_broadcast_packets: int
+    tx_unicast_packets: int
+    tx_multicast_packets: int
+    tx_broadcast_packets: int
+    fcs_errors: int
+    alignment_errors: int
+    false_carrier_detections: int
+    rx_runt_packets: int
+    rx_jabber_packets: int
+    rx_pause_xon_frames: int
+    rx_pause_xoff_frames: int
+    tx_pause_xon_frames: int
+    tx_pause_xoff_frames: int
+    tx_single_collision_frames: int
+    tx_multiple_collision_frames: int
+    tx_late_collision_frames: int
+    tx_excessive_collision_frames: int
+    rx_control_frames: int
+    rx_64_byte_frames: int
+    rx_65_to_127_byte_frames: int
+    rx_128_to_255_byte_frames: int
+    rx_256_to_511_byte_frames: int
+    rx_512_to_1023_byte_frames: int
+    rx_1024_to_1522_byte_frames: int
+    rx_1523_to_9022_byte_frames: int
+    tx_64_byte_frames: int
+    tx_65_to_127_byte_frames: int
+    tx_128_to_255_byte_frames: int
+    tx_256_to_511_byte_frames: int
+    tx_512_to_1023_byte_frames: int
+    tx_1024_to_1522_byte_frames: int
+    tx_1523_to_9022_byte_frames: int
+    rx_valid_bytes: int
+    rx_error_runt_packets: int
+    rx_error_jabber_packets: int
+
+
+@dataclass(frozen=True)
+class GetNcsiStatisticsResponse:
+    package_id: PackageId
+    channel_id: ChannelId
+    instance_id: InstanceId
+    response_result: ResponseResult
+    rx_commands: int
+    dropped_commands: int
+    command_type_errors: int
+    command_checksum_errors: int
+    rx_packets: int
+    tx_packets: int
+    tx_aen_packets: int
+
+
+@dataclass(frozen=True)
 class GetVersionIdResponse:
     package_id: PackageId
     channel_id: ChannelId
@@ -395,6 +476,8 @@ Payload = Union[
     DisableChannelNetworkTxCommand,
     AenEnableCommand,
     GetLinkStatusCommand,
+    GetControllerPacketStatisticsCommand,
+    GetNcsiStatisticsCommand,
     GetVersionIdCommand,
     GetCapabilitiesCommand,
     GetParametersCommand,
@@ -409,6 +492,8 @@ Payload = Union[
     EnableChannelNetworkTxResponse,
     DisableChannelNetworkTxResponse,
     AenEnableResponse,
+    GetControllerPacketStatisticsResponse,
+    GetNcsiStatisticsResponse,
     GetVersionIdResponse,
     GetCapabilitiesResponse,
     GetParametersResponse,
