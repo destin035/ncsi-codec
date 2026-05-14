@@ -27,7 +27,10 @@ from ncsi_codec.models import (
     GetParametersResponse,
     GetVersionIdCommand,
     GetVersionIdResponse,
+    IanaEnterpriseNumber,
     LinkStatusFlags,
+    OemControlCommand,
+    OemControlResponse,
     PldmRequestOverNcsiOverRbtCommand,
     PldmRequestOverNcsiOverRbtResponse,
     QueryPendingNcPldmRequestResponse,
@@ -953,6 +956,104 @@ class PayloadDescriptorTests(unittest.TestCase):
         )
         self.assertEqual(decoded, response)
         self.assertEqual(diagnostics, ["reserved response fields"])
+
+    def test_oem_control_command_descriptor_models_envelope_and_preserves_raw_body(self):
+        descriptor = descriptor_for_model(OemControlCommand)
+        command = OemControlCommand(
+            package_id=PackageId(1),
+            channel_id=ChannelId(2),
+            instance_id=InstanceId(42),
+            iana_enterprise_number=IanaEnterpriseNumber(0x112233),
+            raw_body=b"\xde\xad\xbe\xef",
+        )
+
+        self.assertEqual(descriptor.name, "OEM")
+        self.assertEqual(descriptor.cli_name, "oem-command")
+        self.assertEqual(
+            tuple((field.name, field.width, field.reserved, field.repeated) for field in descriptor.body_fields),
+            (("reserved", 1, True, False), ("iana_enterprise_number", 3, False, False), ("raw_body", 1, False, True)),
+        )
+        self.assertEqual(
+            tuple(parameter.option for parameter in descriptor.encode_parameters),
+            ("--iana-enterprise-number", "--raw-body"),
+        )
+        self.assertEqual(descriptor.encode_body(command).hex(), "00112233deadbeef")
+        self.assertEqual(
+            descriptor.decode_body(command.package_id, command.channel_id, command.instance_id, descriptor.encode_body(command)),
+            command,
+        )
+        self.assertEqual(descriptor.to_json(command)["iana_enterprise_number"], {"value": 0x112233, "hex": "0x112233"})
+        self.assertEqual(descriptor.to_json(command)["raw_body_hex"], "deadbeef")
+        self.assertIn("Raw Body: deadbeef", descriptor.human_body_lines(command))
+
+    def test_oem_control_response_descriptor_models_result_envelope_and_preserves_raw_body(self):
+        descriptor = descriptor_for_model(OemControlResponse)
+        response = OemControlResponse(
+            package_id=PackageId(1),
+            channel_id=ChannelId(2),
+            instance_id=InstanceId(42),
+            response_result=ResponseResult(code=1, reason=2),
+            iana_enterprise_number=IanaEnterpriseNumber(0x112233),
+            raw_body=b"\xca\xfe\xba\xbe",
+        )
+
+        self.assertEqual(descriptor.name, "OEM")
+        self.assertEqual(descriptor.cli_name, "oem-response")
+        self.assertEqual(
+            tuple((field.name, field.width, field.reserved, field.repeated) for field in descriptor.body_fields),
+            (
+                ("response_code", 2, False, False),
+                ("reason_code", 2, False, False),
+                ("reserved", 1, True, False),
+                ("iana_enterprise_number", 3, False, False),
+                ("raw_body", 1, False, True),
+            ),
+        )
+        self.assertEqual(
+            tuple(parameter.option for parameter in descriptor.encode_parameters),
+            ("--response-code", "--reason-code", "--iana-enterprise-number", "--raw-body"),
+        )
+        self.assertEqual(descriptor.encode_body(response).hex(), "0001000200112233cafebabe")
+        self.assertEqual(
+            descriptor.decode_body(response.package_id, response.channel_id, response.instance_id, descriptor.encode_body(response)),
+            response,
+        )
+        self.assertEqual(descriptor.to_json(response)["iana_enterprise_number"], {"value": 0x112233, "hex": "0x112233"})
+        self.assertEqual(descriptor.to_json(response)["raw_body_hex"], "cafebabe")
+        self.assertIn("Response Code: 1", descriptor.human_body_lines(response))
+        self.assertIn("Raw Body: cafebabe", descriptor.human_body_lines(response))
+
+    def test_cli_uses_descriptor_metadata_for_oem_encode_and_decode(self):
+        encoded = _run_cli(
+            "encode",
+            "oem-command",
+            "--package-id",
+            "1",
+            "--channel-id",
+            "2",
+            "--instance-id",
+            "42",
+            "--iana-enterprise-number",
+            "0x112233",
+            "--raw-body",
+            "deadbeef",
+        )
+
+        self.assertEqual(encoded.returncode, 0, encoded.stderr)
+        self.assertEqual(encoded.stdout.strip(), "0001002a50220008000000000000000000112233deadbeeffffdefcb")
+
+        decoded_json = _run_cli("decode", "--hex", encoded.stdout.strip(), "--json")
+        self.assertEqual(decoded_json.returncode, 0, decoded_json.stderr)
+        self.assertIn('"kind": "control_command"', decoded_json.stdout)
+        self.assertIn('"name": "OEM"', decoded_json.stdout)
+        self.assertIn('"body_kind": "oem_envelope"', decoded_json.stdout)
+        self.assertIn('"raw_body_hex": "deadbeef"', decoded_json.stdout)
+
+        decoded_human = _run_cli("decode", "--hex", encoded.stdout.strip())
+        self.assertEqual(decoded_human.returncode, 0, decoded_human.stderr)
+        self.assertIn("Control Command: OEM", decoded_human.stdout)
+        self.assertIn("IANA Enterprise Number: 1122867 (0x112233)", decoded_human.stdout)
+        self.assertIn("Raw Body: deadbeef", decoded_human.stdout)
 
 def _get_version_id_response():
     return GetVersionIdResponse(

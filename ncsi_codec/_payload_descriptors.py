@@ -38,7 +38,10 @@ from .models import (
     GetParametersResponse,
     GetVersionIdCommand,
     GetVersionIdResponse,
+    IanaEnterpriseNumber,
     LinkStatusFlags,
+    OemControlCommand,
+    OemControlResponse,
     PacketType,
     PldmRequestOverNcsiOverRbtCommand,
     PldmRequestOverNcsiOverRbtResponse,
@@ -630,6 +633,72 @@ def _encode_opaque_standard_body(_descriptor, payload):
     return payload.opaque_body
 
 
+def _encode_oem_control_command_body(_descriptor, payload):
+    return payload.iana_enterprise_number.value.to_bytes(4, "big") + payload.raw_body
+
+
+def _encode_oem_control_response_body(_descriptor, payload):
+    return (
+        pack("!HH", payload.response_result.code, payload.response_result.reason)
+        + payload.iana_enterprise_number.value.to_bytes(4, "big")
+        + payload.raw_body
+    )
+
+
+def _decode_oem_control_command_body(
+    descriptor,
+    package_id,
+    channel_id,
+    instance_id,
+    body,
+    *,
+    strict=True,
+    diagnostics=None,
+):
+    if len(body) < descriptor.body_length:
+        raise ValidationError("OEM Control Command payload must include OEM Envelope")
+    if body[0] != 0:
+        if strict:
+            raise ValidationError("OEM Control Command reserved envelope field must be zero")
+        if diagnostics is not None:
+            diagnostics.append("reserved OEM envelope fields")
+    return OemControlCommand(
+        package_id=package_id,
+        channel_id=channel_id,
+        instance_id=instance_id,
+        iana_enterprise_number=IanaEnterpriseNumber(int.from_bytes(body[1:4], "big")),
+        raw_body=body[4:],
+    )
+
+
+def _decode_oem_control_response_body(
+    descriptor,
+    package_id,
+    channel_id,
+    instance_id,
+    body,
+    *,
+    strict=True,
+    diagnostics=None,
+):
+    if len(body) < descriptor.body_length:
+        raise ValidationError("OEM Control Response payload must include Response Result and OEM Envelope")
+    response_code, reason_code = unpack("!HH", body[:4])
+    if body[4] != 0:
+        if strict:
+            raise ValidationError("OEM Control Response reserved envelope field must be zero")
+        if diagnostics is not None:
+            diagnostics.append("reserved OEM envelope fields")
+    return OemControlResponse(
+        package_id=package_id,
+        channel_id=channel_id,
+        instance_id=instance_id,
+        response_result=ResponseResult(response_code, reason_code),
+        iana_enterprise_number=IanaEnterpriseNumber(int.from_bytes(body[5:8], "big")),
+        raw_body=body[8:],
+    )
+
+
 def _encode_opaque_standard_body_response(_descriptor, payload):
     _validate_opaque_standard_body(
         _descriptor.name,
@@ -1072,6 +1141,56 @@ def _opaque_standard_body_to_json(descriptor, payload):
         }
     )
     return result
+
+
+def _iana_enterprise_number_to_json(value):
+    return {"value": value.value, "hex": "0x%06x" % value.value}
+
+
+def _oem_control_command_to_json(descriptor, payload):
+    result = _command_to_json(descriptor, payload)
+    result.update(
+        {
+            "body_kind": "oem_envelope",
+            "iana_enterprise_number": _iana_enterprise_number_to_json(payload.iana_enterprise_number),
+            "raw_body_hex": payload.raw_body.hex(),
+        }
+    )
+    return result
+
+
+def _oem_control_response_to_json(descriptor, payload):
+    result = _simple_response_to_json(descriptor, payload)
+    result.update(
+        {
+            "body_kind": "oem_envelope",
+            "iana_enterprise_number": _iana_enterprise_number_to_json(payload.iana_enterprise_number),
+            "raw_body_hex": payload.raw_body.hex(),
+        }
+    )
+    return result
+
+
+def _oem_control_command_human_lines(_descriptor, payload):
+    return [
+        "IANA Enterprise Number: %d (0x%06x)" % (
+            payload.iana_enterprise_number.value,
+            payload.iana_enterprise_number.value,
+        ),
+        "Raw Body: %s" % payload.raw_body.hex(),
+    ]
+
+
+def _oem_control_response_human_lines(_descriptor, payload):
+    return [
+        "Response Code: %d" % payload.response_result.code,
+        "Reason Code: %d" % payload.response_result.reason,
+        "IANA Enterprise Number: %d (0x%06x)" % (
+            payload.iana_enterprise_number.value,
+            payload.iana_enterprise_number.value,
+        ),
+        "Raw Body: %s" % payload.raw_body.hex(),
+    ]
 
 
 def _opaque_standard_body_response_to_json(descriptor, payload):
@@ -1735,6 +1854,54 @@ SEND_NC_PLDM_REPLY_COMMAND_DESCRIPTOR = _opaque_standard_body_command_descriptor
 )
 
 
+OEM_CONTROL_COMMAND_DESCRIPTOR = PayloadDescriptor(
+    model=OemControlCommand,
+    packet_type=PacketType.OEM_COMMAND,
+    kind="control_command",
+    name="OEM",
+    cli_name="oem-command",
+    body_fields=(
+        BodyField("reserved", 1, reserved=True),
+        BodyField("iana_enterprise_number", 3),
+        BodyField("raw_body", 1, repeated=True),
+    ),
+    encode_parameters=(
+        EncodeParameter("--iana-enterprise-number", "iana_enterprise_number", wrapper=IanaEnterpriseNumber),
+        EncodeParameter("--raw-body", "raw_body", value_type="hex"),
+    ),
+    _encode_body=_encode_oem_control_command_body,
+    _decode_body=_decode_oem_control_command_body,
+    _to_json=_oem_control_command_to_json,
+    _human_body_lines=_oem_control_command_human_lines,
+)
+
+
+OEM_CONTROL_RESPONSE_DESCRIPTOR = PayloadDescriptor(
+    model=OemControlResponse,
+    packet_type=PacketType.OEM_RESPONSE,
+    kind="control_response",
+    name="OEM",
+    cli_name="oem-response",
+    body_fields=(
+        BodyField("response_code", 2),
+        BodyField("reason_code", 2),
+        BodyField("reserved", 1, reserved=True),
+        BodyField("iana_enterprise_number", 3),
+        BodyField("raw_body", 1, repeated=True),
+    ),
+    encode_parameters=(
+        EncodeParameter("--response-code", "response_code"),
+        EncodeParameter("--reason-code", "reason_code"),
+        EncodeParameter("--iana-enterprise-number", "iana_enterprise_number", wrapper=IanaEnterpriseNumber),
+        EncodeParameter("--raw-body", "raw_body", value_type="hex"),
+    ),
+    _encode_body=_encode_oem_control_response_body,
+    _decode_body=_decode_oem_control_response_body,
+    _to_json=_oem_control_response_to_json,
+    _human_body_lines=_oem_control_response_human_lines,
+)
+
+
 SIMPLE_RESPONSE_DESCRIPTORS = (
     _simple_response_descriptor(
         ClearInitialStateResponse,
@@ -1883,6 +2050,8 @@ _DESCRIPTORS = (
     QUERY_PENDING_NC_PLDM_REQUEST_RESPONSE_DESCRIPTOR,
     SEND_NC_PLDM_REPLY_COMMAND_DESCRIPTOR,
     SEND_NC_PLDM_REPLY_RESPONSE_DESCRIPTOR,
+    OEM_CONTROL_COMMAND_DESCRIPTOR,
+    OEM_CONTROL_RESPONSE_DESCRIPTOR,
     *SIMPLE_RESPONSE_DESCRIPTORS,
 )
 _DESCRIPTORS_BY_MODEL = {descriptor.model: descriptor for descriptor in _DESCRIPTORS}

@@ -680,7 +680,7 @@ class CliTracerTests(unittest.TestCase):
             "42",
             "--iana-enterprise-number",
             "0x112233",
-            "--body",
+            "--raw-body",
             "deadbeef",
         )
 
@@ -703,7 +703,7 @@ class CliTracerTests(unittest.TestCase):
             "2",
             "--iana-enterprise-number",
             "1122867",
-            "--body",
+            "--raw-body",
             "cafebabe",
         )
 
@@ -1572,9 +1572,9 @@ class CliTracerTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 0, result.stderr)
         decoded = json.loads(result.stdout)
-        self.assertEqual(decoded["kind"], "oem_control_command")
-        self.assertEqual(decoded["name"], "OEM Control Command")
-        self.assertEqual(decoded["packet_type"], 0x50)
+        self.assertEqual(decoded["kind"], "control_command")
+        self.assertEqual(decoded["name"], "OEM")
+        self.assertEqual(decoded["body_kind"], "oem_envelope")
         self.assertEqual(decoded["iana_enterprise_number"], {"value": 0x112233, "hex": "0x112233"})
         self.assertEqual(decoded["raw_body_hex"], "deadbeef")
         self.assertTrue(decoded["wire_checksum"]["valid"])
@@ -1589,9 +1589,9 @@ class CliTracerTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 0, result.stderr)
         decoded = json.loads(result.stdout)
-        self.assertEqual(decoded["kind"], "oem_control_response")
-        self.assertEqual(decoded["name"], "OEM Control Response")
-        self.assertEqual(decoded["packet_type"], 0xD0)
+        self.assertEqual(decoded["kind"], "control_response")
+        self.assertEqual(decoded["name"], "OEM")
+        self.assertEqual(decoded["body_kind"], "oem_envelope")
         self.assertEqual(decoded["response_result"], {"code": 1, "reason": 2})
         self.assertEqual(decoded["iana_enterprise_number"], {"value": 0x112233, "hex": "0x112233"})
         self.assertEqual(decoded["raw_body_hex"], "cafebabe")
@@ -1605,9 +1605,9 @@ class CliTracerTests(unittest.TestCase):
         )
 
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("OEM Control Command", result.stdout)
+        self.assertIn("Control Command: OEM", result.stdout)
         self.assertIn("IANA Enterprise Number: 1122867 (0x112233)", result.stdout)
-        self.assertIn("Raw OEM Body: deadbeef", result.stdout)
+        self.assertIn("Raw Body: deadbeef", result.stdout)
         self.assertIn("Wire Checksum: 0xfffdefcb (valid)", result.stdout)
 
 

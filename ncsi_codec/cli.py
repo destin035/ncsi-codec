@@ -48,12 +48,9 @@ from .models import (
     GetParametersCommand,
     HostDriverStatusFlags,
     HostNetworkControllerDriverStatusChangeAen,
-    IanaEnterpriseNumber,
     LinkStatusChangeAen,
     LinkStatusFlags,
     InstanceId,
-    OemControlCommand,
-    OemControlResponse,
     PackageId,
     QueryPendingNcPldmRequestCommand,
     RawPayload,
@@ -170,18 +167,6 @@ def _build_parser():
     host_driver_status_change_aen = encode_commands.add_parser("host-driver-status-change-aen")
     _add_identifiers(host_driver_status_change_aen)
     host_driver_status_change_aen.add_argument("--host-driver-status", type=_parse_int, required=True)
-
-    oem_command = encode_commands.add_parser("oem-command")
-    _add_identifiers(oem_command)
-    oem_command.add_argument("--iana-enterprise-number", type=_parse_int, required=True)
-    oem_command.add_argument("--body", required=True)
-
-    oem_response = encode_commands.add_parser("oem-response")
-    _add_identifiers(oem_response)
-    oem_response.add_argument("--response-code", type=_parse_int, required=True)
-    oem_response.add_argument("--reason-code", type=_parse_int, required=True)
-    oem_response.add_argument("--iana-enterprise-number", type=_parse_int, required=True)
-    oem_response.add_argument("--body", required=True)
 
     raw_command = encode_commands.add_parser("raw-command")
     raw_command.add_argument("--type", type=_parse_int, required=True)
@@ -562,23 +547,6 @@ def _run_encode(args):
             instance_id=InstanceId(args.instance_id),
             host_driver_status=HostDriverStatusFlags(args.host_driver_status),
         )
-    elif args.command == "oem-command":
-        payload = OemControlCommand(
-            package_id=PackageId(args.package_id),
-            channel_id=ChannelId(args.channel_id),
-            instance_id=InstanceId(args.instance_id),
-            iana_enterprise_number=IanaEnterpriseNumber(args.iana_enterprise_number),
-            raw_body=_parse_hex(args.body),
-        )
-    elif args.command == "oem-response":
-        payload = OemControlResponse(
-            package_id=PackageId(args.package_id),
-            channel_id=ChannelId(args.channel_id),
-            instance_id=InstanceId(args.instance_id),
-            response_result=ResponseResult(args.response_code, args.reason_code),
-            iana_enterprise_number=IanaEnterpriseNumber(args.iana_enterprise_number),
-            raw_body=_parse_hex(args.body),
-        )
     elif args.command == "raw-command":
         payload = RawPayload(
             package_id=PackageId(args.package_id),
@@ -940,30 +908,6 @@ def _decoded_to_json_dict(decoded):
                 "host_driver_status": _bitfield_to_json(payload.host_driver_status),
             }
         )
-    elif isinstance(payload, OemControlCommand):
-        result.update(
-            {
-                "kind": "oem_control_command",
-                "name": "OEM Control Command",
-                "packet_type": 0x50,
-                "iana_enterprise_number": _iana_enterprise_number_to_json(payload.iana_enterprise_number),
-                "raw_body_hex": payload.raw_body.hex(),
-            }
-        )
-    elif isinstance(payload, OemControlResponse):
-        result.update(
-            {
-                "kind": "oem_control_response",
-                "name": "OEM Control Response",
-                "packet_type": 0xD0,
-                "response_result": {
-                    "code": payload.response_result.code,
-                    "reason": payload.response_result.reason,
-                },
-                "iana_enterprise_number": _iana_enterprise_number_to_json(payload.iana_enterprise_number),
-                "raw_body_hex": payload.raw_body.hex(),
-            }
-        )
     elif isinstance(payload, _LINK_SIMPLE_RESPONSE_MODELS):
         result.update(
             {
@@ -1071,10 +1015,6 @@ def _decoded_to_human_text(decoded):
         lines.append("Asynchronous Event Notification: Configuration Required")
     elif isinstance(payload, HostNetworkControllerDriverStatusChangeAen):
         lines.append("Asynchronous Event Notification: Host Network Controller Driver Status Change")
-    elif isinstance(payload, OemControlCommand):
-        lines.append("OEM Control Command")
-    elif isinstance(payload, OemControlResponse):
-        lines.append("OEM Control Response")
     elif isinstance(payload, _LINK_SIMPLE_RESPONSE_MODELS):
         lines.append("Control Response: %s" % _LINK_NAMES[type(payload)])
     elif isinstance(payload, _LIFECYCLE_RESPONSE_MODELS):
@@ -1219,16 +1159,6 @@ def _decoded_to_human_text(decoded):
                 "Unknown Host Driver Status Mask: 0x%08x" % payload.host_driver_status.unknown_mask,
             ]
         )
-    elif isinstance(payload, OemControlCommand):
-        lines.extend(_oem_payload_to_human(payload))
-    elif isinstance(payload, OemControlResponse):
-        lines.extend(
-            [
-                "Response Code: %d" % payload.response_result.code,
-                "Reason Code: %d" % payload.response_result.reason,
-            ]
-        )
-        lines.extend(_oem_payload_to_human(payload))
     elif isinstance(payload, _LINK_SIMPLE_RESPONSE_MODELS):
         lines.extend(
             [
@@ -1262,20 +1192,6 @@ def _bitfield_to_json(value):
         "known_flags": list(value.known_flags),
         "unknown_mask": value.unknown_mask,
     }
-
-
-def _iana_enterprise_number_to_json(value):
-    return {"value": value.value, "hex": "0x%06x" % value.value}
-
-
-def _oem_payload_to_human(payload):
-    return [
-        "IANA Enterprise Number: %d (0x%06x)" % (
-            payload.iana_enterprise_number.value,
-            payload.iana_enterprise_number.value,
-        ),
-        "Raw OEM Body: %s" % payload.raw_body.hex(),
-    ]
 
 
 def _format_flags(flags):

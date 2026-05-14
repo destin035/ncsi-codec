@@ -202,6 +202,16 @@ class CompleteStandardOpcodeCoverageTests(unittest.TestCase):
             with self.subTest(model=model.__name__):
                 self.assertEqual(descriptor_for_model(model).name, name)
 
+    def test_oem_payloads_have_payload_descriptors(self):
+        expected = (
+            (OemControlCommand, "OEM"),
+            (OemControlResponse, "OEM"),
+        )
+
+        for model, name in expected:
+            with self.subTest(model=model.__name__):
+                self.assertEqual(descriptor_for_model(model).name, name)
+
 
 def _standard_command_examples():
     ids = _ids()
