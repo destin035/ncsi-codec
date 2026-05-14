@@ -159,15 +159,6 @@ def _build_parser():
 
     _add_identifiers(encode_commands.add_parser("query-pending-nc-pldm-request"))
 
-    link_status_change_aen = encode_commands.add_parser("link-status-change-aen")
-    _add_identifiers(link_status_change_aen)
-    link_status_change_aen.add_argument("--link-status", type=_parse_int, required=True)
-    link_status_change_aen.add_argument("--oem-link-status", type=_parse_int, required=True)
-    _add_identifiers(encode_commands.add_parser("configuration-required-aen"))
-    host_driver_status_change_aen = encode_commands.add_parser("host-driver-status-change-aen")
-    _add_identifiers(host_driver_status_change_aen)
-    host_driver_status_change_aen.add_argument("--host-driver-status", type=_parse_int, required=True)
-
     raw_command = encode_commands.add_parser("raw-command")
     raw_command.add_argument("--type", type=_parse_int, required=True)
     raw_command.add_argument("--package-id", type=int, required=True)

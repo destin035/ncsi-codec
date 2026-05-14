@@ -8,6 +8,7 @@ from ncsi_codec.models import (
     AenModeFlags,
     ClearInitialStateCommand,
     ClearInitialStateResponse,
+    ConfigurationRequiredAen,
     DeselectPackageCommand,
     DeselectPackageResponse,
     DisableBroadcastFilteringCommand,
@@ -50,7 +51,10 @@ from ncsi_codec.models import (
     GetParametersResponse,
     GetVersionIdCommand,
     GetVersionIdResponse,
+    HostDriverStatusFlags,
+    HostNetworkControllerDriverStatusChangeAen,
     IanaEnterpriseNumber,
+    LinkStatusChangeAen,
     LinkStatusFlags,
     OemControlCommand,
     OemControlResponse,
@@ -212,6 +216,29 @@ class CompleteStandardOpcodeCoverageTests(unittest.TestCase):
             with self.subTest(model=model.__name__):
                 self.assertEqual(descriptor_for_model(model).name, name)
 
+    def test_modeled_aens_have_payload_descriptors_and_unknown_aens_remain_raw(self):
+        for payload, name in _modeled_aen_examples():
+            with self.subTest(model=type(payload).__name__):
+                encoded = encode_payload(payload)
+                decoded = decode_payload(encoded)
+
+                self.assertEqual(descriptor_for_model(type(payload)).name, name)
+                self.assertEqual(encoded[4], 0xFF)
+                self.assertEqual(decoded.payload, payload)
+                self.assertNotIsInstance(decoded.payload, RawPayload)
+
+        unknown = RawPayload(
+            package_id=PackageId(1),
+            channel_id=ChannelId(2),
+            instance_id=InstanceId(42),
+            packet_type=0xFF,
+            name="Unknown AEN",
+            aen_type=0x7E,
+            raw_body=b"\xde\xad\xbe\xef",
+        )
+
+        self.assertEqual(decode_payload(encode_payload(unknown)).payload, unknown)
+
 
 def _standard_command_examples():
     ids = _ids()
@@ -289,6 +316,18 @@ def _standard_response_examples():
         (0xD6, QueryPendingNcPldmRequestResponse(*ids, result, opaque_body=b"")),
         (0xD7, SendNcPldmReplyResponse(*ids, result, pending_request=1)),
         (0xD8, GetMcMacAddressResponse(*ids, result, mac_addresses=(b"\x0a\x0b\x0c\x0d\x0e\x0f", b"\x1a\x1b\x1c\x1d\x1e\x1f"))),
+    )
+
+
+def _modeled_aen_examples():
+    ids = _ids()
+    return (
+        (LinkStatusChangeAen(*ids, LinkStatusFlags(0x80000001), 0x11223344), "Link Status Change"),
+        (ConfigurationRequiredAen(*ids), "Configuration Required"),
+        (
+            HostNetworkControllerDriverStatusChangeAen(*ids, HostDriverStatusFlags(0x80000001)),
+            "Host Network Controller Driver Status Change",
+        ),
     )
 
 

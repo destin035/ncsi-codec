@@ -6,6 +6,7 @@ from ncsi_codec import ChannelId, InstanceId, PackageId, ValidationError, decode
 from ncsi_codec._payload_descriptors import descriptor_for_model
 from ncsi_codec.models import (
     ClearInitialStateCommand,
+    ConfigurationRequiredAen,
     DeselectPackageCommand,
     DisableBroadcastFilteringCommand,
     DisableChannelResponse,
@@ -27,7 +28,10 @@ from ncsi_codec.models import (
     GetParametersResponse,
     GetVersionIdCommand,
     GetVersionIdResponse,
+    HostDriverStatusFlags,
+    HostNetworkControllerDriverStatusChangeAen,
     IanaEnterpriseNumber,
+    LinkStatusChangeAen,
     LinkStatusFlags,
     OemControlCommand,
     OemControlResponse,
@@ -395,6 +399,99 @@ class PayloadDescriptorTests(unittest.TestCase):
             {"raw": 0x80000001, "known_flags": ["link_up"], "unknown_mask": 0x80000000},
         )
         self.assertIn("Known Link Status Flags: link_up", descriptor.human_body_lines(response))
+
+    def test_link_status_change_aen_descriptor_preserves_semantic_bitfield_presentation(self):
+        descriptor = descriptor_for_model(LinkStatusChangeAen)
+        aen = LinkStatusChangeAen(
+            package_id=PackageId(1),
+            channel_id=ChannelId(2),
+            instance_id=InstanceId(42),
+            link_status=LinkStatusFlags(0x80000001),
+            oem_link_status=0x11223344,
+        )
+
+        self.assertEqual(descriptor.name, "Link Status Change")
+        self.assertEqual(descriptor.cli_name, "link-status-change-aen")
+        self.assertEqual(descriptor.body_length, 12)
+        self.assertEqual(
+            tuple((field.name, field.width, field.reserved) for field in descriptor.body_fields),
+            (
+                ("reserved", 3, True),
+                ("aen_type", 1, False),
+                ("link_status", 4, False),
+                ("oem_link_status", 4, False),
+            ),
+        )
+        self.assertEqual(
+            tuple(parameter.option for parameter in descriptor.encode_parameters),
+            ("--link-status", "--oem-link-status"),
+        )
+        self.assertEqual(descriptor.encode_body(aen).hex(), "000000008000000111223344")
+        self.assertEqual(
+            descriptor.decode_body(aen.package_id, aen.channel_id, aen.instance_id, descriptor.encode_body(aen)),
+            aen,
+        )
+        self.assertEqual(
+            descriptor.to_json(aen)["link_status"],
+            {"raw": 0x80000001, "known_flags": ["link_up"], "unknown_mask": 0x80000000},
+        )
+        self.assertIn("Known Link Status Flags: link_up", descriptor.human_body_lines(aen))
+
+    def test_configuration_required_aen_descriptor_owns_empty_event_body(self):
+        descriptor = descriptor_for_model(ConfigurationRequiredAen)
+        aen = ConfigurationRequiredAen(
+            package_id=PackageId(1),
+            channel_id=ChannelId(2),
+            instance_id=InstanceId(42),
+        )
+
+        self.assertEqual(descriptor.name, "Configuration Required")
+        self.assertEqual(descriptor.cli_name, "configuration-required-aen")
+        self.assertEqual(descriptor.body_length, 4)
+        self.assertEqual(
+            tuple((field.name, field.width, field.reserved) for field in descriptor.body_fields),
+            (("reserved", 3, True), ("aen_type", 1, False)),
+        )
+        self.assertEqual(descriptor.encode_parameters, ())
+        self.assertEqual(descriptor.encode_body(aen).hex(), "00000001")
+        self.assertEqual(
+            descriptor.decode_body(aen.package_id, aen.channel_id, aen.instance_id, descriptor.encode_body(aen)),
+            aen,
+        )
+        self.assertEqual(descriptor.to_json(aen)["aen_type"], 1)
+        self.assertIn("AEN Type: 1", descriptor.human_body_lines(aen))
+
+    def test_host_driver_status_change_aen_descriptor_preserves_semantic_bitfield_presentation(self):
+        descriptor = descriptor_for_model(HostNetworkControllerDriverStatusChangeAen)
+        aen = HostNetworkControllerDriverStatusChangeAen(
+            package_id=PackageId(1),
+            channel_id=ChannelId(2),
+            instance_id=InstanceId(42),
+            host_driver_status=HostDriverStatusFlags(0x80000001),
+        )
+
+        self.assertEqual(descriptor.name, "Host Network Controller Driver Status Change")
+        self.assertEqual(descriptor.cli_name, "host-driver-status-change-aen")
+        self.assertEqual(descriptor.body_length, 8)
+        self.assertEqual(
+            tuple((field.name, field.width, field.reserved) for field in descriptor.body_fields),
+            (
+                ("reserved", 3, True),
+                ("aen_type", 1, False),
+                ("host_driver_status", 4, False),
+            ),
+        )
+        self.assertEqual(tuple(parameter.option for parameter in descriptor.encode_parameters), ("--host-driver-status",))
+        self.assertEqual(descriptor.encode_body(aen).hex(), "0000000280000001")
+        self.assertEqual(
+            descriptor.decode_body(aen.package_id, aen.channel_id, aen.instance_id, descriptor.encode_body(aen)),
+            aen,
+        )
+        self.assertEqual(
+            descriptor.to_json(aen)["host_driver_status"],
+            {"raw": 0x80000001, "known_flags": ["host_driver_ready"], "unknown_mask": 0x80000000},
+        )
+        self.assertIn("Known Host Driver Status Flags: host_driver_ready", descriptor.human_body_lines(aen))
 
     def test_set_vlan_filter_command_descriptor_owns_reserved_wire_fields(self):
         descriptor = descriptor_for_model(SetVlanFilterCommand)

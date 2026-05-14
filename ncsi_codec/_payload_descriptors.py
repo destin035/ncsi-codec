@@ -5,8 +5,10 @@ from typing import Callable, Optional, Tuple
 from .errors import EncodeError, ValidationError
 from .models import (
     AenEnableResponse,
+    AenType,
     ClearInitialStateCommand,
     ClearInitialStateResponse,
+    ConfigurationRequiredAen,
     DeselectPackageCommand,
     DeselectPackageResponse,
     DisableBroadcastFilteringCommand,
@@ -38,7 +40,10 @@ from .models import (
     GetParametersResponse,
     GetVersionIdCommand,
     GetVersionIdResponse,
+    HostDriverStatusFlags,
+    HostNetworkControllerDriverStatusChangeAen,
     IanaEnterpriseNumber,
+    LinkStatusChangeAen,
     LinkStatusFlags,
     OemControlCommand,
     OemControlResponse,
@@ -94,6 +99,7 @@ class PayloadDescriptor:
     _to_json: Callable
     _human_body_lines: Callable
     allow_empty_opaque_body: bool = False
+    aen_type: Optional[int] = None
 
     @property
     def body_length(self):
@@ -130,6 +136,8 @@ class PayloadDescriptor:
             return "Control Command: %s" % self.name
         if self.kind == "control_response":
             return "Control Response: %s" % self.name
+        if self.kind == "asynchronous_event_notification":
+            return "Asynchronous Event Notification: %s" % self.name
         return self.name
 
     def human_body_lines(self, payload):
@@ -150,6 +158,10 @@ def descriptor_for_packet_type(packet_type):
 
 def descriptor_for_packet_type_or_none(packet_type):
     return _DESCRIPTORS_BY_PACKET_TYPE.get(int(packet_type))
+
+
+def descriptor_for_aen_type_or_none(aen_type):
+    return _AEN_DESCRIPTORS_BY_AEN_TYPE.get(int(aen_type))
 
 
 def descriptors():
@@ -330,6 +342,25 @@ def _encode_get_link_status_response_body(_descriptor, payload):
         payload.link_status.raw,
         payload.other_indications,
         payload.oem_link_status,
+    )
+
+
+def _encode_link_status_change_aen_body(descriptor, payload):
+    return b"\x00\x00\x00" + bytes([descriptor.aen_type]) + pack(
+        "!II",
+        payload.link_status.raw,
+        payload.oem_link_status,
+    )
+
+
+def _encode_empty_aen_body(descriptor, _payload):
+    return b"\x00\x00\x00" + bytes([descriptor.aen_type])
+
+
+def _encode_host_driver_status_change_aen_body(descriptor, payload):
+    return b"\x00\x00\x00" + bytes([descriptor.aen_type]) + pack(
+        "!I",
+        payload.host_driver_status.raw,
     )
 
 
@@ -867,6 +898,94 @@ def _decode_get_link_status_response_body(
     )
 
 
+def _decode_link_status_change_aen_body(
+    descriptor,
+    package_id,
+    channel_id,
+    instance_id,
+    body,
+    *,
+    strict=True,
+    diagnostics=None,
+):
+    if len(body) < descriptor.body_length:
+        raise ValidationError("Link Status Change AEN payload must be 12 bytes")
+    if len(body) != descriptor.body_length:
+        if strict:
+            raise ValidationError("Link Status Change AEN payload must be 12 bytes")
+        if diagnostics is not None:
+            diagnostics.append("invalid known body length")
+    if body[:3] != b"\x00\x00\x00" or body[3] != descriptor.aen_type:
+        if strict:
+            raise ValidationError("Link Status Change AEN reserved fields and type must match")
+        if diagnostics is not None:
+            diagnostics.append("reserved AEN fields")
+    link_status, oem_link_status = unpack("!II", body[4: descriptor.body_length])
+    return LinkStatusChangeAen(
+        package_id=package_id,
+        channel_id=channel_id,
+        instance_id=instance_id,
+        link_status=LinkStatusFlags(link_status),
+        oem_link_status=oem_link_status,
+    )
+
+
+def _decode_empty_aen_body(
+    descriptor,
+    package_id,
+    channel_id,
+    instance_id,
+    body,
+    *,
+    strict=True,
+    diagnostics=None,
+):
+    if len(body) < descriptor.body_length:
+        raise ValidationError("%s AEN payload must be 4 bytes" % descriptor.name)
+    if len(body) != descriptor.body_length:
+        if strict:
+            raise ValidationError("%s AEN payload must be 4 bytes" % descriptor.name)
+        if diagnostics is not None:
+            diagnostics.append("invalid known body length")
+    if body[:3] != b"\x00\x00\x00" or body[3] != descriptor.aen_type:
+        if strict:
+            raise ValidationError("%s AEN reserved fields and type must match" % descriptor.name)
+        if diagnostics is not None:
+            diagnostics.append("reserved AEN fields")
+    return descriptor.model(package_id, channel_id, instance_id)
+
+
+def _decode_host_driver_status_change_aen_body(
+    descriptor,
+    package_id,
+    channel_id,
+    instance_id,
+    body,
+    *,
+    strict=True,
+    diagnostics=None,
+):
+    if len(body) < descriptor.body_length:
+        raise ValidationError("Host Network Controller Driver Status Change AEN payload must be 8 bytes")
+    if len(body) != descriptor.body_length:
+        if strict:
+            raise ValidationError("Host Network Controller Driver Status Change AEN payload must be 8 bytes")
+        if diagnostics is not None:
+            diagnostics.append("invalid known body length")
+    if body[:3] != b"\x00\x00\x00" or body[3] != descriptor.aen_type:
+        if strict:
+            raise ValidationError("Host Network Controller Driver Status Change AEN reserved fields and type must match")
+        if diagnostics is not None:
+            diagnostics.append("reserved AEN fields")
+    (host_driver_status,) = unpack("!I", body[4: descriptor.body_length])
+    return HostNetworkControllerDriverStatusChangeAen(
+        package_id=package_id,
+        channel_id=channel_id,
+        instance_id=instance_id,
+        host_driver_status=HostDriverStatusFlags(host_driver_status),
+    )
+
+
 def _command_to_json(descriptor, _payload):
     return {"kind": descriptor.kind, "name": descriptor.name}
 
@@ -977,6 +1096,56 @@ def _get_link_status_response_human_body_lines(_descriptor, payload):
         "Unknown Link Status Mask: 0x%08x" % payload.link_status.unknown_mask,
         "Other Indications: 0x%08x" % payload.other_indications,
         "OEM Link Status: 0x%08x" % payload.oem_link_status,
+    ]
+
+
+def _link_status_change_aen_to_json(descriptor, payload):
+    return {
+        "kind": descriptor.kind,
+        "name": descriptor.name,
+        "aen_type": descriptor.aen_type,
+        "link_status": _bitfield_to_json(payload.link_status),
+        "oem_link_status": payload.oem_link_status,
+    }
+
+
+def _link_status_change_aen_human_body_lines(descriptor, payload):
+    return [
+        "AEN Type: %d" % descriptor.aen_type,
+        "Link Status: 0x%08x" % payload.link_status.raw,
+        "Known Link Status Flags: %s" % _format_flags(payload.link_status.known_flags),
+        "Unknown Link Status Mask: 0x%08x" % payload.link_status.unknown_mask,
+        "OEM Link Status: 0x%08x" % payload.oem_link_status,
+    ]
+
+
+def _empty_aen_to_json(descriptor, _payload):
+    return {
+        "kind": descriptor.kind,
+        "name": descriptor.name,
+        "aen_type": descriptor.aen_type,
+    }
+
+
+def _empty_aen_human_body_lines(descriptor, _payload):
+    return ["AEN Type: %d" % descriptor.aen_type]
+
+
+def _host_driver_status_change_aen_to_json(descriptor, payload):
+    return {
+        "kind": descriptor.kind,
+        "name": descriptor.name,
+        "aen_type": descriptor.aen_type,
+        "host_driver_status": _bitfield_to_json(payload.host_driver_status),
+    }
+
+
+def _host_driver_status_change_aen_human_body_lines(descriptor, payload):
+    return [
+        "AEN Type: %d" % descriptor.aen_type,
+        "Host Driver Status: 0x%08x" % payload.host_driver_status.raw,
+        "Known Host Driver Status Flags: %s" % _format_flags(payload.host_driver_status.known_flags),
+        "Unknown Host Driver Status Mask: 0x%08x" % payload.host_driver_status.unknown_mask,
     ]
 
 
@@ -1627,6 +1796,69 @@ GET_LINK_STATUS_RESPONSE_DESCRIPTOR = PayloadDescriptor(
 )
 
 
+LINK_STATUS_CHANGE_AEN_DESCRIPTOR = PayloadDescriptor(
+    model=LinkStatusChangeAen,
+    packet_type=0xFF,
+    kind="asynchronous_event_notification",
+    name="Link Status Change",
+    cli_name="link-status-change-aen",
+    body_fields=(
+        BodyField("reserved", 3, reserved=True),
+        BodyField("aen_type", 1),
+        BodyField("link_status", 4),
+        BodyField("oem_link_status", 4),
+    ),
+    encode_parameters=(
+        EncodeParameter("--link-status", "link_status", wrapper=LinkStatusFlags),
+        EncodeParameter("--oem-link-status", "oem_link_status"),
+    ),
+    _encode_body=_encode_link_status_change_aen_body,
+    _decode_body=_decode_link_status_change_aen_body,
+    _to_json=_link_status_change_aen_to_json,
+    _human_body_lines=_link_status_change_aen_human_body_lines,
+    aen_type=AenType.LINK_STATUS_CHANGE,
+)
+
+
+CONFIGURATION_REQUIRED_AEN_DESCRIPTOR = PayloadDescriptor(
+    model=ConfigurationRequiredAen,
+    packet_type=0xFF,
+    kind="asynchronous_event_notification",
+    name="Configuration Required",
+    cli_name="configuration-required-aen",
+    body_fields=(
+        BodyField("reserved", 3, reserved=True),
+        BodyField("aen_type", 1),
+    ),
+    encode_parameters=(),
+    _encode_body=_encode_empty_aen_body,
+    _decode_body=_decode_empty_aen_body,
+    _to_json=_empty_aen_to_json,
+    _human_body_lines=_empty_aen_human_body_lines,
+    aen_type=AenType.CONFIGURATION_REQUIRED,
+)
+
+
+HOST_DRIVER_STATUS_CHANGE_AEN_DESCRIPTOR = PayloadDescriptor(
+    model=HostNetworkControllerDriverStatusChangeAen,
+    packet_type=0xFF,
+    kind="asynchronous_event_notification",
+    name="Host Network Controller Driver Status Change",
+    cli_name="host-driver-status-change-aen",
+    body_fields=(
+        BodyField("reserved", 3, reserved=True),
+        BodyField("aen_type", 1),
+        BodyField("host_driver_status", 4),
+    ),
+    encode_parameters=(EncodeParameter("--host-driver-status", "host_driver_status", wrapper=HostDriverStatusFlags),),
+    _encode_body=_encode_host_driver_status_change_aen_body,
+    _decode_body=_decode_host_driver_status_change_aen_body,
+    _to_json=_host_driver_status_change_aen_to_json,
+    _human_body_lines=_host_driver_status_change_aen_human_body_lines,
+    aen_type=AenType.HOST_NETWORK_CONTROLLER_DRIVER_STATUS_CHANGE,
+)
+
+
 SET_VLAN_FILTER_COMMAND_DESCRIPTOR = PayloadDescriptor(
     model=SetVlanFilterCommand,
     packet_type=PacketType.SET_VLAN_FILTER_COMMAND,
@@ -2029,6 +2261,9 @@ _DESCRIPTORS = (
     GET_NCSI_PASS_THROUGH_STATISTICS_COMMAND_DESCRIPTOR,
     SET_LINK_COMMAND_DESCRIPTOR,
     GET_LINK_STATUS_RESPONSE_DESCRIPTOR,
+    LINK_STATUS_CHANGE_AEN_DESCRIPTOR,
+    CONFIGURATION_REQUIRED_AEN_DESCRIPTOR,
+    HOST_DRIVER_STATUS_CHANGE_AEN_DESCRIPTOR,
     SET_VLAN_FILTER_COMMAND_DESCRIPTOR,
     ENABLE_VLAN_COMMAND_DESCRIPTOR,
     DISABLE_VLAN_COMMAND_DESCRIPTOR,
@@ -2055,4 +2290,13 @@ _DESCRIPTORS = (
     *SIMPLE_RESPONSE_DESCRIPTORS,
 )
 _DESCRIPTORS_BY_MODEL = {descriptor.model: descriptor for descriptor in _DESCRIPTORS}
-_DESCRIPTORS_BY_PACKET_TYPE = {int(descriptor.packet_type): descriptor for descriptor in _DESCRIPTORS}
+_DESCRIPTORS_BY_PACKET_TYPE = {
+    int(descriptor.packet_type): descriptor
+    for descriptor in _DESCRIPTORS
+    if descriptor.kind != "asynchronous_event_notification"
+}
+_AEN_DESCRIPTORS_BY_AEN_TYPE = {
+    int(descriptor.aen_type): descriptor
+    for descriptor in _DESCRIPTORS
+    if descriptor.kind == "asynchronous_event_notification"
+}

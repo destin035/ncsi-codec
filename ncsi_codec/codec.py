@@ -1,6 +1,7 @@
 from struct import pack, unpack
 
 from ._payload_descriptors import (
+    descriptor_for_aen_type_or_none,
     descriptor_for_model,
     descriptor_for_model_or_none,
     descriptor_for_packet_type_or_none,
@@ -458,7 +459,17 @@ def decode_payload(data, *, strict=True):
                 diagnostics.append("reserved AEN fields")
             aen_type = payload_bytes[3]
             aen_body = payload_bytes[4:]
-            if aen_type == AenType.LINK_STATUS_CHANGE:
+            descriptor = descriptor_for_aen_type_or_none(aen_type)
+            if descriptor is not None:
+                payload = descriptor.decode_body(
+                    package_id,
+                    channel_id,
+                    instance_id,
+                    payload_bytes,
+                    strict=strict,
+                    diagnostics=diagnostics,
+                )
+            elif aen_type == AenType.LINK_STATUS_CHANGE:
                 payload = _decode_link_status_change_aen(package_id, channel_id, instance_id, aen_body)
             elif aen_type == AenType.CONFIGURATION_REQUIRED:
                 payload = _decode_configuration_required_aen(package_id, channel_id, instance_id, aen_body)
