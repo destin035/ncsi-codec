@@ -1,6 +1,6 @@
 # Discovery and Capabilities Commands
 
-Status: ready-for-agent
+Status: ready-for-human
 
 ## Parent
 
@@ -12,13 +12,13 @@ Add strong API and Codec CLI support for the discovery and capabilities portion 
 
 ## Acceptance criteria
 
-- [ ] Strong immutable models exist for Get Capabilities and Get Parameters Control Commands.
-- [ ] Strong immutable models exist for matching Get Capabilities and Get Parameters Control Responses.
-- [ ] Response Result is decoded as protocol data, including failing results that must not raise decode exceptions.
-- [ ] Command-specific response bodies expose documented fields while preserving raw wire values where appropriate.
-- [ ] CLI exposes Command Encode Subcommands for Get Capabilities and Get Parameters.
-- [ ] CLI decode human and JSON output include response fields, raw wire values, flags, and checksum status.
-- [ ] Tests cover API encode/decode, CLI encode/decode, failing Response Result decode, static vectors, and round trips for both commands.
+- [x] Strong immutable models exist for Get Capabilities and Get Parameters Control Commands.
+- [x] Strong immutable models exist for matching Get Capabilities and Get Parameters Control Responses.
+- [x] Response Result is decoded as protocol data, including failing results that must not raise decode exceptions.
+- [x] Command-specific response bodies expose documented fields while preserving raw wire values where appropriate.
+- [x] CLI exposes Command Encode Subcommands for Get Capabilities and Get Parameters.
+- [x] CLI decode human and JSON output include response fields, raw wire values, flags, and checksum status.
+- [x] Tests cover API encode/decode, CLI encode/decode, failing Response Result decode, static vectors, and round trips for both commands.
 
 ## Blocked by
 

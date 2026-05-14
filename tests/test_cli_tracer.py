@@ -53,6 +53,42 @@ class CliTracerTests(unittest.TestCase):
             "0001002a15220000000000000000000012345678",
         )
 
+    def test_cli_encodes_get_capabilities_command_as_normalized_hex(self):
+        result = self.run_cli(
+            "encode",
+            "get-capabilities",
+            "--package-id",
+            "1",
+            "--channel-id",
+            "2",
+            "--instance-id",
+            "42",
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(
+            result.stdout.strip(),
+            "0001002a162200000000000000000000ffffe9b3",
+        )
+
+    def test_cli_encodes_get_parameters_command_as_normalized_hex(self):
+        result = self.run_cli(
+            "encode",
+            "get-parameters",
+            "--package-id",
+            "1",
+            "--channel-id",
+            "2",
+            "--instance-id",
+            "42",
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(
+            result.stdout.strip(),
+            "0001002a172200000000000000000000ffffe8b3",
+        )
+
     def test_cli_encodes_raw_command(self):
         result = self.run_cli(
             "encode",
@@ -199,6 +235,76 @@ class CliTracerTests(unittest.TestCase):
             decoded["raw_body_hex"],
             "00000000010203000000000066772d312e3000000000000001020304123456789abcdef0",
         )
+
+    def test_cli_decodes_get_capabilities_response_as_json(self):
+        result = self.run_cli(
+            "decode",
+            "--hex",
+            "0001002a962200200000000000000000"
+            "000000000000008300000011000000410000010000000009"
+            "0403020100000502ffff5caf",
+            "--json",
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        decoded = json.loads(result.stdout)
+        self.assertEqual(decoded["kind"], "control_response")
+        self.assertEqual(decoded["name"], "Get Capabilities")
+        self.assertEqual(decoded["response_result"], {"code": 0, "reason": 0})
+        self.assertEqual(decoded["capabilities"], 0x83)
+        self.assertEqual(decoded["broadcast_filter_capabilities"], 0x11)
+        self.assertEqual(decoded["multicast_filter_capabilities"], 0x41)
+        self.assertEqual(decoded["buffering_capabilities"], 0x100)
+        self.assertEqual(decoded["aen_control_support"], 0x9)
+        self.assertEqual(decoded["vlan_mode"], 5)
+        self.assertEqual(decoded["channel_count"], 2)
+        self.assertTrue(decoded["wire_checksum"]["valid"])
+
+    def test_cli_decodes_get_parameters_response_as_json(self):
+        result = self.run_cli(
+            "decode",
+            "--hex",
+            "0001002a972200280000000000000000"
+            "00000000030000a5050000030001000100010203"
+            "0400000105060000000000090a0b0c0d0e0f1234ffff1e72",
+            "--json",
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        decoded = json.loads(result.stdout)
+        self.assertEqual(decoded["kind"], "control_response")
+        self.assertEqual(decoded["name"], "Get Parameters")
+        self.assertEqual(decoded["response_result"], {"code": 0, "reason": 0})
+        self.assertEqual(decoded["mac_address_count"], 3)
+        self.assertEqual(decoded["mac_address_enable_flags"], 0xA5)
+        self.assertEqual(decoded["vlan_tag_count"], 5)
+        self.assertEqual(decoded["vlan_tag_enable_flags"], 0x0003)
+        self.assertEqual(decoded["link_mode"], 0x00010001)
+        self.assertEqual(decoded["broadcast_filter_mode"], 0x00010203)
+        self.assertEqual(decoded["valid_modes"], 0x04000001)
+        self.assertEqual(decoded["vlan_mode"], 5)
+        self.assertEqual(decoded["flow_control_mode"], 6)
+        self.assertEqual(decoded["aen_control_mode"], 0x00000009)
+        self.assertEqual(decoded["mac_address_hex"], "0a0b0c0d0e0f")
+        self.assertEqual(decoded["vlan_tag"], 0x1234)
+        self.assertTrue(decoded["wire_checksum"]["valid"])
+
+    def test_cli_decodes_get_parameters_response_as_human_readable_output(self):
+        result = self.run_cli(
+            "decode",
+            "--hex",
+            "0001002a972200280000000000000000"
+            "00000000030000a5050000030001000100010203"
+            "0400000105060000000000090a0b0c0d0e0f1234ffff1e72",
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Control Response: Get Parameters", result.stdout)
+        self.assertIn("Response Code: 0", result.stdout)
+        self.assertIn("MAC Address Count: 3", result.stdout)
+        self.assertIn("MAC Address Enable Flags: 0xa5", result.stdout)
+        self.assertIn("VLAN Tag: 0x1234", result.stdout)
+        self.assertIn("Wire Checksum: 0xffff1e72 (valid)", result.stdout)
 
     def test_cli_decodes_unknown_command_as_raw_payload_json(self):
         result = self.run_cli(

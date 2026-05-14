@@ -6,6 +6,10 @@ from typing import Tuple, Union
 class PacketType(IntEnum):
     GET_VERSION_ID_COMMAND = 0x15
     GET_VERSION_ID_RESPONSE = 0x95
+    GET_CAPABILITIES_COMMAND = 0x16
+    GET_CAPABILITIES_RESPONSE = 0x96
+    GET_PARAMETERS_COMMAND = 0x17
+    GET_PARAMETERS_RESPONSE = 0x97
 
 
 @dataclass(frozen=True)
@@ -56,6 +60,20 @@ class GetVersionIdCommand:
 
 
 @dataclass(frozen=True)
+class GetCapabilitiesCommand:
+    package_id: PackageId
+    channel_id: ChannelId
+    instance_id: InstanceId
+
+
+@dataclass(frozen=True)
+class GetParametersCommand:
+    package_id: PackageId
+    channel_id: ChannelId
+    instance_id: InstanceId
+
+
+@dataclass(frozen=True)
 class GetVersionIdResponse:
     package_id: PackageId
     channel_id: ChannelId
@@ -76,6 +94,45 @@ class GetVersionIdResponse:
 
 
 @dataclass(frozen=True)
+class GetCapabilitiesResponse:
+    package_id: PackageId
+    channel_id: ChannelId
+    instance_id: InstanceId
+    response_result: ResponseResult
+    capabilities: int
+    broadcast_filter_capabilities: int
+    multicast_filter_capabilities: int
+    buffering_capabilities: int
+    aen_control_support: int
+    vlan_filter_count: int
+    mixed_filter_count: int
+    multicast_filter_count: int
+    unicast_filter_count: int
+    vlan_mode: int
+    channel_count: int
+
+
+@dataclass(frozen=True)
+class GetParametersResponse:
+    package_id: PackageId
+    channel_id: ChannelId
+    instance_id: InstanceId
+    response_result: ResponseResult
+    mac_address_count: int
+    mac_address_enable_flags: int
+    vlan_tag_count: int
+    vlan_tag_enable_flags: int
+    link_mode: int
+    broadcast_filter_mode: int
+    valid_modes: int
+    vlan_mode: int
+    flow_control_mode: int
+    aen_control_mode: int
+    mac_address: bytes
+    vlan_tag: int
+
+
+@dataclass(frozen=True)
 class RawPayload:
     package_id: PackageId
     channel_id: ChannelId
@@ -87,7 +144,15 @@ class RawPayload:
     aen_type: int = None
 
 
-Payload = Union[GetVersionIdCommand, GetVersionIdResponse, RawPayload]
+Payload = Union[
+    GetVersionIdCommand,
+    GetCapabilitiesCommand,
+    GetParametersCommand,
+    GetVersionIdResponse,
+    GetCapabilitiesResponse,
+    GetParametersResponse,
+    RawPayload,
+]
 
 
 @dataclass(frozen=True)

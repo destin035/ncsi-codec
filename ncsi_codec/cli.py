@@ -6,6 +6,10 @@ from .codec import decode_payload, encode_payload
 from .errors import NcsiCodecError
 from .models import (
     ChannelId,
+    GetCapabilitiesCommand,
+    GetCapabilitiesResponse,
+    GetParametersCommand,
+    GetParametersResponse,
     GetVersionIdCommand,
     GetVersionIdResponse,
     InstanceId,
@@ -44,6 +48,18 @@ def _build_parser():
     get_version_id.add_argument("--instance-id", type=int, required=True)
     get_version_id.add_argument("--checksum-override", type=_parse_int)
 
+    get_capabilities = encode_commands.add_parser("get-capabilities")
+    get_capabilities.add_argument("--package-id", type=int, required=True)
+    get_capabilities.add_argument("--channel-id", type=int, required=True)
+    get_capabilities.add_argument("--instance-id", type=int, required=True)
+    get_capabilities.add_argument("--checksum-override", type=_parse_int)
+
+    get_parameters = encode_commands.add_parser("get-parameters")
+    get_parameters.add_argument("--package-id", type=int, required=True)
+    get_parameters.add_argument("--channel-id", type=int, required=True)
+    get_parameters.add_argument("--instance-id", type=int, required=True)
+    get_parameters.add_argument("--checksum-override", type=_parse_int)
+
     raw_command = encode_commands.add_parser("raw-command")
     raw_command.add_argument("--type", type=_parse_int, required=True)
     raw_command.add_argument("--package-id", type=int, required=True)
@@ -81,6 +97,18 @@ def _build_parser():
 def _run_encode(args):
     if args.command == "get-version-id":
         payload = GetVersionIdCommand(
+            package_id=PackageId(args.package_id),
+            channel_id=ChannelId(args.channel_id),
+            instance_id=InstanceId(args.instance_id),
+        )
+    elif args.command == "get-capabilities":
+        payload = GetCapabilitiesCommand(
+            package_id=PackageId(args.package_id),
+            channel_id=ChannelId(args.channel_id),
+            instance_id=InstanceId(args.instance_id),
+        )
+    elif args.command == "get-parameters":
+        payload = GetParametersCommand(
             package_id=PackageId(args.package_id),
             channel_id=ChannelId(args.channel_id),
             instance_id=InstanceId(args.instance_id),
@@ -154,6 +182,10 @@ def _decoded_to_json_dict(decoded):
     }
     if isinstance(payload, GetVersionIdCommand):
         result.update({"kind": "control_command", "name": "Get Version ID"})
+    elif isinstance(payload, GetCapabilitiesCommand):
+        result.update({"kind": "control_command", "name": "Get Capabilities"})
+    elif isinstance(payload, GetParametersCommand):
+        result.update({"kind": "control_command", "name": "Get Parameters"})
     elif isinstance(payload, GetVersionIdResponse):
         result.update(
             {
@@ -179,6 +211,51 @@ def _decoded_to_json_dict(decoded):
                 "manufacturer_id": payload.manufacturer_id,
             }
         )
+    elif isinstance(payload, GetCapabilitiesResponse):
+        result.update(
+            {
+                "kind": "control_response",
+                "name": "Get Capabilities",
+                "response_result": {
+                    "code": payload.response_result.code,
+                    "reason": payload.response_result.reason,
+                },
+                "capabilities": payload.capabilities,
+                "broadcast_filter_capabilities": payload.broadcast_filter_capabilities,
+                "multicast_filter_capabilities": payload.multicast_filter_capabilities,
+                "buffering_capabilities": payload.buffering_capabilities,
+                "aen_control_support": payload.aen_control_support,
+                "vlan_filter_count": payload.vlan_filter_count,
+                "mixed_filter_count": payload.mixed_filter_count,
+                "multicast_filter_count": payload.multicast_filter_count,
+                "unicast_filter_count": payload.unicast_filter_count,
+                "vlan_mode": payload.vlan_mode,
+                "channel_count": payload.channel_count,
+            }
+        )
+    elif isinstance(payload, GetParametersResponse):
+        result.update(
+            {
+                "kind": "control_response",
+                "name": "Get Parameters",
+                "response_result": {
+                    "code": payload.response_result.code,
+                    "reason": payload.response_result.reason,
+                },
+                "mac_address_count": payload.mac_address_count,
+                "mac_address_enable_flags": payload.mac_address_enable_flags,
+                "vlan_tag_count": payload.vlan_tag_count,
+                "vlan_tag_enable_flags": payload.vlan_tag_enable_flags,
+                "link_mode": payload.link_mode,
+                "broadcast_filter_mode": payload.broadcast_filter_mode,
+                "valid_modes": payload.valid_modes,
+                "vlan_mode": payload.vlan_mode,
+                "flow_control_mode": payload.flow_control_mode,
+                "aen_control_mode": payload.aen_control_mode,
+                "mac_address_hex": payload.mac_address.hex(),
+                "vlan_tag": payload.vlan_tag,
+            }
+        )
     elif isinstance(payload, RawPayload):
         raw = {
             "kind": "raw_payload",
@@ -202,8 +279,16 @@ def _decoded_to_human_text(decoded):
     lines = []
     if isinstance(payload, GetVersionIdCommand):
         lines.append("Control Command: Get Version ID")
+    elif isinstance(payload, GetCapabilitiesCommand):
+        lines.append("Control Command: Get Capabilities")
+    elif isinstance(payload, GetParametersCommand):
+        lines.append("Control Command: Get Parameters")
     elif isinstance(payload, GetVersionIdResponse):
         lines.append("Control Response: Get Version ID")
+    elif isinstance(payload, GetCapabilitiesResponse):
+        lines.append("Control Response: Get Capabilities")
+    elif isinstance(payload, GetParametersResponse):
+        lines.append("Control Response: Get Parameters")
     else:
         lines.append("Raw Payload: %s" % payload.name)
     lines.extend(
@@ -225,6 +310,37 @@ def _decoded_to_human_text(decoded):
                 "Firmware Name: %s" % payload.firmware_name.decode("ascii", "replace"),
                 "Firmware Version: 0x%08x" % payload.firmware_version,
                 "Manufacturer ID: %d" % payload.manufacturer_id,
+            ]
+        )
+    elif isinstance(payload, GetCapabilitiesResponse):
+        lines.extend(
+            [
+                "Response Code: %d" % payload.response_result.code,
+                "Reason Code: %d" % payload.response_result.reason,
+                "Capabilities: 0x%08x" % payload.capabilities,
+                "Broadcast Filter Capabilities: 0x%08x" % payload.broadcast_filter_capabilities,
+                "Multicast Filter Capabilities: 0x%08x" % payload.multicast_filter_capabilities,
+                "AEN Control Support: 0x%08x" % payload.aen_control_support,
+                "Channel Count: %d" % payload.channel_count,
+            ]
+        )
+    elif isinstance(payload, GetParametersResponse):
+        lines.extend(
+            [
+                "Response Code: %d" % payload.response_result.code,
+                "Reason Code: %d" % payload.response_result.reason,
+                "MAC Address Count: %d" % payload.mac_address_count,
+                "MAC Address Enable Flags: 0x%02x" % payload.mac_address_enable_flags,
+                "VLAN Tag Count: %d" % payload.vlan_tag_count,
+                "VLAN Tag Enable Flags: 0x%04x" % payload.vlan_tag_enable_flags,
+                "Link Mode: 0x%08x" % payload.link_mode,
+                "Broadcast Filter Mode: 0x%08x" % payload.broadcast_filter_mode,
+                "Valid Modes: 0x%08x" % payload.valid_modes,
+                "VLAN Mode: %d" % payload.vlan_mode,
+                "Flow Control Mode: %d" % payload.flow_control_mode,
+                "AEN Control Mode: 0x%08x" % payload.aen_control_mode,
+                "MAC Address: %s" % payload.mac_address.hex(),
+                "VLAN Tag: 0x%04x" % payload.vlan_tag,
             ]
         )
     elif isinstance(payload, RawPayload):
