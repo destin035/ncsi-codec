@@ -14,6 +14,127 @@ class CliTracerTests(unittest.TestCase):
             text=True,
         )
 
+    def test_cli_help_lists_complete_standard_encode_subcommands(self):
+        result = self.run_cli("encode", "--help")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        expected_subcommands = (
+            "clear-initial-state",
+            "clear-initial-state-response",
+            "select-package",
+            "select-package-response",
+            "deselect-package",
+            "deselect-package-response",
+            "enable-channel",
+            "enable-channel-response",
+            "disable-channel",
+            "disable-channel-response",
+            "reset-channel",
+            "reset-channel-response",
+            "enable-channel-network-tx",
+            "enable-channel-network-tx-response",
+            "disable-channel-network-tx",
+            "disable-channel-network-tx-response",
+            "aen-enable",
+            "aen-enable-response",
+            "set-link",
+            "set-link-response",
+            "get-link-status",
+            "get-link-status-response",
+            "set-vlan-filter",
+            "set-vlan-filter-response",
+            "enable-vlan",
+            "enable-vlan-response",
+            "disable-vlan",
+            "disable-vlan-response",
+            "set-mac-address",
+            "set-mac-address-response",
+            "enable-broadcast-filtering",
+            "enable-broadcast-filtering-response",
+            "disable-broadcast-filtering",
+            "disable-broadcast-filtering-response",
+            "enable-global-multicast-filtering",
+            "enable-global-multicast-filtering-response",
+            "disable-global-multicast-filtering",
+            "disable-global-multicast-filtering-response",
+            "set-ncsi-flow-control",
+            "set-ncsi-flow-control-response",
+            "get-version-id",
+            "get-version-id-response",
+            "get-capabilities",
+            "get-capabilities-response",
+            "get-parameters",
+            "get-parameters-response",
+            "get-controller-packet-statistics",
+            "get-controller-packet-statistics-response",
+            "get-ncsi-statistics",
+            "get-ncsi-statistics-response",
+            "get-ncsi-pass-through-statistics",
+            "get-ncsi-pass-through-statistics-response",
+            "get-package-status",
+            "get-package-status-response",
+            "oem-command",
+            "oem-response",
+            "pldm-request-over-ncsi-over-rbt",
+            "pldm-request-over-ncsi-over-rbt-response",
+            "get-package-uuid",
+            "get-package-uuid-response",
+            "query-pending-nc-pldm-request",
+            "query-pending-nc-pldm-request-response",
+            "send-nc-pldm-reply",
+            "send-nc-pldm-reply-response",
+            "get-mc-mac-address",
+            "get-mc-mac-address-response",
+        )
+        for subcommand in expected_subcommands:
+            with self.subTest(subcommand=subcommand):
+                self.assertIn(subcommand, result.stdout)
+
+    def test_cli_encodes_newly_exposed_standard_responses(self):
+        examples = [
+            (
+                (
+                    "select-package-response",
+                    "--response-code",
+                    "0",
+                    "--reason-code",
+                    "0",
+                ),
+                "0001002a81220004000000000000000000000000ffff7eaf",
+            ),
+            (
+                (
+                    "get-link-status-response",
+                    "--response-code",
+                    "0",
+                    "--reason-code",
+                    "0",
+                    "--link-status",
+                    "0x80000001",
+                    "--other-indications",
+                    "0x40000000",
+                    "--oem-link-status",
+                    "0x12345678",
+                ),
+                "0001002a8a220010000000000000000000000000800000014000000012345678fffe4cf6",
+            ),
+        ]
+        for command_args, expected_hex in examples:
+            with self.subTest(command=command_args[0]):
+                result = self.run_cli(
+                    "encode",
+                    *command_args,
+                    "--package-id",
+                    "1",
+                    "--channel-id",
+                    "2",
+                    "--instance-id",
+                    "42",
+                )
+
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stdout.strip(), expected_hex)
+
     def test_cli_encodes_get_version_id_command_as_normalized_hex(self):
         result = self.run_cli(
             "encode",
@@ -315,7 +436,7 @@ class CliTracerTests(unittest.TestCase):
             ),
             (
                 "get-mc-mac-address",
-                "0001002a532200000000000000000000ffffacb3",
+                "0001002a582200000000000000000000ffffa7b3",
             ),
         ]
         for command, expected_hex in examples:
@@ -498,8 +619,8 @@ class CliTracerTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(
             result.stdout.strip(),
-            "0001002ad32200140000000000000000"
-            "00000000020000000a0b0c0d0e0f1a1b1c1d1e1ffffeb221",
+            "0001002ad82200140000000000000000"
+            "00000000020000000a0b0c0d0e0f1a1b1c1d1e1ffffead21",
         )
 
     def test_cli_encodes_link_status_change_aen_as_normalized_hex(self):
@@ -1325,8 +1446,8 @@ class CliTracerTests(unittest.TestCase):
         result = self.run_cli(
             "decode",
             "--hex",
-            "0001002ad32200140000000000000000"
-            "00000000020000000a0b0c0d0e0f1a1b1c1d1e1ffffeb221",
+            "0001002ad82200140000000000000000"
+            "00000000020000000a0b0c0d0e0f1a1b1c1d1e1ffffead21",
             "--json",
         )
 
@@ -1343,15 +1464,15 @@ class CliTracerTests(unittest.TestCase):
         result = self.run_cli(
             "decode",
             "--hex",
-            "0001002ad32200140000000000000000"
-            "00000000020000000a0b0c0d0e0f1a1b1c1d1e1ffffeb221",
+            "0001002ad82200140000000000000000"
+            "00000000020000000a0b0c0d0e0f1a1b1c1d1e1ffffead21",
         )
 
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("Control Response: Get MC MAC Address", result.stdout)
         self.assertIn("Address Count: 2", result.stdout)
         self.assertIn("MAC Addresses: 0a0b0c0d0e0f, 1a1b1c1d1e1f", result.stdout)
-        self.assertIn("Wire Checksum: 0xfffeb221 (valid)", result.stdout)
+        self.assertIn("Wire Checksum: 0xfffead21 (valid)", result.stdout)
 
     def test_cli_decodes_unknown_command_as_raw_payload_json(self):
         result = self.run_cli(

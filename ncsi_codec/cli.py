@@ -115,34 +115,51 @@ def _build_parser():
     encode = actions.add_parser("encode")
     encode_commands = encode.add_subparsers(dest="command", required=True)
     _add_identifiers(encode_commands.add_parser("clear-initial-state"))
+    _add_simple_response_parser(encode_commands, "clear-initial-state-response")
 
     select_package = encode_commands.add_parser("select-package")
     _add_identifiers(select_package)
     select_package.add_argument("--hardware-arbitration", type=_parse_int, required=True)
+    _add_simple_response_parser(encode_commands, "select-package-response")
 
     _add_identifiers(encode_commands.add_parser("deselect-package"))
+    _add_simple_response_parser(encode_commands, "deselect-package-response")
     _add_identifiers(encode_commands.add_parser("enable-channel"))
+    _add_simple_response_parser(encode_commands, "enable-channel-response")
 
     disable_channel = encode_commands.add_parser("disable-channel")
     _add_identifiers(disable_channel)
     disable_channel.add_argument("--allow-link-down", type=_parse_int, required=True)
+    _add_simple_response_parser(encode_commands, "disable-channel-response")
 
     _add_identifiers(encode_commands.add_parser("reset-channel"))
+    _add_simple_response_parser(encode_commands, "reset-channel-response")
 
     _add_identifiers(encode_commands.add_parser("enable-channel-network-tx"))
+    _add_simple_response_parser(encode_commands, "enable-channel-network-tx-response")
     _add_identifiers(encode_commands.add_parser("disable-channel-network-tx"))
+    _add_simple_response_parser(encode_commands, "disable-channel-network-tx-response")
 
     aen_enable = encode_commands.add_parser("aen-enable")
     _add_identifiers(aen_enable)
     aen_enable.add_argument("--mc-id", type=_parse_int, required=True)
     aen_enable.add_argument("--mode", type=_parse_int, required=True)
+    _add_simple_response_parser(encode_commands, "aen-enable-response")
 
     set_link = encode_commands.add_parser("set-link")
     _add_identifiers(set_link)
     set_link.add_argument("--link-mode", type=_parse_int, required=True)
     set_link.add_argument("--oem-link-mode", type=_parse_int, required=True)
+    _add_simple_response_parser(encode_commands, "set-link-response")
 
     _add_identifiers(encode_commands.add_parser("get-link-status"))
+    get_link_status_response = encode_commands.add_parser("get-link-status-response")
+    _add_identifiers(get_link_status_response)
+    get_link_status_response.add_argument("--response-code", type=_parse_int, required=True)
+    get_link_status_response.add_argument("--reason-code", type=_parse_int, required=True)
+    get_link_status_response.add_argument("--link-status", type=_parse_int, required=True)
+    get_link_status_response.add_argument("--other-indications", type=_parse_int, required=True)
+    get_link_status_response.add_argument("--oem-link-status", type=_parse_int, required=True)
 
     set_vlan_filter = encode_commands.add_parser("set-vlan-filter")
     _add_identifiers(set_vlan_filter)
@@ -226,8 +243,41 @@ def _build_parser():
     get_version_id = encode_commands.add_parser("get-version-id")
     _add_identifiers(get_version_id)
 
+    get_version_id_response = encode_commands.add_parser("get-version-id-response")
+    _add_identifiers(get_version_id_response)
+    get_version_id_response.add_argument("--response-code", type=_parse_int, required=True)
+    get_version_id_response.add_argument("--reason-code", type=_parse_int, required=True)
+    get_version_id_response.add_argument("--major", type=_parse_int, required=True)
+    get_version_id_response.add_argument("--minor", type=_parse_int, required=True)
+    get_version_id_response.add_argument("--update", type=_parse_int, required=True)
+    get_version_id_response.add_argument("--alpha1", type=_parse_int, required=True)
+    get_version_id_response.add_argument("--alpha2", type=_parse_int, required=True)
+    get_version_id_response.add_argument("--firmware-name-hex", required=True)
+    get_version_id_response.add_argument("--firmware-version", type=_parse_int, required=True)
+    get_version_id_response.add_argument("--pci-vendor-id", type=_parse_int, required=True)
+    get_version_id_response.add_argument("--pci-device-id", type=_parse_int, required=True)
+    get_version_id_response.add_argument("--pci-subsystem-vendor-id", type=_parse_int, required=True)
+    get_version_id_response.add_argument("--pci-subsystem-id", type=_parse_int, required=True)
+    get_version_id_response.add_argument("--manufacturer-id", type=_parse_int, required=True)
+
     get_capabilities = encode_commands.add_parser("get-capabilities")
     _add_identifiers(get_capabilities)
+
+    get_capabilities_response = encode_commands.add_parser("get-capabilities-response")
+    _add_identifiers(get_capabilities_response)
+    get_capabilities_response.add_argument("--response-code", type=_parse_int, required=True)
+    get_capabilities_response.add_argument("--reason-code", type=_parse_int, required=True)
+    get_capabilities_response.add_argument("--capabilities", type=_parse_int, required=True)
+    get_capabilities_response.add_argument("--broadcast-filter-capabilities", type=_parse_int, required=True)
+    get_capabilities_response.add_argument("--multicast-filter-capabilities", type=_parse_int, required=True)
+    get_capabilities_response.add_argument("--buffering-capabilities", type=_parse_int, required=True)
+    get_capabilities_response.add_argument("--aen-control-support", type=_parse_int, required=True)
+    get_capabilities_response.add_argument("--vlan-filter-count", type=_parse_int, required=True)
+    get_capabilities_response.add_argument("--mixed-filter-count", type=_parse_int, required=True)
+    get_capabilities_response.add_argument("--multicast-filter-count", type=_parse_int, required=True)
+    get_capabilities_response.add_argument("--unicast-filter-count", type=_parse_int, required=True)
+    get_capabilities_response.add_argument("--vlan-mode", type=_parse_int, required=True)
+    get_capabilities_response.add_argument("--channel-count", type=_parse_int, required=True)
 
     get_parameters = encode_commands.add_parser("get-parameters")
     _add_identifiers(get_parameters)
@@ -250,7 +300,19 @@ def _build_parser():
     get_parameters_response.add_argument("--vlan-tag", type=_parse_int, action="append", default=[])
 
     _add_identifiers(encode_commands.add_parser("get-controller-packet-statistics"))
+    get_controller_packet_statistics_response = encode_commands.add_parser(
+        "get-controller-packet-statistics-response"
+    )
+    _add_identifiers(get_controller_packet_statistics_response)
+    get_controller_packet_statistics_response.add_argument("--response-code", type=_parse_int, required=True)
+    get_controller_packet_statistics_response.add_argument("--reason-code", type=_parse_int, required=True)
+    _add_counter_arguments(get_controller_packet_statistics_response, _CONTROLLER_STATISTICS_FIELDS)
     _add_identifiers(encode_commands.add_parser("get-ncsi-statistics"))
+    get_ncsi_statistics_response = encode_commands.add_parser("get-ncsi-statistics-response")
+    _add_identifiers(get_ncsi_statistics_response)
+    get_ncsi_statistics_response.add_argument("--response-code", type=_parse_int, required=True)
+    get_ncsi_statistics_response.add_argument("--reason-code", type=_parse_int, required=True)
+    _add_counter_arguments(get_ncsi_statistics_response, _NCSI_STATISTICS_FIELDS)
     _add_identifiers(encode_commands.add_parser("get-ncsi-pass-through-statistics"))
     _add_identifiers(encode_commands.add_parser("get-package-status"))
     _add_identifiers(encode_commands.add_parser("get-package-uuid"))
@@ -391,6 +453,13 @@ def _add_identifiers(command):
     command.add_argument("--pretty", action="store_true")
 
 
+def _add_simple_response_parser(commands, name):
+    response = commands.add_parser(name)
+    _add_identifiers(response)
+    response.add_argument("--response-code", type=_parse_int, required=True)
+    response.add_argument("--reason-code", type=_parse_int, required=True)
+
+
 def _add_counter_arguments(command, fields):
     for field, _label in fields:
         command.add_argument("--" + field.replace("_", "-"), type=_parse_int, required=True)
@@ -435,6 +504,13 @@ def _run_encode(args):
             channel_id=ChannelId(args.channel_id),
             instance_id=InstanceId(args.instance_id),
         )
+    elif args.command in _SIMPLE_RESPONSE_COMMANDS:
+        payload = _SIMPLE_RESPONSE_COMMANDS[args.command](
+            package_id=PackageId(args.package_id),
+            channel_id=ChannelId(args.channel_id),
+            instance_id=InstanceId(args.instance_id),
+            response_result=ResponseResult(args.response_code, args.reason_code),
+        )
     elif args.command == "enable-channel-network-tx":
         payload = EnableChannelNetworkTxCommand(
             package_id=PackageId(args.package_id),
@@ -468,6 +544,16 @@ def _run_encode(args):
             package_id=PackageId(args.package_id),
             channel_id=ChannelId(args.channel_id),
             instance_id=InstanceId(args.instance_id),
+        )
+    elif args.command == "get-link-status-response":
+        payload = GetLinkStatusResponse(
+            package_id=PackageId(args.package_id),
+            channel_id=ChannelId(args.channel_id),
+            instance_id=InstanceId(args.instance_id),
+            response_result=ResponseResult(args.response_code, args.reason_code),
+            link_status=LinkStatusFlags(args.link_status),
+            other_indications=args.other_indications,
+            oem_link_status=args.oem_link_status,
         )
     elif args.command == "set-vlan-filter":
         payload = SetVlanFilterCommand(
@@ -602,11 +688,48 @@ def _run_encode(args):
             channel_id=ChannelId(args.channel_id),
             instance_id=InstanceId(args.instance_id),
         )
+    elif args.command == "get-version-id-response":
+        payload = GetVersionIdResponse(
+            package_id=PackageId(args.package_id),
+            channel_id=ChannelId(args.channel_id),
+            instance_id=InstanceId(args.instance_id),
+            response_result=ResponseResult(args.response_code, args.reason_code),
+            major=args.major,
+            minor=args.minor,
+            update=args.update,
+            alpha1=args.alpha1,
+            alpha2=args.alpha2,
+            firmware_name=_parse_hex(args.firmware_name_hex),
+            firmware_version=args.firmware_version,
+            pci_vendor_id=args.pci_vendor_id,
+            pci_device_id=args.pci_device_id,
+            pci_subsystem_vendor_id=args.pci_subsystem_vendor_id,
+            pci_subsystem_id=args.pci_subsystem_id,
+            manufacturer_id=args.manufacturer_id,
+        )
     elif args.command == "get-capabilities":
         payload = GetCapabilitiesCommand(
             package_id=PackageId(args.package_id),
             channel_id=ChannelId(args.channel_id),
             instance_id=InstanceId(args.instance_id),
+        )
+    elif args.command == "get-capabilities-response":
+        payload = GetCapabilitiesResponse(
+            package_id=PackageId(args.package_id),
+            channel_id=ChannelId(args.channel_id),
+            instance_id=InstanceId(args.instance_id),
+            response_result=ResponseResult(args.response_code, args.reason_code),
+            capabilities=args.capabilities,
+            broadcast_filter_capabilities=args.broadcast_filter_capabilities,
+            multicast_filter_capabilities=args.multicast_filter_capabilities,
+            buffering_capabilities=args.buffering_capabilities,
+            aen_control_support=args.aen_control_support,
+            vlan_filter_count=args.vlan_filter_count,
+            mixed_filter_count=args.mixed_filter_count,
+            multicast_filter_count=args.multicast_filter_count,
+            unicast_filter_count=args.unicast_filter_count,
+            vlan_mode=args.vlan_mode,
+            channel_count=args.channel_count,
         )
     elif args.command == "get-parameters":
         payload = GetParametersCommand(
@@ -639,11 +762,27 @@ def _run_encode(args):
             channel_id=ChannelId(args.channel_id),
             instance_id=InstanceId(args.instance_id),
         )
+    elif args.command == "get-controller-packet-statistics-response":
+        payload = GetControllerPacketStatisticsResponse(
+            package_id=PackageId(args.package_id),
+            channel_id=ChannelId(args.channel_id),
+            instance_id=InstanceId(args.instance_id),
+            response_result=ResponseResult(args.response_code, args.reason_code),
+            **_counter_values(args, _CONTROLLER_STATISTICS_FIELDS),
+        )
     elif args.command == "get-ncsi-statistics":
         payload = GetNcsiStatisticsCommand(
             package_id=PackageId(args.package_id),
             channel_id=ChannelId(args.channel_id),
             instance_id=InstanceId(args.instance_id),
+        )
+    elif args.command == "get-ncsi-statistics-response":
+        payload = GetNcsiStatisticsResponse(
+            package_id=PackageId(args.package_id),
+            channel_id=ChannelId(args.channel_id),
+            instance_id=InstanceId(args.instance_id),
+            response_result=ResponseResult(args.response_code, args.reason_code),
+            **_counter_values(args, _NCSI_STATISTICS_FIELDS),
         )
     elif args.command == "get-ncsi-pass-through-statistics":
         payload = GetNcsiPassThroughStatisticsCommand(
@@ -1732,6 +1871,19 @@ _LIFECYCLE_RESPONSE_MODELS = (
     DisableChannelResponse,
     ResetChannelResponse,
 )
+
+_SIMPLE_RESPONSE_COMMANDS = {
+    "clear-initial-state-response": ClearInitialStateResponse,
+    "select-package-response": SelectPackageResponse,
+    "deselect-package-response": DeselectPackageResponse,
+    "enable-channel-response": EnableChannelResponse,
+    "disable-channel-response": DisableChannelResponse,
+    "reset-channel-response": ResetChannelResponse,
+    "enable-channel-network-tx-response": EnableChannelNetworkTxResponse,
+    "disable-channel-network-tx-response": DisableChannelNetworkTxResponse,
+    "aen-enable-response": AenEnableResponse,
+    "set-link-response": SetLinkResponse,
+}
 
 _LINK_NAMES = {
     SetLinkResponse: "Set Link",

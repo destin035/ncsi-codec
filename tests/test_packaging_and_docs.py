@@ -81,6 +81,20 @@ class PackagingAndDocsTests(unittest.TestCase):
         self.assertIn("raw vendor-specific", readme)
         self.assertIn("OemControlCommand", readme)
 
+    def test_readme_documents_complete_standard_command_scope_and_opaque_standard_bodies(self):
+        readme = pathlib.Path("README.md").read_text(encoding="utf-8")
+
+        self.assertIn("Complete Standard Control Command Set", readme)
+        self.assertIn("Target Specification", readme)
+        self.assertIn("PLDM-over-NC-SI-over-RBT", readme)
+        self.assertIn("Opaque Standard Body", readme)
+        self.assertIn("not parsed as PLDM protocol semantics", readme)
+        self.assertIn("not Raw Body fallback", readme)
+        self.assertIn("PldmRequestOverNcsiOverRbtCommand", readme)
+        self.assertIn("query-pending-nc-pldm-request", readme)
+        self.assertNotIn("Bring-up Command Set-only", readme)
+        self.assertNotIn("Bring-up Command Set only", readme)
+
     def test_readme_documents_ethernet_helpers_and_boundaries(self):
         readme = pathlib.Path("README.md").read_text(encoding="utf-8")
 

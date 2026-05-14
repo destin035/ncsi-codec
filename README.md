@@ -4,6 +4,8 @@
 
 The core API encodes and decodes NC-SI Payload bytes. It has no transport client, no raw socket access, no packet capture parser, no session management, and no automatic Instance ID allocation.
 
+The implementation targets the DMTF DSP0222 NC-SI 1.2.0 Target Specification. It models the Complete Standard Control Command Set as NC-SI Control Commands and matching Control Responses, with OEM Extension and PLDM-over-NC-SI-over-RBT boundaries documented below.
+
 ## Installation And Execution
 
 Install the package with any PEP 517 compatible Python packaging tool. The package import name is `ncsi_codec`, and the console script is `ncsi-codec`.
@@ -36,6 +38,32 @@ assert decoded.wire_checksum.valid
 ```
 
 Detailed Control Command, Control Response, Asynchronous Event Notification, OEM, and raw-body models live in `ncsi_codec.models` so the top-level API stays small.
+
+## Complete Standard Control Command Set
+
+The NC-SI Codec models the Complete Standard Control Command Set defined by the Target Specification for NC-SI payload encoding and decoding. Each strongly modeled Control Command has a Command Encode Subcommand, and each strongly modeled Control Response has a Response Encode Subcommand.
+
+Unknown future Control Commands, Control Responses, and Asynchronous Event Notifications remain wire-visible through Raw Body fallback when their NC-SI wire representation is valid. This keeps unknown payloads inspectable without treating them as supported standard message bodies.
+
+## Opaque Standard Body
+
+PLDM-over-NC-SI-over-RBT messages are standard NC-SI messages whose nested PLDM bytes are preserved as an Opaque Standard Body. Those bytes are not parsed as PLDM protocol semantics, and Opaque Standard Body is not Raw Body fallback.
+
+```python
+from ncsi_codec.models import PldmRequestOverNcsiOverRbtCommand
+
+pldm = PldmRequestOverNcsiOverRbtCommand(
+    package_id=PackageId(1),
+    channel_id=ChannelId(2),
+    instance_id=InstanceId(42),
+    opaque_body=bytes.fromhex("80010203deadbe"),
+)
+```
+
+```sh
+ncsi-codec encode pldm-request-over-ncsi-over-rbt --package-id 1 --channel-id 2 --instance-id 42 --opaque-body 80010203deadbe
+ncsi-codec encode query-pending-nc-pldm-request --package-id 1 --channel-id 2 --instance-id 42
+```
 
 ## Codec CLI
 

@@ -20,7 +20,7 @@ class GetMcMacAddressTests(unittest.TestCase):
 
         encoded = encode_payload(command)
 
-        self.assertEqual(encoded.hex(), "0001002a532200000000000000000000ffffacb3")
+        self.assertEqual(encoded.hex(), "0001002a582200000000000000000000ffffa7b3")
         self.assertEqual(decode_payload(encoded).payload, command)
 
     def test_get_mc_mac_address_response_preserves_multiple_addresses(self):
@@ -40,8 +40,8 @@ class GetMcMacAddressTests(unittest.TestCase):
 
         self.assertEqual(
             encoded.hex(),
-            "0001002ad32200140000000000000000"
-            "00000000020000000a0b0c0d0e0f1a1b1c1d1e1ffffeb221",
+            "0001002ad82200140000000000000000"
+            "00000000020000000a0b0c0d0e0f1a1b1c1d1e1ffffead21",
         )
         self.assertEqual(decode_payload(encoded).payload, response)
 
@@ -57,7 +57,7 @@ class GetMcMacAddressTests(unittest.TestCase):
 
         encoded = encode_payload(response)
 
-        self.assertEqual(encoded.hex(), "0001002ad322000800000000000000000000000000000000ffff2cab")
+        self.assertEqual(encoded.hex(), "0001002ad822000800000000000000000000000000000000ffff27ab")
         self.assertEqual(decode_payload(encoded).payload, response)
 
     def test_get_mc_mac_address_response_rejects_count_mismatches(self):
@@ -78,7 +78,7 @@ class GetMcMacAddressTests(unittest.TestCase):
             package_id=PackageId(1),
             channel_id=ChannelId(2),
             instance_id=InstanceId(42),
-            packet_type=0xD3,
+            packet_type=0xD8,
             name="Get MC MAC Address",
             raw_body=b"\x02\x00\x00\x00\x0a\x0b\x0c\x0d\x0e\x0f",
             response_result=ResponseResult(code=0, reason=0),
