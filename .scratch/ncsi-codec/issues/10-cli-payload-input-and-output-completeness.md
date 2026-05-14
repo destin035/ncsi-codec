@@ -1,6 +1,6 @@
 # CLI Payload Input and Output Completeness
 
-Status: ready-for-agent
+Status: ready-for-human
 
 ## Parent
 
@@ -12,19 +12,19 @@ Complete the Codec CLI adapter so it can exercise the NC-SI Codec through all ag
 
 ## Acceptance criteria
 
-- [ ] CLI decode accepts direct hex input.
-- [ ] CLI decode accepts file input as raw bytes when requested.
-- [ ] CLI decode accepts file input as hex text when requested.
-- [ ] CLI decode accepts stdin input as raw bytes when requested.
-- [ ] CLI decode accepts stdin input as hex text when requested.
-- [ ] Input format selection clearly distinguishes raw bytes from hex text for files and stdin.
-- [ ] Hex input accepts common separators and prefixes while output stays normalized.
-- [ ] CLI encode output defaults to lowercase continuous hex.
-- [ ] CLI encode supports pretty hex output.
-- [ ] Human-readable Decode Output is complete rather than lossy, including decoded fields, raw wire values, checksum status, raw bodies, trailing bytes, and diagnostics when present.
-- [ ] JSON Decode Output uses stable field names and lowercase continuous hex strings for all bytes.
-- [ ] CLI success writes to stdout, errors write to stderr, argument errors exit with argparse semantics, and protocol errors exit non-zero as agreed.
-- [ ] Tests cover all input modes, output normalization, JSON structure, human output completeness, stdout/stderr behavior, exit codes, and representative CLI/API equivalence.
+- [x] CLI decode accepts direct hex input.
+- [x] CLI decode accepts file input as raw bytes when requested.
+- [x] CLI decode accepts file input as hex text when requested.
+- [x] CLI decode accepts stdin input as raw bytes when requested.
+- [x] CLI decode accepts stdin input as hex text when requested.
+- [x] Input format selection clearly distinguishes raw bytes from hex text for files and stdin.
+- [x] Hex input accepts common separators and prefixes while output stays normalized.
+- [x] CLI encode output defaults to lowercase continuous hex.
+- [x] CLI encode supports pretty hex output.
+- [x] Human-readable Decode Output is complete rather than lossy, including decoded fields, raw wire values, checksum status, raw bodies, trailing bytes, and diagnostics when present.
+- [x] JSON Decode Output uses stable field names and lowercase continuous hex strings for all bytes.
+- [x] CLI success writes to stdout, errors write to stderr, argument errors exit with argparse semantics, and protocol errors exit non-zero as agreed.
+- [x] Tests cover all input modes, output normalization, JSON structure, human output completeness, stdout/stderr behavior, exit codes, and representative CLI/API equivalence.
 
 ## Blocked by
 

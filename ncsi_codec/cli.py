@@ -167,7 +167,11 @@ def _build_parser():
     raw_aen.add_argument("--checksum-override", type=_parse_int)
 
     decode = actions.add_parser("decode")
-    decode.add_argument("--hex", dest="hex_input", required=True)
+    input_source = decode.add_mutually_exclusive_group(required=True)
+    input_source.add_argument("--hex", dest="hex_input")
+    input_source.add_argument("--file", dest="file_input")
+    input_source.add_argument("--stdin", action="store_true", dest="stdin_input")
+    decode.add_argument("--input-format", choices=("raw", "hex"))
     decode.add_argument("--json", action="store_true")
     decode.add_argument("--lenient", action="store_true")
 
@@ -179,6 +183,7 @@ def _add_identifiers(command):
     command.add_argument("--channel-id", type=int, required=True)
     command.add_argument("--instance-id", type=int, required=True)
     command.add_argument("--checksum-override", type=_parse_int)
+    command.add_argument("--pretty", action="store_true")
 
 
 def _run_encode(args):
@@ -353,14 +358,32 @@ def _run_encode(args):
         )
     else:
         raise ValueError("unsupported encode command")
-    return encode_payload(payload, checksum_override=args.checksum_override).hex()
+    encoded = encode_payload(payload, checksum_override=args.checksum_override)
+    if getattr(args, "pretty", False):
+        return " ".join("%02x" % byte for byte in encoded)
+    return encoded.hex()
 
 
 def _run_decode(args):
-    payload = decode_payload(_parse_hex(args.hex_input), strict=not args.lenient)
+    payload = decode_payload(_read_decode_input(args), strict=not args.lenient)
     if args.json:
         return json.dumps(_decoded_to_json_dict(payload), sort_keys=True)
     return _decoded_to_human_text(payload)
+
+
+def _read_decode_input(args):
+    if args.hex_input is not None:
+        return _parse_hex(args.hex_input)
+    if args.input_format is None:
+        raise ValueError("--input-format is required with --file or --stdin")
+    if args.file_input is not None:
+        with open(args.file_input, "rb") as payload_file:
+            data = payload_file.read()
+    else:
+        data = sys.stdin.buffer.read()
+    if args.input_format == "raw":
+        return data
+    return _parse_hex(data.decode("ascii"))
 
 
 def _parse_hex(value):
@@ -796,6 +819,8 @@ def _decoded_to_human_text(decoded):
         )
     elif isinstance(payload, RawPayload):
         lines.append("Raw Body: %s" % payload.raw_body.hex())
+    if decoded.trailing_bytes:
+        lines.append("Trailing Bytes: %s" % decoded.trailing_bytes.hex())
     if decoded.diagnostics:
         lines.append("Diagnostics: %s" % ", ".join(decoded.diagnostics))
     return "\n".join(lines)
