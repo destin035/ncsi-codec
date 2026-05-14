@@ -60,6 +60,10 @@ _Avoid_: Ethernet frame, raw packet
 A project-owned description of one **NC-SI Payload** shape, including its wire identity, modeled value, field layout, and presentation metadata.
 _Avoid_: parser table, message registry, command schema
 
+**Payload Field**:
+A project-owned description of one field within a **Payload Descriptor** body layout, including its wire width, model mapping, validation behavior, command-line parameter behavior, and decode presentation defaults.
+_Avoid_: field metadata, struct entry, CLI option
+
 **Ethernet Frame**:
 A layer-2 frame that may carry exactly one **NC-SI Payload**.
 _Avoid_: NC-SI payload
@@ -176,6 +180,7 @@ _Avoid_: sequence number, transaction id
 - The **NC-SI Protocol Reference** cites the **Target Specification** at the top level rather than carrying per-section or per-table specification references.
 - The **NC-SI Protocol Reference** covers the **Complete Standard Control Command Set** and all standard **Asynchronous Event Notification** semantics from the **Target Specification**, with **NC-SI Codec** support status separated from protocol facts.
 - Each strongly modeled **NC-SI Payload** may have a **Payload Descriptor** used by both the **NC-SI Codec** and **Codec CLI** to keep protocol behavior and presentation metadata equivalent.
+- A **Payload Descriptor** is made from **Payload Fields** so body encoding, body decoding, validation, command-line parameter behavior, **JSON Decode Output**, and **Human-readable Decode Output** derive from one field description when the payload has ordinary wire structure.
 - A decoded **NC-SI Payload** is a **Control Command**, **Control Response**, or **Asynchronous Event Notification**.
 - A payload kind can be recognized even when its body is represented as a **Raw Body**.
 - The **Bring-up Command Set** includes `Clear Initial State`, `Select Package`, `Deselect Package`, `Enable Channel`, `Disable Channel`, `Reset Channel`, `Get Version ID`, `Get Capabilities`, `Get Parameters`, `Get Controller Packet Statistics`, `Get NC-SI Statistics`, `Set Link`, `Get Link Status`, `Disable Channel Network TX`, `Enable Channel Network TX`, and `AEN Enable`.
