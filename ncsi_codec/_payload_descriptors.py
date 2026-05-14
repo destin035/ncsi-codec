@@ -9,26 +9,39 @@ from .models import (
     ClearInitialStateResponse,
     DeselectPackageCommand,
     DeselectPackageResponse,
+    DisableBroadcastFilteringCommand,
     DisableBroadcastFilteringResponse,
     DisableChannelNetworkTxResponse,
     DisableChannelResponse,
+    DisableGlobalMulticastFilteringCommand,
     DisableGlobalMulticastFilteringResponse,
+    DisableVlanCommand,
     DisableVlanResponse,
+    EnableBroadcastFilteringCommand,
     EnableBroadcastFilteringResponse,
     EnableChannelCommand,
     EnableChannelNetworkTxResponse,
     EnableChannelResponse,
+    EnableGlobalMulticastFilteringCommand,
     EnableGlobalMulticastFilteringResponse,
+    EnableVlanCommand,
     EnableVlanResponse,
+    GetLinkStatusCommand,
+    GetLinkStatusResponse,
     GetVersionIdCommand,
     GetVersionIdResponse,
+    LinkStatusFlags,
     PacketType,
     ResponseResult,
     ResetChannelResponse,
     SelectPackageResponse,
+    SetLinkCommand,
     SetLinkResponse,
+    SetMacAddressCommand,
     SetMacAddressResponse,
+    SetNcsiFlowControlCommand,
     SetNcsiFlowControlResponse,
+    SetVlanFilterCommand,
     SetVlanFilterResponse,
 )
 
@@ -45,6 +58,7 @@ class EncodeParameter:
     option: str
     dest: str
     value_type: str = "int"
+    wrapper: Callable = None
 
 
 @dataclass(frozen=True)
@@ -268,6 +282,210 @@ def _decode_get_version_id_response_body(
     )
 
 
+def _encode_set_link_command_body(_descriptor, payload):
+    return pack("!II", payload.link_mode, payload.oem_link_mode)
+
+
+def _decode_set_link_command_body(
+    descriptor,
+    package_id,
+    channel_id,
+    instance_id,
+    body,
+    *,
+    strict=True,
+    diagnostics=None,
+):
+    if len(body) != descriptor.body_length:
+        raise ValidationError("Set Link Control Command payload must be 8 bytes")
+    link_mode, oem_link_mode = unpack("!II", body)
+    return descriptor.model(package_id, channel_id, instance_id, link_mode, oem_link_mode)
+
+
+def _encode_get_link_status_response_body(_descriptor, payload):
+    return pack(
+        "!HHIII",
+        payload.response_result.code,
+        payload.response_result.reason,
+        payload.link_status.raw,
+        payload.other_indications,
+        payload.oem_link_status,
+    )
+
+
+def _validate_byte(name, value):
+    if not 0 <= value <= 0xFF:
+        raise EncodeError("%s must be in range 0..255" % name)
+    return value
+
+
+def _encode_set_vlan_filter_command_body(_descriptor, payload):
+    return pack(
+        "!HHHBB",
+        0,
+        payload.vlan_id,
+        0,
+        _validate_byte("filter_index", payload.filter_index),
+        _validate_byte("enable", payload.enable),
+    )
+
+
+def _encode_reserved_three_byte_command_body(_descriptor, payload):
+    return b"\x00\x00\x00" + bytes([_validate_byte("mode", payload.mode)])
+
+
+def _decode_reserved_three_byte_command_body(
+    descriptor,
+    package_id,
+    channel_id,
+    instance_id,
+    body,
+    *,
+    strict=True,
+    diagnostics=None,
+):
+    if len(body) < descriptor.body_length:
+        raise ValidationError("%s Control Command payload must be 4 bytes" % descriptor.name)
+    if len(body) != descriptor.body_length:
+        if strict:
+            raise ValidationError("%s Control Command payload must be 4 bytes" % descriptor.name)
+        if diagnostics is not None:
+            diagnostics.append("invalid known body length")
+    if body[:3] != b"\x00\x00\x00":
+        if strict:
+            raise ValidationError("%s Control Command reserved fields must be zero" % descriptor.name)
+        if diagnostics is not None:
+            diagnostics.append("reserved command fields")
+    return descriptor.model(package_id, channel_id, instance_id, body[3])
+
+
+def _encode_u32_command_body(_descriptor, payload):
+    return pack("!I", payload.mode)
+
+
+def _decode_u32_command_body(
+    descriptor,
+    package_id,
+    channel_id,
+    instance_id,
+    body,
+    *,
+    strict=True,
+    diagnostics=None,
+):
+    if len(body) < descriptor.body_length:
+        raise ValidationError("%s Control Command payload must be 4 bytes" % descriptor.name)
+    if len(body) != descriptor.body_length:
+        if strict:
+            raise ValidationError("%s Control Command payload must be 4 bytes" % descriptor.name)
+        if diagnostics is not None:
+            diagnostics.append("invalid known body length")
+    (mode,) = unpack("!I", body[: descriptor.body_length])
+    return descriptor.model(package_id, channel_id, instance_id, mode)
+
+
+def _encode_set_mac_address_command_body(_descriptor, payload):
+    if len(payload.mac_address) != 6:
+        raise EncodeError("mac_address must be exactly 6 bytes")
+    return payload.mac_address + bytes(
+        [
+            _validate_byte("mac_address_index", payload.mac_address_index),
+            _validate_byte("address_type_and_operation", payload.address_type_and_operation),
+        ]
+    )
+
+
+def _decode_set_mac_address_command_body(
+    descriptor,
+    package_id,
+    channel_id,
+    instance_id,
+    body,
+    *,
+    strict=True,
+    diagnostics=None,
+):
+    if len(body) < descriptor.body_length:
+        raise ValidationError("Set MAC Address Control Command payload must be 8 bytes")
+    if len(body) != descriptor.body_length:
+        if strict:
+            raise ValidationError("Set MAC Address Control Command payload must be 8 bytes")
+        if diagnostics is not None:
+            diagnostics.append("invalid known body length")
+    return descriptor.model(
+        package_id=package_id,
+        channel_id=channel_id,
+        instance_id=instance_id,
+        mac_address=body[:6],
+        mac_address_index=body[6],
+        address_type_and_operation=body[7],
+    )
+
+
+def _decode_set_vlan_filter_command_body(
+    descriptor,
+    package_id,
+    channel_id,
+    instance_id,
+    body,
+    *,
+    strict=True,
+    diagnostics=None,
+):
+    if len(body) < descriptor.body_length:
+        raise ValidationError("Set VLAN Filter Control Command payload must be 8 bytes")
+    if len(body) != descriptor.body_length:
+        if strict:
+            raise ValidationError("Set VLAN Filter Control Command payload must be 8 bytes")
+        if diagnostics is not None:
+            diagnostics.append("invalid known body length")
+    reserved, vlan_id, reserved1, filter_index, enable = unpack("!HHHBB", body[: descriptor.body_length])
+    if reserved != 0 or reserved1 != 0:
+        if strict:
+            raise ValidationError("Set VLAN Filter Control Command reserved fields must be zero")
+        if diagnostics is not None:
+            diagnostics.append("reserved command fields")
+    return descriptor.model(
+        package_id=package_id,
+        channel_id=channel_id,
+        instance_id=instance_id,
+        vlan_id=vlan_id,
+        filter_index=filter_index,
+        enable=enable,
+    )
+
+
+def _decode_get_link_status_response_body(
+    descriptor,
+    package_id,
+    channel_id,
+    instance_id,
+    body,
+    *,
+    strict=True,
+    diagnostics=None,
+):
+    if len(body) < descriptor.body_length:
+        raise ValidationError("Get Link Status Control Response payload must be 16 bytes")
+    if len(body) != descriptor.body_length:
+        if strict:
+            raise ValidationError("Get Link Status Control Response payload must be 16 bytes")
+        if diagnostics is not None:
+            diagnostics.append("invalid known body length")
+    response_code, reason_code, link_status, other_indications, oem_link_status = unpack(
+        "!HHIII", body[: descriptor.body_length]
+    )
+    return descriptor.model(
+        package_id=package_id,
+        channel_id=channel_id,
+        instance_id=instance_id,
+        response_result=ResponseResult(response_code, reason_code),
+        link_status=LinkStatusFlags(link_status),
+        other_indications=other_indications,
+        oem_link_status=oem_link_status,
+    )
+
+
 def _command_to_json(descriptor, _payload):
     return {"kind": descriptor.kind, "name": descriptor.name}
 
@@ -330,6 +548,118 @@ def _get_version_id_response_human_body_lines(_descriptor, payload):
     ]
 
 
+def _set_link_command_to_json(descriptor, payload):
+    result = _command_to_json(descriptor, payload)
+    result.update({"link_mode": payload.link_mode, "oem_link_mode": payload.oem_link_mode})
+    return result
+
+
+def _set_link_command_human_body_lines(_descriptor, payload):
+    return [
+        "Link Mode: 0x%08x" % payload.link_mode,
+        "OEM Link Mode: 0x%08x" % payload.oem_link_mode,
+    ]
+
+
+def _bitfield_to_json(value):
+    return {
+        "raw": value.raw,
+        "known_flags": list(value.known_flags),
+        "unknown_mask": value.unknown_mask,
+    }
+
+
+def _format_flags(flags):
+    if flags:
+        return ", ".join(flags)
+    return "none"
+
+
+def _get_link_status_response_to_json(descriptor, payload):
+    result = _simple_response_to_json(descriptor, payload)
+    result.update(
+        {
+            "link_status": _bitfield_to_json(payload.link_status),
+            "other_indications": payload.other_indications,
+            "oem_link_status": payload.oem_link_status,
+        }
+    )
+    return result
+
+
+def _get_link_status_response_human_body_lines(_descriptor, payload):
+    return [
+        "Response Code: %d" % payload.response_result.code,
+        "Reason Code: %d" % payload.response_result.reason,
+        "Link Status: 0x%08x" % payload.link_status.raw,
+        "Known Link Status Flags: %s" % _format_flags(payload.link_status.known_flags),
+        "Unknown Link Status Mask: 0x%08x" % payload.link_status.unknown_mask,
+        "Other Indications: 0x%08x" % payload.other_indications,
+        "OEM Link Status: 0x%08x" % payload.oem_link_status,
+    ]
+
+
+def _set_vlan_filter_command_to_json(descriptor, payload):
+    result = _command_to_json(descriptor, payload)
+    result.update(
+        {
+            "vlan_id": payload.vlan_id,
+            "filter_index": payload.filter_index,
+            "enable": payload.enable,
+        }
+    )
+    return result
+
+
+def _set_vlan_filter_command_human_body_lines(_descriptor, payload):
+    return [
+        "VLAN ID: 0x%04x" % payload.vlan_id,
+        "Filter Index: %d" % payload.filter_index,
+        "Enable: %d" % payload.enable,
+    ]
+
+
+def _single_mode_command_to_json(descriptor, payload):
+    result = _command_to_json(descriptor, payload)
+    result["mode"] = payload.mode
+    return result
+
+
+def _enable_vlan_command_human_body_lines(_descriptor, payload):
+    return ["VLAN Mode: %d" % payload.mode]
+
+
+def _flow_control_command_human_body_lines(_descriptor, payload):
+    return ["Flow Control Mode: %d" % payload.mode]
+
+
+def _mode_command_human_body_lines(label):
+    def _human_body_lines(_descriptor, payload):
+        return ["%s: 0x%08x" % (label, payload.mode)]
+
+    return _human_body_lines
+
+
+def _set_mac_address_command_to_json(descriptor, payload):
+    result = _command_to_json(descriptor, payload)
+    result.update(
+        {
+            "mac_address_hex": payload.mac_address.hex(),
+            "mac_address_index": payload.mac_address_index,
+            "address_type_and_operation": payload.address_type_and_operation,
+        }
+    )
+    return result
+
+
+def _set_mac_address_command_human_body_lines(_descriptor, payload):
+    return [
+        "MAC Address: %s" % payload.mac_address.hex(),
+        "MAC Address Index: %d" % payload.mac_address_index,
+        "Address Type And Operation: 0x%02x" % payload.address_type_and_operation,
+    ]
+
+
 def _empty_command_descriptor(model, packet_type, name, cli_name):
     return PayloadDescriptor(
         model=model,
@@ -368,6 +698,41 @@ def _simple_response_descriptor(model, packet_type, name, cli_name):
     )
 
 
+def _reserved_three_byte_command_descriptor(model, packet_type, name, cli_name, human_body_lines):
+    return PayloadDescriptor(
+        model=model,
+        packet_type=packet_type,
+        kind="control_command",
+        name=name,
+        cli_name=cli_name,
+        body_fields=(
+            BodyField("reserved", 3, reserved=True),
+            BodyField("mode", 1),
+        ),
+        encode_parameters=(EncodeParameter("--mode", "mode"),),
+        _encode_body=_encode_reserved_three_byte_command_body,
+        _decode_body=_decode_reserved_three_byte_command_body,
+        _to_json=_single_mode_command_to_json,
+        _human_body_lines=human_body_lines,
+    )
+
+
+def _u32_command_descriptor(model, packet_type, name, cli_name, human_body_lines):
+    return PayloadDescriptor(
+        model=model,
+        packet_type=packet_type,
+        kind="control_command",
+        name=name,
+        cli_name=cli_name,
+        body_fields=(BodyField("mode", 4),),
+        encode_parameters=(EncodeParameter("--mode", "mode"),),
+        _encode_body=_encode_u32_command_body,
+        _decode_body=_decode_u32_command_body,
+        _to_json=_single_mode_command_to_json,
+        _human_body_lines=human_body_lines,
+    )
+
+
 CLEAR_INITIAL_STATE_COMMAND_DESCRIPTOR = _empty_command_descriptor(
     ClearInitialStateCommand,
     PacketType.CLEAR_INITIAL_STATE_COMMAND,
@@ -389,6 +754,38 @@ ENABLE_CHANNEL_COMMAND_DESCRIPTOR = _empty_command_descriptor(
     PacketType.ENABLE_CHANNEL_COMMAND,
     "Enable Channel",
     "enable-channel",
+)
+
+
+GET_LINK_STATUS_COMMAND_DESCRIPTOR = _empty_command_descriptor(
+    GetLinkStatusCommand,
+    PacketType.GET_LINK_STATUS_COMMAND,
+    "Get Link Status",
+    "get-link-status",
+)
+
+
+DISABLE_VLAN_COMMAND_DESCRIPTOR = _empty_command_descriptor(
+    DisableVlanCommand,
+    PacketType.DISABLE_VLAN_COMMAND,
+    "Disable VLAN",
+    "disable-vlan",
+)
+
+
+DISABLE_BROADCAST_FILTERING_COMMAND_DESCRIPTOR = _empty_command_descriptor(
+    DisableBroadcastFilteringCommand,
+    PacketType.DISABLE_BROADCAST_FILTERING_COMMAND,
+    "Disable Broadcast Filtering",
+    "disable-broadcast-filtering",
+)
+
+
+DISABLE_GLOBAL_MULTICAST_FILTERING_COMMAND_DESCRIPTOR = _empty_command_descriptor(
+    DisableGlobalMulticastFilteringCommand,
+    PacketType.DISABLE_GLOBAL_MULTICAST_FILTERING_COMMAND,
+    "Disable Global Multicast Filtering",
+    "disable-global-multicast-filtering",
 )
 
 
@@ -449,6 +846,138 @@ GET_VERSION_ID_RESPONSE_DESCRIPTOR = PayloadDescriptor(
     _decode_body=_decode_get_version_id_response_body,
     _to_json=_get_version_id_response_to_json,
     _human_body_lines=_get_version_id_response_human_body_lines,
+)
+
+
+SET_LINK_COMMAND_DESCRIPTOR = PayloadDescriptor(
+    model=SetLinkCommand,
+    packet_type=PacketType.SET_LINK_COMMAND,
+    kind="control_command",
+    name="Set Link",
+    cli_name="set-link",
+    body_fields=(
+        BodyField("link_mode", 4),
+        BodyField("oem_link_mode", 4),
+    ),
+    encode_parameters=(
+        EncodeParameter("--link-mode", "link_mode"),
+        EncodeParameter("--oem-link-mode", "oem_link_mode"),
+    ),
+    _encode_body=_encode_set_link_command_body,
+    _decode_body=_decode_set_link_command_body,
+    _to_json=_set_link_command_to_json,
+    _human_body_lines=_set_link_command_human_body_lines,
+)
+
+
+GET_LINK_STATUS_RESPONSE_DESCRIPTOR = PayloadDescriptor(
+    model=GetLinkStatusResponse,
+    packet_type=PacketType.GET_LINK_STATUS_RESPONSE,
+    kind="control_response",
+    name="Get Link Status",
+    cli_name="get-link-status-response",
+    body_fields=(
+        BodyField("response_code", 2),
+        BodyField("reason_code", 2),
+        BodyField("link_status", 4),
+        BodyField("other_indications", 4),
+        BodyField("oem_link_status", 4),
+    ),
+    encode_parameters=(
+        EncodeParameter("--response-code", "response_code"),
+        EncodeParameter("--reason-code", "reason_code"),
+        EncodeParameter("--link-status", "link_status", wrapper=LinkStatusFlags),
+        EncodeParameter("--other-indications", "other_indications"),
+        EncodeParameter("--oem-link-status", "oem_link_status"),
+    ),
+    _encode_body=_encode_get_link_status_response_body,
+    _decode_body=_decode_get_link_status_response_body,
+    _to_json=_get_link_status_response_to_json,
+    _human_body_lines=_get_link_status_response_human_body_lines,
+)
+
+
+SET_VLAN_FILTER_COMMAND_DESCRIPTOR = PayloadDescriptor(
+    model=SetVlanFilterCommand,
+    packet_type=PacketType.SET_VLAN_FILTER_COMMAND,
+    kind="control_command",
+    name="Set VLAN Filter",
+    cli_name="set-vlan-filter",
+    body_fields=(
+        BodyField("reserved", 2, reserved=True),
+        BodyField("vlan_id", 2),
+        BodyField("reserved", 2, reserved=True),
+        BodyField("filter_index", 1),
+        BodyField("enable", 1),
+    ),
+    encode_parameters=(
+        EncodeParameter("--vlan-id", "vlan_id"),
+        EncodeParameter("--filter-index", "filter_index"),
+        EncodeParameter("--enable", "enable"),
+    ),
+    _encode_body=_encode_set_vlan_filter_command_body,
+    _decode_body=_decode_set_vlan_filter_command_body,
+    _to_json=_set_vlan_filter_command_to_json,
+    _human_body_lines=_set_vlan_filter_command_human_body_lines,
+)
+
+
+ENABLE_VLAN_COMMAND_DESCRIPTOR = _reserved_three_byte_command_descriptor(
+    EnableVlanCommand,
+    PacketType.ENABLE_VLAN_COMMAND,
+    "Enable VLAN",
+    "enable-vlan",
+    _enable_vlan_command_human_body_lines,
+)
+
+
+SET_NCSI_FLOW_CONTROL_COMMAND_DESCRIPTOR = _reserved_three_byte_command_descriptor(
+    SetNcsiFlowControlCommand,
+    PacketType.SET_NCSI_FLOW_CONTROL_COMMAND,
+    "Set NC-SI Flow Control",
+    "set-ncsi-flow-control",
+    _flow_control_command_human_body_lines,
+)
+
+
+SET_MAC_ADDRESS_COMMAND_DESCRIPTOR = PayloadDescriptor(
+    model=SetMacAddressCommand,
+    packet_type=PacketType.SET_MAC_ADDRESS_COMMAND,
+    kind="control_command",
+    name="Set MAC Address",
+    cli_name="set-mac-address",
+    body_fields=(
+        BodyField("mac_address", 6),
+        BodyField("mac_address_index", 1),
+        BodyField("address_type_and_operation", 1),
+    ),
+    encode_parameters=(
+        EncodeParameter("--mac-address", "mac_address", value_type="mac"),
+        EncodeParameter("--mac-address-index", "mac_address_index"),
+        EncodeParameter("--address-type-and-operation", "address_type_and_operation"),
+    ),
+    _encode_body=_encode_set_mac_address_command_body,
+    _decode_body=_decode_set_mac_address_command_body,
+    _to_json=_set_mac_address_command_to_json,
+    _human_body_lines=_set_mac_address_command_human_body_lines,
+)
+
+
+ENABLE_BROADCAST_FILTERING_COMMAND_DESCRIPTOR = _u32_command_descriptor(
+    EnableBroadcastFilteringCommand,
+    PacketType.ENABLE_BROADCAST_FILTERING_COMMAND,
+    "Enable Broadcast Filtering",
+    "enable-broadcast-filtering",
+    _mode_command_human_body_lines("Broadcast Filtering Mode"),
+)
+
+
+ENABLE_GLOBAL_MULTICAST_FILTERING_COMMAND_DESCRIPTOR = _u32_command_descriptor(
+    EnableGlobalMulticastFilteringCommand,
+    PacketType.ENABLE_GLOBAL_MULTICAST_FILTERING_COMMAND,
+    "Enable Global Multicast Filtering",
+    "enable-global-multicast-filtering",
+    _mode_command_human_body_lines("Global Multicast Filtering Mode"),
 )
 
 
@@ -573,6 +1102,18 @@ _DESCRIPTORS = (
     CLEAR_INITIAL_STATE_COMMAND_DESCRIPTOR,
     DESELECT_PACKAGE_COMMAND_DESCRIPTOR,
     ENABLE_CHANNEL_COMMAND_DESCRIPTOR,
+    GET_LINK_STATUS_COMMAND_DESCRIPTOR,
+    SET_LINK_COMMAND_DESCRIPTOR,
+    GET_LINK_STATUS_RESPONSE_DESCRIPTOR,
+    SET_VLAN_FILTER_COMMAND_DESCRIPTOR,
+    ENABLE_VLAN_COMMAND_DESCRIPTOR,
+    DISABLE_VLAN_COMMAND_DESCRIPTOR,
+    SET_NCSI_FLOW_CONTROL_COMMAND_DESCRIPTOR,
+    SET_MAC_ADDRESS_COMMAND_DESCRIPTOR,
+    ENABLE_BROADCAST_FILTERING_COMMAND_DESCRIPTOR,
+    DISABLE_BROADCAST_FILTERING_COMMAND_DESCRIPTOR,
+    ENABLE_GLOBAL_MULTICAST_FILTERING_COMMAND_DESCRIPTOR,
+    DISABLE_GLOBAL_MULTICAST_FILTERING_COMMAND_DESCRIPTOR,
     GET_VERSION_ID_COMMAND_DESCRIPTOR,
     GET_VERSION_ID_RESPONSE_DESCRIPTOR,
     *SIMPLE_RESPONSE_DESCRIPTORS,

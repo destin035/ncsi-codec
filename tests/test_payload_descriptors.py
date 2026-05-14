@@ -7,12 +7,25 @@ from ncsi_codec._payload_descriptors import descriptor_for_model
 from ncsi_codec.models import (
     ClearInitialStateCommand,
     DeselectPackageCommand,
+    DisableBroadcastFilteringCommand,
     DisableChannelResponse,
+    DisableGlobalMulticastFilteringCommand,
+    DisableVlanCommand,
+    EnableBroadcastFilteringCommand,
+    EnableVlanCommand,
     EnableChannelCommand,
+    EnableGlobalMulticastFilteringCommand,
+    GetLinkStatusCommand,
+    GetLinkStatusResponse,
     GetVersionIdCommand,
     GetVersionIdResponse,
+    LinkStatusFlags,
     RawPayload,
     ResponseResult,
+    SetVlanFilterCommand,
+    SetLinkCommand,
+    SetMacAddressCommand,
+    SetNcsiFlowControlCommand,
 )
 
 
@@ -271,6 +284,236 @@ class PayloadDescriptorTests(unittest.TestCase):
         self.assertEqual(decoded_human.returncode, 0, decoded_human.stderr)
         self.assertIn("Control Response: Get Version ID", decoded_human.stdout)
         self.assertIn("Firmware Name: fw-1.0", decoded_human.stdout)
+
+    def test_set_link_command_descriptor_owns_fixed_body_and_cli_metadata(self):
+        descriptor = descriptor_for_model(SetLinkCommand)
+        command = SetLinkCommand(
+            package_id=PackageId(1),
+            channel_id=ChannelId(2),
+            instance_id=InstanceId(42),
+            link_mode=1,
+            oem_link_mode=2,
+        )
+
+        self.assertEqual(descriptor.name, "Set Link")
+        self.assertEqual(descriptor.cli_name, "set-link")
+        self.assertEqual(descriptor.body_length, 8)
+        self.assertEqual(
+            tuple((field.name, field.width, field.reserved) for field in descriptor.body_fields),
+            (("link_mode", 4, False), ("oem_link_mode", 4, False)),
+        )
+        self.assertEqual(
+            tuple(parameter.option for parameter in descriptor.encode_parameters),
+            ("--link-mode", "--oem-link-mode"),
+        )
+        self.assertEqual(descriptor.encode_body(command), b"\x00\x00\x00\x01\x00\x00\x00\x02")
+        self.assertEqual(
+            descriptor.decode_body(command.package_id, command.channel_id, command.instance_id, descriptor.encode_body(command)),
+            command,
+        )
+
+    def test_configuration_empty_command_descriptors_own_empty_body_behavior(self):
+        examples = (
+            (GetLinkStatusCommand, "Get Link Status", "get-link-status"),
+            (DisableVlanCommand, "Disable VLAN", "disable-vlan"),
+            (DisableBroadcastFilteringCommand, "Disable Broadcast Filtering", "disable-broadcast-filtering"),
+            (
+                DisableGlobalMulticastFilteringCommand,
+                "Disable Global Multicast Filtering",
+                "disable-global-multicast-filtering",
+            ),
+        )
+
+        for model, name, cli_name in examples:
+            with self.subTest(model=model.__name__):
+                descriptor = descriptor_for_model(model)
+                command = model(PackageId(1), ChannelId(2), InstanceId(42))
+
+                self.assertEqual(descriptor.name, name)
+                self.assertEqual(descriptor.cli_name, cli_name)
+                self.assertEqual(descriptor.body_length, 0)
+                self.assertEqual(descriptor.body_fields, ())
+                self.assertEqual(descriptor.encode_parameters, ())
+                self.assertEqual(descriptor.encode_body(command), b"")
+                self.assertEqual(
+                    descriptor.decode_body(command.package_id, command.channel_id, command.instance_id, b""),
+                    command,
+                )
+
+    def test_get_link_status_response_descriptor_preserves_semantic_bitfield_presentation(self):
+        descriptor = descriptor_for_model(GetLinkStatusResponse)
+        response = GetLinkStatusResponse(
+            package_id=PackageId(1),
+            channel_id=ChannelId(2),
+            instance_id=InstanceId(42),
+            response_result=ResponseResult(code=0, reason=0),
+            link_status=LinkStatusFlags(0x80000001),
+            other_indications=0x40000000,
+            oem_link_status=0x12345678,
+        )
+
+        self.assertEqual(descriptor.name, "Get Link Status")
+        self.assertEqual(descriptor.cli_name, "get-link-status-response")
+        self.assertEqual(descriptor.body_length, 16)
+        self.assertEqual(
+            tuple((field.name, field.width, field.reserved) for field in descriptor.body_fields),
+            (
+                ("response_code", 2, False),
+                ("reason_code", 2, False),
+                ("link_status", 4, False),
+                ("other_indications", 4, False),
+                ("oem_link_status", 4, False),
+            ),
+        )
+        self.assertEqual(
+            tuple(parameter.option for parameter in descriptor.encode_parameters),
+            ("--response-code", "--reason-code", "--link-status", "--other-indications", "--oem-link-status"),
+        )
+        self.assertEqual(descriptor.encode_body(response).hex(), "00000000800000014000000012345678")
+        self.assertEqual(
+            descriptor.decode_body(response.package_id, response.channel_id, response.instance_id, descriptor.encode_body(response)),
+            response,
+        )
+        self.assertEqual(
+            descriptor.to_json(response)["link_status"],
+            {"raw": 0x80000001, "known_flags": ["link_up"], "unknown_mask": 0x80000000},
+        )
+        self.assertIn("Known Link Status Flags: link_up", descriptor.human_body_lines(response))
+
+    def test_set_vlan_filter_command_descriptor_owns_reserved_wire_fields(self):
+        descriptor = descriptor_for_model(SetVlanFilterCommand)
+        command = SetVlanFilterCommand(
+            package_id=PackageId(1),
+            channel_id=ChannelId(2),
+            instance_id=InstanceId(42),
+            vlan_id=0x1234,
+            filter_index=5,
+            enable=1,
+        )
+
+        self.assertEqual(descriptor.name, "Set VLAN Filter")
+        self.assertEqual(descriptor.cli_name, "set-vlan-filter")
+        self.assertEqual(descriptor.body_length, 8)
+        self.assertEqual(
+            tuple((field.name, field.width, field.reserved) for field in descriptor.body_fields),
+            (
+                ("reserved", 2, True),
+                ("vlan_id", 2, False),
+                ("reserved", 2, True),
+                ("filter_index", 1, False),
+                ("enable", 1, False),
+            ),
+        )
+        self.assertEqual(
+            tuple(parameter.option for parameter in descriptor.encode_parameters),
+            ("--vlan-id", "--filter-index", "--enable"),
+        )
+        self.assertEqual(descriptor.encode_body(command).hex(), "0000123400000501")
+        self.assertEqual(
+            descriptor.decode_body(command.package_id, command.channel_id, command.instance_id, descriptor.encode_body(command)),
+            command,
+        )
+
+    def test_enable_vlan_command_descriptor_owns_reserved_wire_fields(self):
+        descriptor = descriptor_for_model(EnableVlanCommand)
+        command = EnableVlanCommand(PackageId(1), ChannelId(2), InstanceId(42), mode=3)
+
+        self.assertEqual(descriptor.name, "Enable VLAN")
+        self.assertEqual(descriptor.cli_name, "enable-vlan")
+        self.assertEqual(descriptor.body_length, 4)
+        self.assertEqual(
+            tuple((field.name, field.width, field.reserved) for field in descriptor.body_fields),
+            (("reserved", 3, True), ("mode", 1, False)),
+        )
+        self.assertEqual(tuple(parameter.option for parameter in descriptor.encode_parameters), ("--mode",))
+        self.assertEqual(descriptor.encode_body(command), b"\x00\x00\x00\x03")
+        self.assertEqual(
+            descriptor.decode_body(command.package_id, command.channel_id, command.instance_id, descriptor.encode_body(command)),
+            command,
+        )
+
+    def test_flow_control_command_descriptor_owns_reserved_wire_fields(self):
+        descriptor = descriptor_for_model(SetNcsiFlowControlCommand)
+        command = SetNcsiFlowControlCommand(PackageId(1), ChannelId(2), InstanceId(42), mode=3)
+
+        self.assertEqual(descriptor.name, "Set NC-SI Flow Control")
+        self.assertEqual(descriptor.cli_name, "set-ncsi-flow-control")
+        self.assertEqual(descriptor.body_length, 4)
+        self.assertEqual(
+            tuple((field.name, field.width, field.reserved) for field in descriptor.body_fields),
+            (("reserved", 3, True), ("mode", 1, False)),
+        )
+        self.assertEqual(tuple(parameter.option for parameter in descriptor.encode_parameters), ("--mode",))
+        self.assertEqual(descriptor.encode_body(command), b"\x00\x00\x00\x03")
+        self.assertEqual(
+            descriptor.decode_body(command.package_id, command.channel_id, command.instance_id, descriptor.encode_body(command)),
+            command,
+        )
+
+    def test_set_mac_address_command_descriptor_owns_fixed_body_and_cli_metadata(self):
+        descriptor = descriptor_for_model(SetMacAddressCommand)
+        command = SetMacAddressCommand(
+            package_id=PackageId(1),
+            channel_id=ChannelId(2),
+            instance_id=InstanceId(42),
+            mac_address=b"\x0a\x0b\x0c\x0d\x0e\x0f",
+            mac_address_index=5,
+            address_type_and_operation=1,
+        )
+
+        self.assertEqual(descriptor.name, "Set MAC Address")
+        self.assertEqual(descriptor.cli_name, "set-mac-address")
+        self.assertEqual(descriptor.body_length, 8)
+        self.assertEqual(
+            tuple((field.name, field.width, field.reserved) for field in descriptor.body_fields),
+            (
+                ("mac_address", 6, False),
+                ("mac_address_index", 1, False),
+                ("address_type_and_operation", 1, False),
+            ),
+        )
+        self.assertEqual(
+            tuple(parameter.option for parameter in descriptor.encode_parameters),
+            ("--mac-address", "--mac-address-index", "--address-type-and-operation"),
+        )
+        self.assertEqual(descriptor.encode_body(command).hex(), "0a0b0c0d0e0f0501")
+        self.assertEqual(
+            descriptor.decode_body(command.package_id, command.channel_id, command.instance_id, descriptor.encode_body(command)),
+            command,
+        )
+        self.assertEqual(descriptor.to_json(command)["mac_address_hex"], "0a0b0c0d0e0f")
+
+    def test_filter_mode_command_descriptors_own_fixed_body_and_cli_metadata(self):
+        examples = (
+            (
+                EnableBroadcastFilteringCommand(PackageId(1), ChannelId(2), InstanceId(42), mode=0x11223344),
+                "Enable Broadcast Filtering",
+                "enable-broadcast-filtering",
+                "Broadcast Filtering Mode: 0x11223344",
+            ),
+            (
+                EnableGlobalMulticastFilteringCommand(PackageId(1), ChannelId(2), InstanceId(42), mode=0x55667788),
+                "Enable Global Multicast Filtering",
+                "enable-global-multicast-filtering",
+                "Global Multicast Filtering Mode: 0x55667788",
+            ),
+        )
+
+        for command, name, cli_name, human_line in examples:
+            with self.subTest(command=type(command).__name__):
+                descriptor = descriptor_for_model(type(command))
+
+                self.assertEqual(descriptor.name, name)
+                self.assertEqual(descriptor.cli_name, cli_name)
+                self.assertEqual(descriptor.body_length, 4)
+                self.assertEqual(
+                    tuple((field.name, field.width, field.reserved) for field in descriptor.body_fields),
+                    (("mode", 4, False),),
+                )
+                self.assertEqual(tuple(parameter.option for parameter in descriptor.encode_parameters), ("--mode",))
+                self.assertEqual(descriptor.decode_body(command.package_id, command.channel_id, command.instance_id, descriptor.encode_body(command)), command)
+                self.assertEqual(descriptor.to_json(command)["mode"], command.mode)
+                self.assertIn(human_line, descriptor.human_body_lines(command))
 
 def _get_version_id_response():
     return GetVersionIdResponse(

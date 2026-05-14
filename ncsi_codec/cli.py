@@ -135,54 +135,6 @@ def _build_parser():
     aen_enable.add_argument("--mc-id", type=_parse_int, required=True)
     aen_enable.add_argument("--mode", type=_parse_int, required=True)
 
-    set_link = encode_commands.add_parser("set-link")
-    _add_identifiers(set_link)
-    set_link.add_argument("--link-mode", type=_parse_int, required=True)
-    set_link.add_argument("--oem-link-mode", type=_parse_int, required=True)
-
-    _add_identifiers(encode_commands.add_parser("get-link-status"))
-    get_link_status_response = encode_commands.add_parser("get-link-status-response")
-    _add_identifiers(get_link_status_response)
-    get_link_status_response.add_argument("--response-code", type=_parse_int, required=True)
-    get_link_status_response.add_argument("--reason-code", type=_parse_int, required=True)
-    get_link_status_response.add_argument("--link-status", type=_parse_int, required=True)
-    get_link_status_response.add_argument("--other-indications", type=_parse_int, required=True)
-    get_link_status_response.add_argument("--oem-link-status", type=_parse_int, required=True)
-
-    set_vlan_filter = encode_commands.add_parser("set-vlan-filter")
-    _add_identifiers(set_vlan_filter)
-    set_vlan_filter.add_argument("--vlan-id", type=_parse_int, required=True)
-    set_vlan_filter.add_argument("--filter-index", type=_parse_int, required=True)
-    set_vlan_filter.add_argument("--enable", type=_parse_int, required=True)
-
-    enable_vlan = encode_commands.add_parser("enable-vlan")
-    _add_identifiers(enable_vlan)
-    enable_vlan.add_argument("--mode", type=_parse_int, required=True)
-
-    _add_identifiers(encode_commands.add_parser("disable-vlan"))
-
-    set_mac_address = encode_commands.add_parser("set-mac-address")
-    _add_identifiers(set_mac_address)
-    set_mac_address.add_argument("--mac-address", required=True)
-    set_mac_address.add_argument("--mac-address-index", type=_parse_int, required=True)
-    set_mac_address.add_argument("--address-type-and-operation", type=_parse_int, required=True)
-
-    enable_broadcast_filtering = encode_commands.add_parser("enable-broadcast-filtering")
-    _add_identifiers(enable_broadcast_filtering)
-    enable_broadcast_filtering.add_argument("--mode", type=_parse_int, required=True)
-
-    _add_identifiers(encode_commands.add_parser("disable-broadcast-filtering"))
-
-    enable_global_multicast_filtering = encode_commands.add_parser("enable-global-multicast-filtering")
-    _add_identifiers(enable_global_multicast_filtering)
-    enable_global_multicast_filtering.add_argument("--mode", type=_parse_int, required=True)
-
-    _add_identifiers(encode_commands.add_parser("disable-global-multicast-filtering"))
-
-    set_ncsi_flow_control = encode_commands.add_parser("set-ncsi-flow-control")
-    _add_identifiers(set_ncsi_flow_control)
-    set_ncsi_flow_control.add_argument("--mode", type=_parse_int, required=True)
-
     get_capabilities = encode_commands.add_parser("get-capabilities")
     _add_identifiers(get_capabilities)
 
@@ -380,13 +332,21 @@ def _add_descriptor_encode_parser(commands, descriptor):
     command = commands.add_parser(descriptor.cli_name)
     _add_identifiers(command)
     for parameter in descriptor.encode_parameters:
-        value_type = _parse_hex if parameter.value_type == "hex" else _parse_int
+        value_type = _descriptor_parameter_type(parameter)
         command.add_argument(parameter.option, dest=parameter.dest, type=value_type, required=True)
 
 
 def _add_counter_arguments(command, fields):
     for field, _label in fields:
         command.add_argument("--" + field.replace("_", "-"), type=_parse_int, required=True)
+
+
+def _descriptor_parameter_type(parameter):
+    if parameter.value_type == "hex":
+        return _parse_hex
+    if parameter.value_type == "mac":
+        return _parse_mac_address
+    return _parse_int
 
 
 def _run_encode(args):
@@ -865,7 +825,7 @@ def _payload_from_descriptor_args(descriptor, args):
         "instance_id": InstanceId(args.instance_id),
     }
     body_values = {
-        parameter.dest: getattr(args, parameter.dest)
+        parameter.dest: _descriptor_argument_value(parameter, getattr(args, parameter.dest))
         for parameter in descriptor.encode_parameters
     }
     if descriptor.kind == "control_response":
@@ -875,6 +835,12 @@ def _payload_from_descriptor_args(descriptor, args):
         )
     kwargs.update(body_values)
     return descriptor.model(**kwargs)
+
+
+def _descriptor_argument_value(parameter, value):
+    if parameter.wrapper is not None:
+        return parameter.wrapper(value)
+    return value
 
 
 def _run_decode(args):

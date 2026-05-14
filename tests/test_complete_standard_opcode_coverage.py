@@ -169,6 +169,26 @@ class CompleteStandardOpcodeCoverageTests(unittest.TestCase):
             with self.subTest(model=model.__name__):
                 self.assertEqual(descriptor_for_model(model).name, name)
 
+    def test_configuration_payloads_have_payload_descriptors(self):
+        expected = (
+            (SetLinkCommand, "Set Link"),
+            (GetLinkStatusCommand, "Get Link Status"),
+            (GetLinkStatusResponse, "Get Link Status"),
+            (SetVlanFilterCommand, "Set VLAN Filter"),
+            (EnableVlanCommand, "Enable VLAN"),
+            (DisableVlanCommand, "Disable VLAN"),
+            (SetMacAddressCommand, "Set MAC Address"),
+            (EnableBroadcastFilteringCommand, "Enable Broadcast Filtering"),
+            (DisableBroadcastFilteringCommand, "Disable Broadcast Filtering"),
+            (EnableGlobalMulticastFilteringCommand, "Enable Global Multicast Filtering"),
+            (DisableGlobalMulticastFilteringCommand, "Disable Global Multicast Filtering"),
+            (SetNcsiFlowControlCommand, "Set NC-SI Flow Control"),
+        )
+
+        for model, name in expected:
+            with self.subTest(model=model.__name__):
+                self.assertEqual(descriptor_for_model(model).name, name)
+
 
 def _standard_command_examples():
     ids = _ids()
