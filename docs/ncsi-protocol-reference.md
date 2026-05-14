@@ -109,3 +109,101 @@ The Wire Checksum is a 4-octet field placed after the common header, the Payload
 ```
 
 The checksum covers the NC-SI Payload header and Payload Body bytes according to the Target Specification. Validation logic should treat an invalid Wire Checksum as a protocol issue rather than as an Ethernet framing issue.
+
+## Complete Standard Control Command Set Opcode Index
+
+The Complete Standard Control Command Set is indexed here as protocol data from the Target Specification. The response opcode for a standard Control Command is the command opcode with the response bit set, which is represented below as the corresponding hexadecimal response value.
+
+This index is not an implementation-status table. It names protocol messages, opcode values, families, and concise behavior descriptions so later sections can add detailed field layouts without changing the command/response map.
+
+| Family | Control Command | Command Opcode | Control Response Opcode | Description |
+| --- | --- | --- | --- | --- |
+| Lifecycle | `Clear Initial State` | `0x00` | `0x80` | Clears the initial-state condition for the addressed package or channel context. |
+| Lifecycle | `Select Package` | `0x01` | `0x81` | Selects a package for management-controller ownership, including hardware arbitration control. |
+| Lifecycle | `Deselect Package` | `0x02` | `0x82` | Releases a previously selected package from management-controller ownership. |
+| Lifecycle | `Enable Channel` | `0x03` | `0x83` | Enables a channel so it can pass network traffic under NC-SI control. |
+| Lifecycle | `Disable Channel` | `0x04` | `0x84` | Disables a channel, optionally allowing link-down behavior as directed by the command body. |
+| Lifecycle | `Reset Channel` | `0x05` | `0x85` | Resets channel state while preserving the NC-SI payload boundary. |
+| Network TX | `Enable Channel Network TX` | `0x06` | `0x86` | Allows host-bound network transmit traffic for the addressed channel. |
+| Network TX | `Disable Channel Network TX` | `0x07` | `0x87` | Stops host-bound network transmit traffic for the addressed channel. |
+| AEN Enablement | `AEN Enable` | `0x08` | `0x88` | Controls which Asynchronous Event Notification classes a device may emit. |
+| Link | `Set Link` | `0x09` | `0x89` | Requests link-configuration behavior using standard and OEM link-mode fields. |
+| Link | `Get Link Status` | `0x0A` | `0x8A` | Reports link state, additional link indications, and OEM link status data. |
+| VLAN | `Set VLAN Filter` | `0x0B` | `0x8B` | Configures one VLAN filter table entry for the addressed channel. |
+| VLAN | `Enable VLAN` | `0x0C` | `0x8C` | Enables VLAN filtering behavior according to the command mode field. |
+| VLAN | `Disable VLAN` | `0x0D` | `0x8D` | Disables VLAN filtering behavior for the addressed channel. |
+| MAC/Filtering | `Set MAC Address` | `0x0E` | `0x8E` | Programs one MAC address table entry and its address-type operation. |
+| MAC/Filtering | `Enable Broadcast Filtering` | `0x10` | `0x90` | Enables selected broadcast packet filters. |
+| MAC/Filtering | `Disable Broadcast Filtering` | `0x11` | `0x91` | Disables broadcast packet filtering behavior. |
+| MAC/Filtering | `Enable Global Multicast Filtering` | `0x12` | `0x92` | Enables selected global multicast packet filters. |
+| MAC/Filtering | `Disable Global Multicast Filtering` | `0x13` | `0x93` | Disables global multicast packet filtering behavior. |
+| Flow Control | `Set NC-SI Flow Control` | `0x14` | `0x94` | Configures NC-SI flow-control behavior for the addressed channel. |
+| Discovery and Parameters | `Get Version ID` | `0x15` | `0x95` | Reports NC-SI version, firmware identity, PCI identifiers, and manufacturer identity. |
+| Discovery and Parameters | `Get Capabilities` | `0x16` | `0x96` | Reports channel capabilities, filtering capacities, and supported AEN classes. |
+| Discovery and Parameters | `Get Parameters` | `0x17` | `0x97` | Reports current channel parameters, enabled filters, link modes, MAC addresses, and VLAN tags. |
+| Statistics | `Get Controller Packet Statistics` | `0x18` | `0x98` | Reports management-controller packet counters and related receive/transmit error counters. |
+| Statistics | `Get NC-SI Statistics` | `0x19` | `0x99` | Reports NC-SI command, packet, AEN, and command-error counters. |
+| Statistics | `Get NC-SI Pass-through Statistics` | `0x1A` | `0x9A` | Reports pass-through transmit and receive packet counters and error counters. |
+| Package Information | `Get Package Status` | `0x1B` | `0x9B` | Reports package-level hardware arbitration and package status data. |
+| OEM | `OEM` | `0x50` | `0xD0` | Carries an OEM Envelope and vendor-specific payload bytes outside standard body semantics. |
+| PLDM-over-NC-SI-over-RBT | `PLDM Request over NC-SI over RBT` | `0x51` | `0xD1` | Carries an NC-SI standard envelope for a nested PLDM request over RBT as opaque standard data. |
+| Package Information | `Get Package UUID` | `0x52` | `0xD2` | Reports the package UUID value. |
+| PLDM-over-NC-SI-over-RBT | `Query Pending NC PLDM Request` | `0x56` | `0xD6` | Queries whether an NC-originated PLDM request is pending. |
+| PLDM-over-NC-SI-over-RBT | `Send NC PLDM Reply` | `0x57` | `0xD7` | Carries a reply for an NC-originated PLDM request as opaque standard data. |
+| MC MAC Address | `Get MC MAC Address` | `0x58` | `0xD8` | Reports one or more management-controller MAC addresses. |
+
+## Command Family Field Layout Placeholders
+
+The field-layout subsections below are placeholders to be filled incrementally from the Target Specification. Each completed field layout must use ASCII byte-layout diagrams and keep protocol facts separate from repository support status.
+
+### Lifecycle Messages
+
+Field layouts for package and channel lifecycle commands and responses are to be filled incrementally from the Target Specification and must use ASCII byte-layout diagrams.
+
+### Network TX Messages
+
+Field layouts for channel network transmit enablement commands and responses are to be filled incrementally from the Target Specification and must use ASCII byte-layout diagrams.
+
+### AEN Enablement Messages
+
+Field layouts for Asynchronous Event Notification enablement commands and responses are to be filled incrementally from the Target Specification and must use ASCII byte-layout diagrams.
+
+### Link Messages
+
+Field layouts for link configuration and link-status messages are to be filled incrementally from the Target Specification and must use ASCII byte-layout diagrams.
+
+### VLAN Messages
+
+Field layouts for VLAN filter and VLAN enablement messages are to be filled incrementally from the Target Specification and must use ASCII byte-layout diagrams.
+
+### MAC/Filtering Messages
+
+Field layouts for MAC address programming, broadcast filtering, and global multicast filtering messages are to be filled incrementally from the Target Specification and must use ASCII byte-layout diagrams.
+
+### Flow Control Messages
+
+Field layouts for NC-SI flow-control messages are to be filled incrementally from the Target Specification and must use ASCII byte-layout diagrams.
+
+### Discovery and Parameters Messages
+
+Field layouts for version, capability, and parameter discovery messages are to be filled incrementally from the Target Specification and must use ASCII byte-layout diagrams.
+
+### Statistics Messages
+
+Field layouts for controller packet, NC-SI, and pass-through statistics messages are to be filled incrementally from the Target Specification and must use ASCII byte-layout diagrams.
+
+### Package Information Messages
+
+Field layouts for package status and package UUID messages are to be filled incrementally from the Target Specification and must use ASCII byte-layout diagrams.
+
+### OEM Messages
+
+Field layouts for the OEM Envelope and OEM command/response bodies are to be filled incrementally from the Target Specification and must use ASCII byte-layout diagrams.
+
+### PLDM-over-NC-SI-over-RBT Messages
+
+Field layouts for PLDM-over-NC-SI-over-RBT standard envelopes are to be filled incrementally from the Target Specification and must use ASCII byte-layout diagrams. Nested PLDM bytes remain opaque standard data for this reference.
+
+### MC MAC Address Messages
+
+Field layouts for management-controller MAC address messages are to be filled incrementally from the Target Specification and must use ASCII byte-layout diagrams.

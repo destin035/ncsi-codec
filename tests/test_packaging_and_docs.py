@@ -138,6 +138,78 @@ class PackagingAndDocsTests(unittest.TestCase):
 
             self.assertEqual(line_lengths, {len(layout_lines[0])})
 
+    def test_protocol_reference_indexes_complete_standard_control_command_set(self):
+        reference = pathlib.Path("docs/ncsi-protocol-reference.md").read_text(encoding="utf-8")
+
+        self.assertIn("## Complete Standard Control Command Set Opcode Index", reference)
+        self.assertIn(
+            "| Family | Control Command | Command Opcode | Control Response Opcode | Description |",
+            reference,
+        )
+        expected_entries = (
+            ("Lifecycle", "Clear Initial State", "0x00", "0x80"),
+            ("Lifecycle", "Select Package", "0x01", "0x81"),
+            ("Lifecycle", "Deselect Package", "0x02", "0x82"),
+            ("Lifecycle", "Enable Channel", "0x03", "0x83"),
+            ("Lifecycle", "Disable Channel", "0x04", "0x84"),
+            ("Lifecycle", "Reset Channel", "0x05", "0x85"),
+            ("Network TX", "Enable Channel Network TX", "0x06", "0x86"),
+            ("Network TX", "Disable Channel Network TX", "0x07", "0x87"),
+            ("AEN Enablement", "AEN Enable", "0x08", "0x88"),
+            ("Link", "Set Link", "0x09", "0x89"),
+            ("Link", "Get Link Status", "0x0A", "0x8A"),
+            ("VLAN", "Set VLAN Filter", "0x0B", "0x8B"),
+            ("VLAN", "Enable VLAN", "0x0C", "0x8C"),
+            ("VLAN", "Disable VLAN", "0x0D", "0x8D"),
+            ("MAC/Filtering", "Set MAC Address", "0x0E", "0x8E"),
+            ("MAC/Filtering", "Enable Broadcast Filtering", "0x10", "0x90"),
+            ("MAC/Filtering", "Disable Broadcast Filtering", "0x11", "0x91"),
+            ("MAC/Filtering", "Enable Global Multicast Filtering", "0x12", "0x92"),
+            ("MAC/Filtering", "Disable Global Multicast Filtering", "0x13", "0x93"),
+            ("Flow Control", "Set NC-SI Flow Control", "0x14", "0x94"),
+            ("Discovery and Parameters", "Get Version ID", "0x15", "0x95"),
+            ("Discovery and Parameters", "Get Capabilities", "0x16", "0x96"),
+            ("Discovery and Parameters", "Get Parameters", "0x17", "0x97"),
+            ("Statistics", "Get Controller Packet Statistics", "0x18", "0x98"),
+            ("Statistics", "Get NC-SI Statistics", "0x19", "0x99"),
+            ("Statistics", "Get NC-SI Pass-through Statistics", "0x1A", "0x9A"),
+            ("Package Information", "Get Package Status", "0x1B", "0x9B"),
+            ("OEM", "OEM", "0x50", "0xD0"),
+            ("PLDM-over-NC-SI-over-RBT", "PLDM Request over NC-SI over RBT", "0x51", "0xD1"),
+            ("Package Information", "Get Package UUID", "0x52", "0xD2"),
+            ("PLDM-over-NC-SI-over-RBT", "Query Pending NC PLDM Request", "0x56", "0xD6"),
+            ("PLDM-over-NC-SI-over-RBT", "Send NC PLDM Reply", "0x57", "0xD7"),
+            ("MC MAC Address", "Get MC MAC Address", "0x58", "0xD8"),
+        )
+        for family, command, command_opcode, response_opcode in expected_entries:
+            self.assertIn(
+                "| %s | `%s` | `%s` | `%s` | "
+                % (family, command, command_opcode, response_opcode),
+                reference,
+            )
+
+        for family in (
+            "Lifecycle",
+            "Network TX",
+            "AEN Enablement",
+            "Link",
+            "VLAN",
+            "MAC/Filtering",
+            "Statistics",
+            "Package Information",
+            "OEM",
+            "PLDM-over-NC-SI-over-RBT",
+            "MC MAC Address",
+        ):
+            self.assertIn("### %s Messages" % family, reference)
+
+        self.assertIn("filled incrementally from the Target Specification", reference)
+        self.assertIn("must use ASCII byte-layout diagrams", reference)
+        self.assertNotIn("| Implementation Status |", reference)
+        self.assertNotIn("| ncsi-codec Support |", reference)
+        self.assertNotIn("Python API support", reference)
+        self.assertNotIn("CLI support", reference)
+
 
 if __name__ == "__main__":
     unittest.main()
