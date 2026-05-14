@@ -1,4 +1,5 @@
 import pathlib
+import subprocess
 import sys
 import sysconfig
 import unittest
@@ -28,7 +29,6 @@ class PackagingAndDocsTests(unittest.TestCase):
                 "DecodedPayload",
                 "DecodeError",
                 "EncodeError",
-                "EthernetFrameInfo",
                 "InstanceId",
                 "NcsiCodecError",
                 "PackageId",
@@ -36,8 +36,6 @@ class PackagingAndDocsTests(unittest.TestCase):
                 "WireChecksum",
                 "decode_payload",
                 "encode_payload",
-                "unwrap_ethernet_frame",
-                "wrap_ethernet_frame",
             },
         )
 
@@ -52,6 +50,20 @@ class PackagingAndDocsTests(unittest.TestCase):
         third_party_imports = [path for path in imported_paths if site_packages in path.parents]
 
         self.assertEqual(third_party_imports, [])
+
+    def test_cli_does_not_expose_ethernet_subcommands(self):
+        result = subprocess.run(
+            [sys.executable, "-m", "ncsi_codec", "ethernet-unwrap", "--hex", "00"],
+            check=False,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(result.stdout, "")
+        self.assertIn("invalid choice", result.stderr)
+        self.assertIn("ethernet-unwrap", result.stderr)
 
     def test_readme_documents_current_api_and_cli_basics(self):
         readme = pathlib.Path("README.md").read_text(encoding="utf-8")
@@ -95,24 +107,23 @@ class PackagingAndDocsTests(unittest.TestCase):
         self.assertNotIn("Bring-up Command Set-only", readme)
         self.assertNotIn("Bring-up Command Set only", readme)
 
-    def test_readme_documents_ethernet_helpers_and_boundaries(self):
+    def test_readme_documents_payload_only_transport_boundaries(self):
         readme = pathlib.Path("README.md").read_text(encoding="utf-8")
 
-        self.assertIn("Ethernet Wrap", readme)
-        self.assertIn("Ethernet Unwrap", readme)
-        self.assertIn("wrap_ethernet_frame", readme)
-        self.assertIn("unwrap_ethernet_frame", readme)
-        self.assertIn("ethernet-wrap", readme)
-        self.assertIn("ethernet-unwrap", readme)
-        self.assertIn("single 802.1Q VLAN", readme)
-        self.assertIn("multi-tag", readme)
         self.assertIn("NC-SI Payload", readme)
-        self.assertIn("Ethernet Frame", readme)
+        self.assertIn("Ethernet Frames are outside", readme)
+        self.assertIn("no Ethernet frame wrapping or unwrapping", readme)
         self.assertIn("no transport client", readme)
         self.assertIn("no raw socket", readme)
         self.assertIn("no packet capture", readme)
         self.assertIn("no session management", readme)
         self.assertIn("no automatic Instance ID allocation", readme)
+        self.assertNotIn("Ethernet Wrap", readme)
+        self.assertNotIn("Ethernet Unwrap", readme)
+        self.assertNotIn("wrap_ethernet_frame", readme)
+        self.assertNotIn("unwrap_ethernet_frame", readme)
+        self.assertNotIn("ethernet-wrap", readme)
+        self.assertNotIn("ethernet-unwrap", readme)
 
     def test_protocol_reference_documents_common_wire_model(self):
         reference = pathlib.Path("docs/ncsi-protocol-reference.md").read_text(encoding="utf-8")

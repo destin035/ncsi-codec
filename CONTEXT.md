@@ -36,14 +36,6 @@ _Avoid_: normal command subcommand
 A command-line source of NC-SI payload bytes such as a hex string, file, or standard input.
 _Avoid_: packet capture input
 
-**Ethernet Unwrap**:
-The **Codec CLI** operation that extracts an **NC-SI Payload** from an **Ethernet Frame** before decoding.
-_Avoid_: packet capture parsing
-
-**Ethernet Wrap**:
-The **Codec CLI** operation that embeds an encoded **NC-SI Payload** into an **Ethernet Frame**.
-_Avoid_: packet transmission
-
 **Target Specification**:
 The DMTF DSP0222 NC-SI 1.2.0 protocol semantics used to interpret modeled fields.
 _Avoid_: implementation version
@@ -156,7 +148,7 @@ _Avoid_: sequence number, transaction id
 
 - The **NC-SI Codec** encodes and decodes **NC-SI Payloads**, not full **Ethernet Frames**.
 - The **Codec CLI** provides command-line access to the same encoding and decoding behavior as the **NC-SI Codec**.
-- The **Codec CLI** may explicitly unwrap an **Ethernet Frame** before decoding its **NC-SI Payload**.
+- The **Codec CLI** accepts **NC-SI Payloads**, not **Ethernet Frames**.
 - The **Codec CLI** accepts parameterized subcommands as its primary input style.
 - The **Codec CLI** uses **Human-readable Decode Output** by default and **JSON Decode Output** when explicitly requested.
 - **Human-readable Decode Output** is complete rather than lossy: it includes decoded fields, raw wire values, checksum status, raw bodies, and validation diagnostics when present.
@@ -167,12 +159,12 @@ _Avoid_: sequence number, transaction id
 - **Response Encode Subcommands** accept variable-length list fields as repeated options rather than comma-separated strings or raw body shortcuts.
 - **Command Encode Subcommands** and **Response Encode Subcommands** expose compound wire fields as raw integer options unless a semantic value object already exists.
 - Packet capture formats are outside the first-version **Codec CLI** scope.
-- **Ethernet Unwrap** supports untagged Ethernet frames and single 802.1Q VLAN-tagged Ethernet frames.
-- QinQ and multi-tag Ethernet frames are outside the first-version **Ethernet Unwrap** scope.
-- **Ethernet Wrap** is explicit and supports untagged Ethernet frames and single 802.1Q VLAN-tagged Ethernet frames.
-- Encoding defaults to an **NC-SI Payload**, not an **Ethernet Frame**.
+- Ethernet wrapping and unwrapping are outside the **NC-SI Codec** and **Codec CLI** scope.
+- Encoding produces an **NC-SI Payload**, not an **Ethernet Frame**.
+- Removing **Ethernet Frame** support does not remove NC-SI VLAN control messages such as `Set VLAN Filter`, `Enable VLAN`, or `Disable VLAN`.
 - The implementation interprets modeled fields according to the **Target Specification**.
 - The **NC-SI Protocol Reference** explains **Target Specification** semantics for implementers without expanding the **NC-SI Codec** beyond payload encoding and decoding.
+- The **NC-SI Protocol Reference** may mention **Ethernet Frames** as protocol background, but not as a supported project input, output, or helper capability.
 - The **NC-SI Protocol Reference** is self-contained enough to include standard wire-structure diagrams, opcode tables, and field explanations while treating the **Target Specification** as the normative source.
 - The **NC-SI Protocol Reference** uses ASCII byte-layout diagrams as the primary representation for message field layouts.
 - The **NC-SI Protocol Reference** uses original field descriptions and organization rather than copying **Target Specification** prose or tables verbatim.
@@ -222,3 +214,4 @@ _Avoid_: sequence number, transaction id
 ## Flagged ambiguities
 
 - "frame" can mean either **Ethernet Frame** or **NC-SI Payload**; resolved: use the precise term instead of bare "frame".
+- "VLAN" can mean an Ethernet 802.1Q frame tag or an NC-SI VLAN control message; resolved: Ethernet tagging is outside project scope, while NC-SI VLAN control messages remain in scope.

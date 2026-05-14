@@ -63,6 +63,10 @@ class StrictLenientDecodeTests(unittest.TestCase):
         self.assertEqual(decoded.diagnostics, ("trailing bytes",))
         self.assertEqual(decoded.trailing_bytes, b"\xaa\xbb")
 
+    def test_strict_decode_rejects_payload_padding_as_trailing_bytes(self):
+        with self.assertRaises(ValidationError):
+            decode_payload(VALID_GET_VERSION_ID + b"\x00")
+
     def test_lenient_decode_rejects_payload_length_that_points_past_input(self):
         claims_four_payload_bytes = bytearray(VALID_GET_VERSION_ID)
         claims_four_payload_bytes[7] = 4

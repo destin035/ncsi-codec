@@ -14,7 +14,7 @@ Client/session/hardware transport behavior is out of scope. This reference does 
 
 Terms follow `CONTEXT.md` and the project ADRs:
 
-- NC-SI Payload: the bytes interpreted by the codec after any explicit Ethernet Unwrap step.
+- NC-SI Payload: the bytes interpreted by the codec after any caller-owned link-layer extraction.
 - Ethernet Frame: the layer-2 container that may carry an NC-SI Payload.
 - Control Command: a payload sent by a management controller to request a package or channel operation.
 - Control Response: a payload sent by an NC-SI device in reply to a Control Command.

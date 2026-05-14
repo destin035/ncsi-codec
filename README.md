@@ -2,7 +2,7 @@
 
 `ncsi-codec` is a Python 3.9, standard-library-only NC-SI Codec with an equivalent parameterized Codec CLI.
 
-The core API encodes and decodes NC-SI Payload bytes. It has no transport client, no raw socket access, no packet capture parser, no session management, and no automatic Instance ID allocation.
+The core API encodes and decodes NC-SI Payload bytes. It has no Ethernet frame wrapping or unwrapping, no transport client, no raw socket access, no packet capture parser, no session management, and no automatic Instance ID allocation.
 
 The implementation targets the DMTF DSP0222 NC-SI 1.2.0 Target Specification. It models the Complete Standard Control Command Set as NC-SI Control Commands and matching Control Responses, with OEM Extension and PLDM-over-NC-SI-over-RBT boundaries documented below.
 
@@ -100,6 +100,8 @@ ncsi-codec decode --stdin --input-format hex --json
 
 The CLI calls the same NC-SI Codec API as Python callers.
 
+Ethernet Frames are outside the Python API and Codec CLI boundary. Callers must extract NC-SI Payload bytes before decoding and add any Ethernet, VLAN tag, packet capture, or transport-layer container outside this project after encoding.
+
 ## Decode Modes And Validation
 
 Strict Decode is the default for both the Python API and Codec CLI. Strict Decode rejects malformed NC-SI Payload bytes such as invalid checksums, invalid known-body lengths, reserved-field violations, and trailing bytes.
@@ -138,37 +140,3 @@ oem = OemControlCommand(
     raw_body=b"\xde\xad\xbe\xef",
 )
 ```
-
-## Ethernet Wrap And Ethernet Unwrap
-
-Ethernet Wrap and Ethernet Unwrap are explicit helpers around the core NC-SI Payload codec. They support untagged Ethernet Frames and single 802.1Q VLAN tagged Ethernet Frames carrying EtherType `0x88f8`. QinQ and other multi-tag Ethernet Frames are out of scope and rejected clearly.
-
-```python
-from ncsi_codec import unwrap_ethernet_frame, wrap_ethernet_frame
-
-frame = wrap_ethernet_frame(
-    payload,
-    destination_mac="aa:bb:cc:dd:ee:ff",
-    source_mac="00:11:22:33:44:55",
-)
-
-unwrapped = unwrap_ethernet_frame(frame)
-assert unwrapped.payload == payload
-```
-
-CLI Ethernet Wrap produces an Ethernet Frame as lowercase hex:
-
-```sh
-ncsi-codec ethernet-wrap --hex 0001002a152200000000000000000000ffffeab3 \
-  --destination-mac aa:bb:cc:dd:ee:ff \
-  --source-mac 00:11:22:33:44:55
-```
-
-CLI Ethernet Unwrap extracts the NC-SI Payload explicitly rather than auto-detecting Ethernet Frames during ordinary decode:
-
-```sh
-ncsi-codec ethernet-unwrap --hex aabbccddeeff00112233445588f80001002a152200000000000000000000ffffeab3
-ncsi-codec ethernet-unwrap --hex aabbccddeeff00112233445588f80001002a152200000000000000000000ffffeab3 --decode --json
-```
-
-Use `--vlan-id` with Ethernet Wrap for a single 802.1Q VLAN tagged Ethernet Frame.
