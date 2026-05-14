@@ -1,6 +1,7 @@
 # Discovery and Capabilities Commands
 
 Status: ready-for-human
+Category: enhancement
 
 ## Parent
 

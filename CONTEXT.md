@@ -24,6 +24,10 @@ _Avoid_: default decode output
 A **Codec CLI** subcommand dedicated to encoding one strongly modeled **Control Command**.
 _Avoid_: generic command type flag
 
+**Response Encode Subcommand**:
+A **Codec CLI** subcommand dedicated to encoding one strongly modeled **Control Response**.
+_Avoid_: raw response shortcut
+
 **Raw Encode Subcommand**:
 A **Codec CLI** subcommand for encoding an explicitly unmodeled or malformed payload body.
 _Avoid_: normal command subcommand
@@ -41,7 +45,7 @@ The **Codec CLI** operation that embeds an encoded **NC-SI Payload** into an **E
 _Avoid_: packet transmission
 
 **Target Specification**:
-The DMTF DSP0222 NC-SI 1.2.x protocol semantics used to interpret modeled fields.
+The DMTF DSP0222 NC-SI 1.2.0 protocol semantics used to interpret modeled fields.
 _Avoid_: implementation version
 
 **NC-SI Payload**:
@@ -72,6 +76,10 @@ _Avoid_: unsupported payload
 The first-version set of strongly modeled NC-SI control commands needed for discovery, channel setup, link status, statistics, and AEN enablement.
 _Avoid_: common commands, basic commands
 
+**Complete Standard Control Command Set**:
+The set of standard NC-SI control commands defined by the **Target Specification**, excluding vendor-specific **OEM Extension** bodies.
+_Avoid_: all commands, every opcode
+
 **Modeled AEN Set**:
 The first-version set of strongly modeled asynchronous events: link status change, configuration required, and host network controller driver status change.
 _Avoid_: all AENs
@@ -79,6 +87,10 @@ _Avoid_: all AENs
 **OEM Extension**:
 A vendor-specific NC-SI payload interpretation outside the **Target Specification** but still carried in NC-SI wire format.
 _Avoid_: standard command, registered extension
+
+**Opaque Standard Body**:
+A standards-defined NC-SI command or response body whose nested protocol bytes are preserved without interpreting the nested protocol.
+_Avoid_: unknown payload, vendor body
 
 **OEM Envelope**:
 The modeled vendor-identifying fields of an **OEM Extension**, such as an IANA enterprise number.
@@ -137,18 +149,27 @@ _Avoid_: sequence number, transaction id
 - The **Codec CLI** uses **Human-readable Decode Output** by default and **JSON Decode Output** when explicitly requested.
 - **Human-readable Decode Output** is complete rather than lossy: it includes decoded fields, raw wire values, checksum status, raw bodies, and validation diagnostics when present.
 - Each strongly modeled **Control Command** has a **Command Encode Subcommand**.
+- Each strongly modeled **Control Response** has a **Response Encode Subcommand**.
 - A **Raw Encode Subcommand** is used when the caller needs an unmodeled command body or deliberate malformed payload.
 - The **Codec CLI** decodes **Payload Input** from hex strings, files, or standard input.
+- **Response Encode Subcommands** accept variable-length list fields as repeated options rather than comma-separated strings or raw body shortcuts.
+- **Command Encode Subcommands** and **Response Encode Subcommands** expose compound wire fields as raw integer options unless a semantic value object already exists.
 - Packet capture formats are outside the first-version **Codec CLI** scope.
 - **Ethernet Unwrap** supports untagged Ethernet frames and single 802.1Q VLAN-tagged Ethernet frames.
 - QinQ and multi-tag Ethernet frames are outside the first-version **Ethernet Unwrap** scope.
 - **Ethernet Wrap** is explicit and supports untagged Ethernet frames and single 802.1Q VLAN-tagged Ethernet frames.
 - Encoding defaults to an **NC-SI Payload**, not an **Ethernet Frame**.
-- The first version interprets modeled fields according to the **Target Specification**.
+- The implementation interprets modeled fields according to the **Target Specification**.
 - A decoded **NC-SI Payload** is a **Control Command**, **Control Response**, or **Asynchronous Event Notification**.
 - A payload kind can be recognized even when its body is represented as a **Raw Body**.
 - The **Bring-up Command Set** includes `Clear Initial State`, `Select Package`, `Deselect Package`, `Enable Channel`, `Disable Channel`, `Reset Channel`, `Get Version ID`, `Get Capabilities`, `Get Parameters`, `Get Controller Packet Statistics`, `Get NC-SI Statistics`, `Set Link`, `Get Link Status`, `Disable Channel Network TX`, `Enable Channel Network TX`, and `AEN Enable`.
-- **Control Commands** outside the **Bring-up Command Set** are decoded with a **Raw Body** in the first version.
+- The next implementation target expands strong modeling from the **Bring-up Command Set** to the **Complete Standard Control Command Set**.
+- The **Complete Standard Control Command Set** includes `Clear Initial State`, `Select Package`, `Deselect Package`, `Enable Channel`, `Disable Channel`, `Reset Channel`, `Enable Channel Network TX`, `Disable Channel Network TX`, `AEN Enable`, `Set Link`, `Get Link Status`, `Set VLAN Filter`, `Enable VLAN`, `Disable VLAN`, `Set MAC Address`, `Enable Broadcast Filtering`, `Disable Broadcast Filtering`, `Enable Global Multicast Filtering`, `Disable Global Multicast Filtering`, `Set NC-SI Flow Control`, `Get Version ID`, `Get Capabilities`, `Get Parameters`, `Get Controller Packet Statistics`, `Get NC-SI Statistics`, `Get NC-SI Pass-through Statistics`, `Get Package Status`, `Get Package UUID`, `OEM`, `PLDM Request over NC-SI over RBT`, `Get MC MAC Address`, `Query Pending NC PLDM Request`, and `Send NC PLDM Reply`.
+- The **Complete Standard Control Command Set** includes PLDM-over-NC-SI-over-RBT standard opcodes from the **Target Specification**.
+- PLDM-over-NC-SI-over-RBT payload data is modeled as an **Opaque Standard Body**, not parsed as PLDM protocol data.
+- Each **Opaque Standard Body** still belongs to an independent standard **Control Command** or **Control Response** model rather than the unknown-payload fallback.
+- **Opaque Standard Body** validation covers the NC-SI standard envelope length and reserved fields, but not nested protocol semantics such as PLDM contents.
+- **Control Commands** outside the **Complete Standard Control Command Set** are decoded with a **Raw Body**.
 - The **Modeled AEN Set** includes link status change, configuration required, and host network controller driver status change.
 - AEN types outside the **Modeled AEN Set** are decoded with a **Raw Body** in the first version.
 - An **OEM Extension** has an **OEM Envelope** and an uninterpreted **Raw Body** for OEM **Control Commands** and OEM **Control Responses**.
@@ -156,14 +177,19 @@ _Avoid_: sequence number, transaction id
 - An **OEM Envelope** contains an **IANA Enterprise Number**.
 - First-version strong modeling covers both **Control Commands** and matching **Control Responses** for the **Bring-up Command Set**.
 - A **Control Response** contains a **Response Result** and may contain a **Command-specific Response Body**.
+- A `Get Parameters` **Control Response** contains zero or more MAC addresses and zero or more VLAN tags, with counts carried in the response body.
+- Variable-length **Control Response** models preserve wire count fields and validate during encoding that each count matches the corresponding list length.
+- A failed **Response Result** is decoded as protocol data and does not by itself remove the expected **Command-specific Response Body** shape.
 - **Strict Decode** is the default decoding behavior for the **NC-SI Codec** and **Codec CLI**.
 - **Lenient Decode** is explicit and returns **Validation Diagnostics** alongside any decoded structure.
 - **Strict Decode** rejects malformed payloads but still returns a **Raw Body** for unknown payload types whose wire representation is valid.
+- **Strict Decode** validates reserved fields for all strongly modeled standard messages.
 - Normal encoding derives the **Wire Checksum** from the payload contents.
 - Decoding preserves the observed **Wire Checksum** and whether it validated.
 - **Checksum Override** is reserved for low-level use and is not part of ordinary strongly modeled encoding.
 - A **Package** contains zero or more **Channels**.
 - Most **Control Commands** target either a **Package** or a specific **Channel**.
+- Package-level **Control Commands** still carry an explicit **Channel** identifier in public payload models; callers choose the wire identifier rather than the codec inferring package-level addressing.
 - An **Instance ID** is supplied by the caller when encoding a **Control Command**.
 - The **NC-SI Codec** does not allocate **Instance IDs** or manage command sessions.
 

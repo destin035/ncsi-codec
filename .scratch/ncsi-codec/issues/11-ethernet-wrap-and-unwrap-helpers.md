@@ -1,6 +1,7 @@
 # Ethernet Wrap and Unwrap Helpers
 
 Status: ready-for-human
+Category: enhancement
 
 ## Parent
 

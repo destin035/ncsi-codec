@@ -1,6 +1,7 @@
 # OEM Command and Response Envelopes
 
 Status: ready-for-human
+Category: enhancement
 
 ## Parent
 

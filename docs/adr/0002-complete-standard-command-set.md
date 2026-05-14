@@ -1,0 +1,3 @@
+# Complete Standard Command Set
+
+Accepted: Expand the project from the first-version Bring-up Command Set to the full DSP0222 NC-SI 1.2.0 standard control command and response opcode set while keeping the codec boundary at NC-SI Payloads. Standard PLDM-over-NC-SI-over-RBT opcodes are modeled as independent NC-SI messages, but their nested PLDM payload data remains an opaque standard body so the project does not become a PLDM codec. The Python API and Codec CLI should stay equivalent: each strongly modeled standard command and response has structured models, encode/decode coverage, and parameterized CLI encoding rather than relying on raw payload fallbacks.

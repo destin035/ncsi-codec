@@ -1,6 +1,7 @@
 # Modeled AEN Set
 
 Status: ready-for-human
+Category: enhancement
 
 ## Parent
 

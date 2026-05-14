@@ -1,6 +1,7 @@
 # CLI Payload Input and Output Completeness
 
 Status: ready-for-human
+Category: enhancement
 
 ## Parent
 

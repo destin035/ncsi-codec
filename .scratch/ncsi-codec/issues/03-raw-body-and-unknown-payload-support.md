@@ -1,6 +1,7 @@
 # Raw Body and Unknown Payload Support
 
 Status: ready-for-human
+Category: enhancement
 
 ## Parent
 

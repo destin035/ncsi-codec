@@ -1,6 +1,7 @@
 # Statistics Commands
 
 Status: ready-for-human
+Category: enhancement
 
 ## Parent
 

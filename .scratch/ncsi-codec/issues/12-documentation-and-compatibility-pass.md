@@ -1,6 +1,7 @@
 # Documentation and Compatibility Pass
 
 Status: ready-for-human
+Category: enhancement
 
 ## Parent
 

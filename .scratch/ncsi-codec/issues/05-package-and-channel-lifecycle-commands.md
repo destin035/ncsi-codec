@@ -1,6 +1,7 @@
 # Package and Channel Lifecycle Commands
 
 Status: ready-for-human
+Category: enhancement
 
 ## Parent
 

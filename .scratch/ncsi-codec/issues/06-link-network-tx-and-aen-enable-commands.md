@@ -1,6 +1,7 @@
 # Link, Network TX, and AEN Enable Commands
 
 Status: ready-for-human
+Category: enhancement
 
 ## Parent
 

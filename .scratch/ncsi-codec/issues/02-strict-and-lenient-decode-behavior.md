@@ -1,6 +1,7 @@
 # Strict and Lenient Decode Behavior
 
 Status: ready-for-human
+Category: enhancement
 
 ## Parent
 
