@@ -305,12 +305,64 @@ class CliTracerTests(unittest.TestCase):
                 "get-ncsi-pass-through-statistics",
                 "0001002a1a2200000000000000000000ffffe5b3",
             ),
+            (
+                "get-package-status",
+                "0001002a1b2200000000000000000000ffffe4b3",
+            ),
+            (
+                "get-package-uuid",
+                "0001002a522200000000000000000000ffffadb3",
+            ),
         ]
         for command, expected_hex in examples:
             with self.subTest(command=command):
                 result = self.run_cli(
                     "encode",
                     command,
+                    "--package-id",
+                    "1",
+                    "--channel-id",
+                    "2",
+                    "--instance-id",
+                    "42",
+                )
+
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stdout.strip(), expected_hex)
+
+    def test_cli_encodes_package_status_and_uuid_responses_as_normalized_hex(self):
+        examples = [
+            (
+                (
+                    "get-package-status-response",
+                    "--response-code",
+                    "0",
+                    "--reason-code",
+                    "0",
+                    "--hardware-arbitration-status",
+                    "0x11223344",
+                ),
+                "0001002a9b22000800000000000000000000000011223344ffff2045",
+            ),
+            (
+                (
+                    "get-package-uuid-response",
+                    "--response-code",
+                    "0",
+                    "--reason-code",
+                    "0",
+                    "--uuid",
+                    "00112233445566778899aabbccddeeff",
+                ),
+                "0001002ad22200140000000000000000"
+                "0000000000112233445566778899aabbccddeefffffb715f",
+            ),
+        ]
+        for command_args, expected_hex in examples:
+            with self.subTest(command=command_args[0]):
+                result = self.run_cli(
+                    "encode",
+                    *command_args,
                     "--package-id",
                     "1",
                     "--channel-id",
@@ -870,6 +922,35 @@ class CliTracerTests(unittest.TestCase):
         self.assertIn("TX Dropped Packets: 2", result.stdout)
         self.assertIn("RX Oversize Errors: 9", result.stdout)
         self.assertIn("Wire Checksum: 0xffff655e (valid)", result.stdout)
+
+    def test_cli_decodes_get_package_status_response_as_json(self):
+        result = self.run_cli(
+            "decode",
+            "--hex",
+            "0001002a9b22000800000000000000000000000011223344ffff2045",
+            "--json",
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        decoded = json.loads(result.stdout)
+        self.assertEqual(decoded["kind"], "control_response")
+        self.assertEqual(decoded["name"], "Get Package Status")
+        self.assertEqual(decoded["response_result"], {"code": 0, "reason": 0})
+        self.assertEqual(decoded["hardware_arbitration_status"], 0x11223344)
+        self.assertTrue(decoded["wire_checksum"]["valid"])
+
+    def test_cli_decodes_get_package_uuid_response_as_human_readable_output(self):
+        result = self.run_cli(
+            "decode",
+            "--hex",
+            "0001002ad22200140000000000000000"
+            "0000000000112233445566778899aabbccddeefffffb715f",
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Control Response: Get Package UUID", result.stdout)
+        self.assertIn("UUID: 00112233445566778899aabbccddeeff", result.stdout)
+        self.assertIn("Wire Checksum: 0xfffb715f (valid)", result.stdout)
 
     def test_cli_decodes_get_controller_packet_statistics_response_as_human_readable_output(self):
         result = self.run_cli(

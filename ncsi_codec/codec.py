@@ -40,6 +40,10 @@ from .models import (
     GetNcsiPassThroughStatisticsResponse,
     GetNcsiStatisticsCommand,
     GetNcsiStatisticsResponse,
+    GetPackageStatusCommand,
+    GetPackageStatusResponse,
+    GetPackageUuidCommand,
+    GetPackageUuidResponse,
     GetVersionIdCommand,
     GetVersionIdResponse,
     SetVlanFilterCommand,
@@ -168,6 +172,8 @@ def encode_payload(payload, *, checksum_override=None):
             PacketType.GET_NCSI_PASS_THROUGH_STATISTICS_COMMAND,
             checksum_override,
         )
+    if isinstance(payload, GetPackageStatusCommand):
+        return _encode_empty_command(payload, PacketType.GET_PACKAGE_STATUS_COMMAND, checksum_override)
     if isinstance(payload, GetVersionIdCommand):
         return _encode_get_version_id_command(payload, checksum_override)
     if isinstance(payload, GetCapabilitiesCommand):
@@ -176,6 +182,8 @@ def encode_payload(payload, *, checksum_override=None):
         return _encode_empty_command(payload, PacketType.GET_PARAMETERS_COMMAND, checksum_override)
     if isinstance(payload, OemControlCommand):
         return _encode_oem_control_command(payload, checksum_override)
+    if isinstance(payload, GetPackageUuidCommand):
+        return _encode_empty_command(payload, PacketType.GET_PACKAGE_UUID_COMMAND, checksum_override)
     if isinstance(payload, ClearInitialStateResponse):
         return _encode_simple_response(payload, PacketType.CLEAR_INITIAL_STATE_RESPONSE, checksum_override)
     if isinstance(payload, SelectPackageResponse):
@@ -222,6 +230,8 @@ def encode_payload(payload, *, checksum_override=None):
         return _encode_get_ncsi_statistics_response(payload, checksum_override)
     if isinstance(payload, GetNcsiPassThroughStatisticsResponse):
         return _encode_get_ncsi_pass_through_statistics_response(payload, checksum_override)
+    if isinstance(payload, GetPackageStatusResponse):
+        return _encode_get_package_status_response(payload, checksum_override)
     if isinstance(payload, GetVersionIdResponse):
         return _encode_get_version_id_response(payload, checksum_override)
     if isinstance(payload, GetCapabilitiesResponse):
@@ -230,6 +240,8 @@ def encode_payload(payload, *, checksum_override=None):
         return _encode_get_parameters_response(payload, checksum_override)
     if isinstance(payload, OemControlResponse):
         return _encode_oem_control_response(payload, checksum_override)
+    if isinstance(payload, GetPackageUuidResponse):
+        return _encode_get_package_uuid_response(payload, checksum_override)
     if isinstance(payload, LinkStatusChangeAen):
         return _encode_link_status_change_aen(payload, checksum_override)
     if isinstance(payload, ConfigurationRequiredAen):
@@ -453,6 +465,10 @@ def decode_payload(data, *, strict=True):
         if payload_length != 0:
             raise ValidationError("Get NC-SI Pass-through Statistics Control Command payload must be empty")
         payload = GetNcsiPassThroughStatisticsCommand(package_id, channel_id, instance_id)
+    elif packet_type == PacketType.GET_PACKAGE_STATUS_COMMAND:
+        if payload_length != 0:
+            raise ValidationError("Get Package Status Control Command payload must be empty")
+        payload = GetPackageStatusCommand(package_id, channel_id, instance_id)
     elif packet_type == PacketType.GET_VERSION_ID_COMMAND:
         if payload_length != 0:
             raise ValidationError("Get Version ID Control Command payload must be empty")
@@ -467,6 +483,10 @@ def decode_payload(data, *, strict=True):
         payload = GetParametersCommand(package_id, channel_id, instance_id)
     elif packet_type == PacketType.OEM_COMMAND:
         payload = _decode_oem_control_command(package_id, channel_id, instance_id, payload_bytes)
+    elif packet_type == PacketType.GET_PACKAGE_UUID_COMMAND:
+        if payload_length != 0:
+            raise ValidationError("Get Package UUID Control Command payload must be empty")
+        payload = GetPackageUuidCommand(package_id, channel_id, instance_id)
     elif packet_type == PacketType.CLEAR_INITIAL_STATE_RESPONSE:
         payload = _decode_simple_response(
             ClearInitialStateResponse,
@@ -671,6 +691,8 @@ def decode_payload(data, *, strict=True):
             instance_id,
             payload_bytes,
         )
+    elif packet_type == PacketType.GET_PACKAGE_STATUS_RESPONSE:
+        payload = _decode_get_package_status_response(package_id, channel_id, instance_id, payload_bytes)
     elif packet_type == PacketType.GET_VERSION_ID_RESPONSE:
         try:
             payload = _decode_get_version_id_response(
@@ -694,6 +716,8 @@ def decode_payload(data, *, strict=True):
         payload = _decode_get_parameters_response(package_id, channel_id, instance_id, payload_bytes)
     elif packet_type == PacketType.OEM_RESPONSE:
         payload = _decode_oem_control_response(package_id, channel_id, instance_id, payload_bytes)
+    elif packet_type == PacketType.GET_PACKAGE_UUID_RESPONSE:
+        payload = _decode_get_package_uuid_response(package_id, channel_id, instance_id, payload_bytes)
     else:
         if packet_type < 0x80:
             payload = RawPayload(
@@ -987,6 +1011,23 @@ def _encode_get_ncsi_pass_through_statistics_response(response, checksum_overrid
     return _append_checksum(header, body, checksum_override)
 
 
+def _encode_get_package_status_response(response, checksum_override):
+    body = pack(
+        "!HHI",
+        response.response_result.code,
+        response.response_result.reason,
+        response.hardware_arbitration_status,
+    )
+    header = _build_header(
+        response.instance_id,
+        PacketType.GET_PACKAGE_STATUS_RESPONSE,
+        response.package_id,
+        response.channel_id,
+        len(body),
+    )
+    return _append_checksum(header, body, checksum_override)
+
+
 def _encode_get_parameters_response(response, checksum_override):
     body = pack(
         "!HHB2xBBxHIIIBB2xI6sH",
@@ -1049,6 +1090,20 @@ def _encode_oem_control_response(response, checksum_override):
     return _append_checksum(header, body, checksum_override)
 
 
+def _encode_get_package_uuid_response(response, checksum_override):
+    if len(response.uuid) != 16:
+        raise EncodeError("uuid must be exactly 16 bytes")
+    body = pack("!HH", response.response_result.code, response.response_result.reason) + response.uuid
+    header = _build_header(
+        response.instance_id,
+        PacketType.GET_PACKAGE_UUID_RESPONSE,
+        response.package_id,
+        response.channel_id,
+        len(body),
+    )
+    return _append_checksum(header, body, checksum_override)
+
+
 def _decode_oem_control_command(package_id, channel_id, instance_id, payload_bytes):
     if len(payload_bytes) < 4:
         raise ValidationError("OEM Control Command payload must include OEM Envelope")
@@ -1072,6 +1127,19 @@ def _decode_oem_control_response(package_id, channel_id, instance_id, payload_by
         response_result=ResponseResult(response_code, reason_code),
         iana_enterprise_number=_decode_iana_enterprise_number(payload_bytes[4:8]),
         raw_body=payload_bytes[8:],
+    )
+
+
+def _decode_get_package_uuid_response(package_id, channel_id, instance_id, payload_bytes):
+    if len(payload_bytes) != 20:
+        raise ValidationError("Get Package UUID Control Response payload must be 20 bytes")
+    response_code, reason_code = unpack("!HH", payload_bytes[:4])
+    return GetPackageUuidResponse(
+        package_id=package_id,
+        channel_id=channel_id,
+        instance_id=instance_id,
+        response_result=ResponseResult(response_code, reason_code),
+        uuid=payload_bytes[4:20],
     )
 
 
@@ -1395,6 +1463,19 @@ def _decode_get_ncsi_pass_through_statistics_response(package_id, channel_id, in
         instance_id=instance_id,
         response_result=ResponseResult(response_code, reason_code),
         **counters,
+    )
+
+
+def _decode_get_package_status_response(package_id, channel_id, instance_id, payload_bytes):
+    if len(payload_bytes) != 8:
+        raise ValidationError("Get Package Status Control Response payload must be 8 bytes")
+    response_code, reason_code, hardware_arbitration_status = unpack("!HHI", payload_bytes)
+    return GetPackageStatusResponse(
+        package_id=package_id,
+        channel_id=channel_id,
+        instance_id=instance_id,
+        response_result=ResponseResult(response_code, reason_code),
+        hardware_arbitration_status=hardware_arbitration_status,
     )
 
 

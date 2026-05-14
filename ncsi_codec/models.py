@@ -56,8 +56,12 @@ class PacketType(IntEnum):
     GET_NCSI_STATISTICS_RESPONSE = 0x99
     GET_NCSI_PASS_THROUGH_STATISTICS_COMMAND = 0x1A
     GET_NCSI_PASS_THROUGH_STATISTICS_RESPONSE = 0x9A
+    GET_PACKAGE_STATUS_COMMAND = 0x1B
+    GET_PACKAGE_STATUS_RESPONSE = 0x9B
     OEM_COMMAND = 0x50
     OEM_RESPONSE = 0xD0
+    GET_PACKAGE_UUID_COMMAND = 0x52
+    GET_PACKAGE_UUID_RESPONSE = 0xD2
 
 
 @dataclass(frozen=True)
@@ -352,6 +356,20 @@ class GetNcsiPassThroughStatisticsCommand:
 
 
 @dataclass(frozen=True)
+class GetPackageStatusCommand:
+    package_id: PackageId
+    channel_id: ChannelId
+    instance_id: InstanceId
+
+
+@dataclass(frozen=True)
+class GetPackageUuidCommand:
+    package_id: PackageId
+    channel_id: ChannelId
+    instance_id: InstanceId
+
+
+@dataclass(frozen=True)
 class GetVersionIdCommand:
     package_id: PackageId
     channel_id: ChannelId
@@ -625,6 +643,24 @@ class GetNcsiPassThroughStatisticsResponse:
 
 
 @dataclass(frozen=True)
+class GetPackageStatusResponse:
+    package_id: PackageId
+    channel_id: ChannelId
+    instance_id: InstanceId
+    response_result: ResponseResult
+    hardware_arbitration_status: int
+
+
+@dataclass(frozen=True)
+class GetPackageUuidResponse:
+    package_id: PackageId
+    channel_id: ChannelId
+    instance_id: InstanceId
+    response_result: ResponseResult
+    uuid: bytes
+
+
+@dataclass(frozen=True)
 class GetVersionIdResponse:
     package_id: PackageId
     channel_id: ChannelId
@@ -753,6 +789,8 @@ Payload = Union[
     GetControllerPacketStatisticsCommand,
     GetNcsiStatisticsCommand,
     GetNcsiPassThroughStatisticsCommand,
+    GetPackageStatusCommand,
+    GetPackageUuidCommand,
     GetVersionIdCommand,
     GetCapabilitiesCommand,
     GetParametersCommand,
@@ -780,6 +818,8 @@ Payload = Union[
     GetControllerPacketStatisticsResponse,
     GetNcsiStatisticsResponse,
     GetNcsiPassThroughStatisticsResponse,
+    GetPackageStatusResponse,
+    GetPackageUuidResponse,
     GetVersionIdResponse,
     GetCapabilitiesResponse,
     GetParametersResponse,

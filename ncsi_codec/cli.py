@@ -45,6 +45,10 @@ from .models import (
     GetNcsiPassThroughStatisticsResponse,
     GetNcsiStatisticsCommand,
     GetNcsiStatisticsResponse,
+    GetPackageStatusCommand,
+    GetPackageStatusResponse,
+    GetPackageUuidCommand,
+    GetPackageUuidResponse,
     GetParametersCommand,
     GetParametersResponse,
     GetVersionIdCommand,
@@ -223,6 +227,8 @@ def _build_parser():
     _add_identifiers(encode_commands.add_parser("get-controller-packet-statistics"))
     _add_identifiers(encode_commands.add_parser("get-ncsi-statistics"))
     _add_identifiers(encode_commands.add_parser("get-ncsi-pass-through-statistics"))
+    _add_identifiers(encode_commands.add_parser("get-package-status"))
+    _add_identifiers(encode_commands.add_parser("get-package-uuid"))
 
     get_ncsi_pass_through_statistics_response = encode_commands.add_parser(
         "get-ncsi-pass-through-statistics-response"
@@ -231,6 +237,18 @@ def _build_parser():
     get_ncsi_pass_through_statistics_response.add_argument("--response-code", type=_parse_int, required=True)
     get_ncsi_pass_through_statistics_response.add_argument("--reason-code", type=_parse_int, required=True)
     _add_counter_arguments(get_ncsi_pass_through_statistics_response, _NCSI_PASS_THROUGH_STATISTICS_FIELDS)
+
+    get_package_status_response = encode_commands.add_parser("get-package-status-response")
+    _add_identifiers(get_package_status_response)
+    get_package_status_response.add_argument("--response-code", type=_parse_int, required=True)
+    get_package_status_response.add_argument("--reason-code", type=_parse_int, required=True)
+    get_package_status_response.add_argument("--hardware-arbitration-status", type=_parse_int, required=True)
+
+    get_package_uuid_response = encode_commands.add_parser("get-package-uuid-response")
+    _add_identifiers(get_package_uuid_response)
+    get_package_uuid_response.add_argument("--response-code", type=_parse_int, required=True)
+    get_package_uuid_response.add_argument("--reason-code", type=_parse_int, required=True)
+    get_package_uuid_response.add_argument("--uuid", required=True)
 
     link_status_change_aen = encode_commands.add_parser("link-status-change-aen")
     _add_identifiers(link_status_change_aen)
@@ -559,6 +577,34 @@ def _run_encode(args):
             response_result=ResponseResult(args.response_code, args.reason_code),
             **_counter_values(args, _NCSI_PASS_THROUGH_STATISTICS_FIELDS),
         )
+    elif args.command == "get-package-status":
+        payload = GetPackageStatusCommand(
+            package_id=PackageId(args.package_id),
+            channel_id=ChannelId(args.channel_id),
+            instance_id=InstanceId(args.instance_id),
+        )
+    elif args.command == "get-package-status-response":
+        payload = GetPackageStatusResponse(
+            package_id=PackageId(args.package_id),
+            channel_id=ChannelId(args.channel_id),
+            instance_id=InstanceId(args.instance_id),
+            response_result=ResponseResult(args.response_code, args.reason_code),
+            hardware_arbitration_status=args.hardware_arbitration_status,
+        )
+    elif args.command == "get-package-uuid":
+        payload = GetPackageUuidCommand(
+            package_id=PackageId(args.package_id),
+            channel_id=ChannelId(args.channel_id),
+            instance_id=InstanceId(args.instance_id),
+        )
+    elif args.command == "get-package-uuid-response":
+        payload = GetPackageUuidResponse(
+            package_id=PackageId(args.package_id),
+            channel_id=ChannelId(args.channel_id),
+            instance_id=InstanceId(args.instance_id),
+            response_result=ResponseResult(args.response_code, args.reason_code),
+            uuid=_parse_uuid(args.uuid),
+        )
     elif args.command == "link-status-change-aen":
         payload = LinkStatusChangeAen(
             package_id=PackageId(args.package_id),
@@ -710,6 +756,13 @@ def _parse_mac_address(value):
     return mac_address
 
 
+def _parse_uuid(value):
+    uuid = _parse_hex(value)
+    if len(uuid) != 16:
+        raise ValueError("UUID must contain exactly 16 bytes")
+    return uuid
+
+
 def _parse_int(value):
     return int(value, 0)
 
@@ -742,6 +795,10 @@ def _decoded_to_json_dict(decoded):
         result.update({"kind": "control_command", "name": "Get NC-SI Statistics"})
     elif isinstance(payload, GetNcsiPassThroughStatisticsCommand):
         result.update({"kind": "control_command", "name": "Get NC-SI Pass-through Statistics"})
+    elif isinstance(payload, GetPackageStatusCommand):
+        result.update({"kind": "control_command", "name": "Get Package Status"})
+    elif isinstance(payload, GetPackageUuidCommand):
+        result.update({"kind": "control_command", "name": "Get Package UUID"})
     elif isinstance(payload, SetLinkCommand):
         result.update(
             {
@@ -935,6 +992,30 @@ def _decoded_to_json_dict(decoded):
                 _NCSI_PASS_THROUGH_STATISTICS_FIELDS,
             )
         )
+    elif isinstance(payload, GetPackageStatusResponse):
+        result.update(
+            {
+                "kind": "control_response",
+                "name": "Get Package Status",
+                "response_result": {
+                    "code": payload.response_result.code,
+                    "reason": payload.response_result.reason,
+                },
+                "hardware_arbitration_status": payload.hardware_arbitration_status,
+            }
+        )
+    elif isinstance(payload, GetPackageUuidResponse):
+        result.update(
+            {
+                "kind": "control_response",
+                "name": "Get Package UUID",
+                "response_result": {
+                    "code": payload.response_result.code,
+                    "reason": payload.response_result.reason,
+                },
+                "uuid_hex": payload.uuid.hex(),
+            }
+        )
     elif isinstance(payload, LinkStatusChangeAen):
         result.update(
             {
@@ -1041,6 +1122,10 @@ def _decoded_to_human_text(decoded):
         lines.append("Control Command: Get NC-SI Statistics")
     elif isinstance(payload, GetNcsiPassThroughStatisticsCommand):
         lines.append("Control Command: Get NC-SI Pass-through Statistics")
+    elif isinstance(payload, GetPackageStatusCommand):
+        lines.append("Control Command: Get Package Status")
+    elif isinstance(payload, GetPackageUuidCommand):
+        lines.append("Control Command: Get Package UUID")
     elif isinstance(payload, SetLinkCommand):
         lines.append("Control Command: Set Link")
     elif isinstance(payload, GetLinkStatusCommand):
@@ -1091,6 +1176,10 @@ def _decoded_to_human_text(decoded):
         lines.append("Control Response: Get NC-SI Statistics")
     elif isinstance(payload, GetNcsiPassThroughStatisticsResponse):
         lines.append("Control Response: Get NC-SI Pass-through Statistics")
+    elif isinstance(payload, GetPackageStatusResponse):
+        lines.append("Control Response: Get Package Status")
+    elif isinstance(payload, GetPackageUuidResponse):
+        lines.append("Control Response: Get Package UUID")
     elif isinstance(payload, LinkStatusChangeAen):
         lines.append("Asynchronous Event Notification: Link Status Change")
     elif isinstance(payload, ConfigurationRequiredAen):
@@ -1242,6 +1331,22 @@ def _decoded_to_human_text(decoded):
         lines.extend(_statistics_response_to_human(payload, _NCSI_STATISTICS_FIELDS))
     elif isinstance(payload, GetNcsiPassThroughStatisticsResponse):
         lines.extend(_statistics_response_to_human(payload, _NCSI_PASS_THROUGH_STATISTICS_FIELDS))
+    elif isinstance(payload, GetPackageStatusResponse):
+        lines.extend(
+            [
+                "Response Code: %d" % payload.response_result.code,
+                "Reason Code: %d" % payload.response_result.reason,
+                "Hardware Arbitration Status: 0x%08x" % payload.hardware_arbitration_status,
+            ]
+        )
+    elif isinstance(payload, GetPackageUuidResponse):
+        lines.extend(
+            [
+                "Response Code: %d" % payload.response_result.code,
+                "Reason Code: %d" % payload.response_result.reason,
+                "UUID: %s" % payload.uuid.hex(),
+            ]
+        )
     elif isinstance(payload, LinkStatusChangeAen):
         lines.extend(
             [
