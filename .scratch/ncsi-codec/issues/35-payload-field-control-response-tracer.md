@@ -1,6 +1,6 @@
 # Payload Field Control Response Tracer
 
-Status: ready-for-agent
+Status: ready-for-human
 Category: architecture
 
 ## What to build
@@ -9,10 +9,10 @@ Introduce the first **Payload Field** tracer through one ordinary **Control Resp
 
 ## Acceptance criteria
 
-- [ ] One ordinary **Control Response** is described with **Payload Fields** and still round-trips through `encode_payload` and `decode_payload`.
-- [ ] The **Codec CLI** encodes that response from generated parameter behavior and decodes it with generated JSON and human-readable presentation.
-- [ ] Existing **Payload Descriptor** behavior remains available for unmigrated payloads.
-- [ ] Tests exercise the new **Payload Field** seam as the durable test surface rather than asserting on internal helper functions.
+- [x] One ordinary **Control Response** is described with **Payload Fields** and still round-trips through `encode_payload` and `decode_payload`.
+- [x] The **Codec CLI** encodes that response from generated parameter behavior and decodes it with generated JSON and human-readable presentation.
+- [x] Existing **Payload Descriptor** behavior remains available for unmigrated payloads.
+- [x] Tests exercise the new **Payload Field** seam as the durable test surface rather than asserting on internal helper functions.
 
 ## Blocked by
 

@@ -24,6 +24,7 @@ from ncsi_codec.models import (
     GetNcsiPassThroughStatisticsResponse,
     GetNcsiStatisticsCommand,
     GetNcsiStatisticsResponse,
+    GetPackageStatusResponse,
     GetMcMacAddressResponse,
     GetParametersResponse,
     GetVersionIdCommand,
@@ -888,6 +889,79 @@ class PayloadDescriptorTests(unittest.TestCase):
         self.assertEqual(diagnostics, ["list count fields do not match body length"])
         self.assertEqual(decoded.address_count, 1)
         self.assertEqual(decoded.mac_addresses, (b"\x0a\x0b\x0c\x0d\x0e\x0f",))
+
+    def test_payload_field_tracer_derives_get_package_status_response_behavior(self):
+        descriptor = descriptor_for_model(GetPackageStatusResponse)
+        response = GetPackageStatusResponse(
+            package_id=PackageId(1),
+            channel_id=ChannelId(2),
+            instance_id=InstanceId(42),
+            response_result=ResponseResult(code=0, reason=0),
+            hardware_arbitration_status=0x11223344,
+        )
+
+        self.assertEqual(
+            tuple((field.name, field.width, field.presentation) for field in descriptor.payload_fields),
+            (("hardware_arbitration_status", 4, "hex"),),
+        )
+        self.assertEqual(descriptor.encode_body(response).hex(), "0000000011223344")
+        self.assertEqual(
+            descriptor.decode_body(response.package_id, response.channel_id, response.instance_id, descriptor.encode_body(response)),
+            response,
+        )
+        self.assertEqual(
+            descriptor.to_json(response),
+            {
+                "kind": "control_response",
+                "name": "Get Package Status",
+                "response_result": {"code": 0, "reason": 0},
+                "hardware_arbitration_status": 0x11223344,
+            },
+        )
+        self.assertIn("Hardware Arbitration Status: 0x11223344", descriptor.human_body_lines(response))
+
+    def test_payload_field_tracer_round_trips_get_package_status_response_through_codec(self):
+        response = GetPackageStatusResponse(
+            package_id=PackageId(1),
+            channel_id=ChannelId(2),
+            instance_id=InstanceId(42),
+            response_result=ResponseResult(code=0, reason=0),
+            hardware_arbitration_status=0x11223344,
+        )
+
+        encoded = encode_payload(response)
+
+        self.assertEqual(encoded.hex(), "0001002a9b22000800000000000000000000000011223344ffff2045")
+        self.assertEqual(decode_payload(encoded).payload, response)
+
+    def test_payload_field_tracer_drives_get_package_status_response_cli_encode_and_decode(self):
+        encoded = _run_cli(
+            "encode",
+            "get-package-status-response",
+            "--package-id",
+            "1",
+            "--channel-id",
+            "2",
+            "--instance-id",
+            "42",
+            "--response-code",
+            "0",
+            "--reason-code",
+            "0",
+            "--hardware-arbitration-status",
+            "0x11223344",
+        )
+
+        self.assertEqual(encoded.returncode, 0, encoded.stderr)
+        self.assertEqual(encoded.stdout.strip(), "0001002a9b22000800000000000000000000000011223344ffff2045")
+
+        decoded_json = _run_cli("decode", "--hex", encoded.stdout.strip(), "--json")
+        self.assertEqual(decoded_json.returncode, 0, decoded_json.stderr)
+        self.assertIn('"hardware_arbitration_status": 287454020', decoded_json.stdout)
+
+        decoded_human = _run_cli("decode", "--hex", encoded.stdout.strip())
+        self.assertEqual(decoded_human.returncode, 0, decoded_human.stderr)
+        self.assertIn("Hardware Arbitration Status: 0x11223344", decoded_human.stdout)
 
     def test_opaque_standard_body_command_descriptor_preserves_nested_bytes(self):
         descriptor = descriptor_for_model(PldmRequestOverNcsiOverRbtCommand)

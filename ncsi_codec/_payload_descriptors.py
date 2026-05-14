@@ -102,6 +102,25 @@ class EncodeParameter:
 
 
 @dataclass(frozen=True)
+class PayloadField:
+    name: str
+    width: int
+    presentation: str = "decimal"
+    label: Optional[str] = None
+    value_type: str = "int"
+
+    @property
+    def option(self):
+        return "--" + self.name.replace("_", "-")
+
+    @property
+    def human_label(self):
+        if self.label is not None:
+            return self.label
+        return self.name.replace("_", " ").title()
+
+
+@dataclass(frozen=True)
 class PayloadDescriptor:
     model: type
     packet_type: PacketType
@@ -116,6 +135,7 @@ class PayloadDescriptor:
     _human_body_lines: Callable
     allow_empty_opaque_body: bool = False
     aen_type: Optional[int] = None
+    payload_fields: Tuple[PayloadField, ...] = ()
 
     @property
     def body_length(self):
@@ -495,16 +515,16 @@ def _decode_get_capabilities_response_body(
     )
 
 
-def _encode_get_package_status_response_body(_descriptor, payload):
-    return pack(
-        "!HHI",
-        payload.response_result.code,
-        payload.response_result.reason,
-        payload.hardware_arbitration_status,
-    )
+def _encode_payload_field_response_body(descriptor, payload):
+    body = pack("!HH", payload.response_result.code, payload.response_result.reason)
+    for field in descriptor.payload_fields:
+        value = getattr(payload, field.name)
+        _validate_uint(field.name, value, field.width)
+        body += value.to_bytes(field.width, "big")
+    return body
 
 
-def _decode_get_package_status_response_body(
+def _decode_payload_field_response_body(
     descriptor,
     package_id,
     channel_id,
@@ -515,20 +535,24 @@ def _decode_get_package_status_response_body(
     diagnostics=None,
 ):
     if len(body) < descriptor.body_length:
-        raise ValidationError("Get Package Status Control Response payload must be 8 bytes")
+        raise ValidationError("%s Control Response payload must be %d bytes" % (descriptor.name, descriptor.body_length))
     if len(body) != descriptor.body_length:
         if strict:
-            raise ValidationError("Get Package Status Control Response payload must be 8 bytes")
+            raise ValidationError("%s Control Response payload must be %d bytes" % (descriptor.name, descriptor.body_length))
         if diagnostics is not None:
             diagnostics.append("invalid known body length")
-    response_code, reason_code, hardware_arbitration_status = unpack("!HHI", body[: descriptor.body_length])
-    return GetPackageStatusResponse(
-        package_id=package_id,
-        channel_id=channel_id,
-        instance_id=instance_id,
-        response_result=ResponseResult(response_code, reason_code),
-        hardware_arbitration_status=hardware_arbitration_status,
-    )
+    response_code, reason_code = unpack("!HH", body[:4])
+    offset = 4
+    kwargs = {
+        "package_id": package_id,
+        "channel_id": channel_id,
+        "instance_id": instance_id,
+        "response_result": ResponseResult(response_code, reason_code),
+    }
+    for field in descriptor.payload_fields:
+        kwargs[field.name] = int.from_bytes(body[offset : offset + field.width], "big")
+        offset += field.width
+    return descriptor.model(**kwargs)
 
 
 def _encode_get_package_uuid_response_body(_descriptor, payload):
@@ -772,6 +796,12 @@ def _integer_format_for_width(width):
 def _validate_byte(name, value):
     if not 0 <= value <= 0xFF:
         raise EncodeError("%s must be in range 0..255" % name)
+    return value
+
+
+def _validate_uint(name, value, width):
+    if not 0 <= value < (1 << (width * 8)):
+        raise EncodeError("%s must fit in %d bytes" % (name, width))
     return value
 
 
@@ -1383,18 +1413,31 @@ def _get_capabilities_response_human_body_lines(_descriptor, payload):
     ]
 
 
-def _get_package_status_response_to_json(descriptor, payload):
+def _payload_field_response_to_json(descriptor, payload):
     result = _simple_response_to_json(descriptor, payload)
-    result["hardware_arbitration_status"] = payload.hardware_arbitration_status
+    for field in descriptor.payload_fields:
+        value = getattr(payload, field.name)
+        if field.presentation == "bytes_hex":
+            result[field.name + "_hex"] = value.hex()
+        else:
+            result[field.name] = value
     return result
 
 
-def _get_package_status_response_human_body_lines(_descriptor, payload):
-    return [
+def _payload_field_response_human_body_lines(descriptor, payload):
+    lines = [
         "Response Code: %d" % payload.response_result.code,
         "Reason Code: %d" % payload.response_result.reason,
-        "Hardware Arbitration Status: 0x%08x" % payload.hardware_arbitration_status,
     ]
+    for field in descriptor.payload_fields:
+        value = getattr(payload, field.name)
+        if field.presentation == "hex":
+            lines.append("%s: 0x%s" % (field.human_label, value.to_bytes(field.width, "big").hex()))
+        elif field.presentation == "bytes_hex":
+            lines.append("%s: %s" % (field.human_label, value.hex()))
+        else:
+            lines.append("%s: %d" % (field.human_label, value))
+    return lines
 
 
 def _get_package_uuid_response_to_json(descriptor, payload):
@@ -1876,6 +1919,31 @@ def _statistics_response_descriptor(model, packet_type, name, cli_name, counters
     )
 
 
+def _payload_field_response_descriptor(model, packet_type, name, cli_name, payload_fields):
+    return PayloadDescriptor(
+        model=model,
+        packet_type=packet_type,
+        kind="control_response",
+        name=name,
+        cli_name=cli_name,
+        body_fields=(
+            BodyField("response_code", 2),
+            BodyField("reason_code", 2),
+            *tuple(BodyField(field.name, field.width, label=field.human_label) for field in payload_fields),
+        ),
+        encode_parameters=(
+            EncodeParameter("--response-code", "response_code"),
+            EncodeParameter("--reason-code", "reason_code"),
+            *tuple(EncodeParameter(field.option, field.name, value_type=field.value_type) for field in payload_fields),
+        ),
+        _encode_body=_encode_payload_field_response_body,
+        _decode_body=_decode_payload_field_response_body,
+        _to_json=_payload_field_response_to_json,
+        _human_body_lines=_payload_field_response_human_body_lines,
+        payload_fields=tuple(payload_fields),
+    )
+
+
 GET_PARAMETERS_RESPONSE_DESCRIPTOR = PayloadDescriptor(
     model=GetParametersResponse,
     packet_type=PacketType.GET_PARAMETERS_RESPONSE,
@@ -1947,26 +2015,14 @@ GET_MC_MAC_ADDRESS_RESPONSE_DESCRIPTOR = PayloadDescriptor(
 )
 
 
-GET_PACKAGE_STATUS_RESPONSE_DESCRIPTOR = PayloadDescriptor(
-    model=GetPackageStatusResponse,
-    packet_type=PacketType.GET_PACKAGE_STATUS_RESPONSE,
-    kind="control_response",
-    name="Get Package Status",
-    cli_name="get-package-status-response",
-    body_fields=(
-        BodyField("response_code", 2),
-        BodyField("reason_code", 2),
-        BodyField("hardware_arbitration_status", 4),
+GET_PACKAGE_STATUS_RESPONSE_DESCRIPTOR = _payload_field_response_descriptor(
+    GetPackageStatusResponse,
+    PacketType.GET_PACKAGE_STATUS_RESPONSE,
+    "Get Package Status",
+    "get-package-status-response",
+    (
+        PayloadField("hardware_arbitration_status", 4, presentation="hex", label="Hardware Arbitration Status"),
     ),
-    encode_parameters=(
-        EncodeParameter("--response-code", "response_code"),
-        EncodeParameter("--reason-code", "reason_code"),
-        EncodeParameter("--hardware-arbitration-status", "hardware_arbitration_status"),
-    ),
-    _encode_body=_encode_get_package_status_response_body,
-    _decode_body=_decode_get_package_status_response_body,
-    _to_json=_get_package_status_response_to_json,
-    _human_body_lines=_get_package_status_response_human_body_lines,
 )
 
 
