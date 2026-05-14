@@ -41,13 +41,11 @@ from .models import (
     GetLinkStatusCommand,
     GetLinkStatusResponse,
     GetMcMacAddressCommand,
-    GetMcMacAddressResponse,
     GetPackageStatusCommand,
     GetPackageStatusResponse,
     GetPackageUuidCommand,
     GetPackageUuidResponse,
     GetParametersCommand,
-    GetParametersResponse,
     HostDriverStatusFlags,
     HostNetworkControllerDriverStatusChangeAen,
     IanaEnterpriseNumber,
@@ -924,29 +922,6 @@ def _decoded_to_json_dict(decoded):
                 "channel_count": payload.channel_count,
             }
         )
-    elif isinstance(payload, GetParametersResponse):
-        result.update(
-            {
-                "kind": "control_response",
-                "name": "Get Parameters",
-                "response_result": {
-                    "code": payload.response_result.code,
-                    "reason": payload.response_result.reason,
-                },
-                "mac_address_count": payload.mac_address_count,
-                "mac_address_enable_flags": payload.mac_address_enable_flags,
-                "vlan_tag_count": payload.vlan_tag_count,
-                "vlan_tag_enable_flags": payload.vlan_tag_enable_flags,
-                "link_mode": payload.link_mode,
-                "broadcast_filter_mode": payload.broadcast_filter_mode,
-                "valid_modes": payload.valid_modes,
-                "vlan_mode": payload.vlan_mode,
-                "flow_control_mode": payload.flow_control_mode,
-                "aen_control_mode": payload.aen_control_mode,
-                "mac_addresses_hex": [mac_address.hex() for mac_address in payload.mac_addresses],
-                "vlan_tags": list(payload.vlan_tags),
-            }
-        )
     elif isinstance(payload, GetLinkStatusResponse):
         result.update(
             {
@@ -1016,19 +991,6 @@ def _decoded_to_json_dict(decoded):
                     "reason": payload.response_result.reason,
                 },
                 "uuid_hex": payload.uuid.hex(),
-            }
-        )
-    elif isinstance(payload, GetMcMacAddressResponse):
-        result.update(
-            {
-                "kind": "control_response",
-                "name": "Get MC MAC Address",
-                "response_result": {
-                    "code": payload.response_result.code,
-                    "reason": payload.response_result.reason,
-                },
-                "address_count": payload.address_count,
-                "mac_addresses_hex": [mac_address.hex() for mac_address in payload.mac_addresses],
             }
         )
     elif isinstance(payload, _OPAQUE_STANDARD_BODY_RESPONSE_MODELS):
@@ -1198,8 +1160,6 @@ def _decoded_to_human_text(decoded):
         lines.append("Control Command: %s" % _LIFECYCLE_NAMES[type(payload)])
     elif isinstance(payload, GetCapabilitiesResponse):
         lines.append("Control Response: Get Capabilities")
-    elif isinstance(payload, GetParametersResponse):
-        lines.append("Control Response: Get Parameters")
     elif isinstance(payload, GetLinkStatusResponse):
         lines.append("Control Response: Get Link Status")
     elif isinstance(payload, _VLAN_RESPONSE_MODELS):
@@ -1212,8 +1172,6 @@ def _decoded_to_human_text(decoded):
         lines.append("Control Response: Get Package Status")
     elif isinstance(payload, GetPackageUuidResponse):
         lines.append("Control Response: Get Package UUID")
-    elif isinstance(payload, GetMcMacAddressResponse):
-        lines.append("Control Response: Get MC MAC Address")
     elif isinstance(payload, _OPAQUE_STANDARD_BODY_RESPONSE_MODELS):
         lines.append("Control Response: %s" % _OPAQUE_STANDARD_BODY_NAMES[type(payload)])
     elif isinstance(payload, SendNcPldmReplyResponse):
@@ -1302,25 +1260,6 @@ def _decoded_to_human_text(decoded):
                 "Channel Count: %d" % payload.channel_count,
             ]
         )
-    elif isinstance(payload, GetParametersResponse):
-        lines.extend(
-            [
-                "Response Code: %d" % payload.response_result.code,
-                "Reason Code: %d" % payload.response_result.reason,
-                "MAC Address Count: %d" % payload.mac_address_count,
-                "MAC Address Enable Flags: 0x%02x" % payload.mac_address_enable_flags,
-                "VLAN Tag Count: %d" % payload.vlan_tag_count,
-                "VLAN Tag Enable Flags: 0x%04x" % payload.vlan_tag_enable_flags,
-                "Link Mode: 0x%08x" % payload.link_mode,
-                "Broadcast Filter Mode: 0x%08x" % payload.broadcast_filter_mode,
-                "Valid Modes: 0x%08x" % payload.valid_modes,
-                "VLAN Mode: %d" % payload.vlan_mode,
-                "Flow Control Mode: %d" % payload.flow_control_mode,
-                "AEN Control Mode: 0x%08x" % payload.aen_control_mode,
-                "MAC Addresses: %s" % _format_hex_list(payload.mac_addresses),
-                "VLAN Tags: %s" % _format_vlan_tags(payload.vlan_tags),
-            ]
-        )
     elif isinstance(payload, GetLinkStatusResponse):
         lines.extend(
             [
@@ -1368,15 +1307,6 @@ def _decoded_to_human_text(decoded):
                 "Response Code: %d" % payload.response_result.code,
                 "Reason Code: %d" % payload.response_result.reason,
                 "UUID: %s" % payload.uuid.hex(),
-            ]
-        )
-    elif isinstance(payload, GetMcMacAddressResponse):
-        lines.extend(
-            [
-                "Response Code: %d" % payload.response_result.code,
-                "Reason Code: %d" % payload.response_result.reason,
-                "Address Count: %d" % payload.address_count,
-                "MAC Addresses: %s" % _format_hex_list(payload.mac_addresses),
             ]
         )
     elif isinstance(payload, _OPAQUE_STANDARD_BODY_COMMAND_MODELS):
@@ -1480,18 +1410,6 @@ def _oem_payload_to_human(payload):
 def _format_flags(flags):
     if flags:
         return ", ".join(flags)
-    return "none"
-
-
-def _format_hex_list(values):
-    if values:
-        return ", ".join(value.hex() for value in values)
-    return "none"
-
-
-def _format_vlan_tags(values):
-    if values:
-        return ", ".join("0x%04x" % value for value in values)
     return "none"
 
 

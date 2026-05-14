@@ -1,6 +1,6 @@
 # Statistics Descriptors and Derived Fields
 
-Status: ready-for-agent
+Status: ready-for-human
 Category: architecture
 
 ## What to build
@@ -22,3 +22,5 @@ Move statistics **Control Command** and **Control Response** bodies onto **Paylo
 ## Comments
 
 Implemented in this working tree. Statistics commands and responses now have Payload Descriptors; codec encode/decode, CLI encode arguments, JSON output, and human-readable output use descriptor metadata for counter order, widths, and labels. Verified with `python -m unittest`.
+
+Verified on 2026-05-15. Targeted descriptor/statistics/CLI/coverage tests and the full unittest suite pass; no code changes were needed beyond moving this issue to human review.

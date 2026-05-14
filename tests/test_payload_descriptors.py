@@ -763,6 +763,27 @@ class PayloadDescriptorTests(unittest.TestCase):
             "00000000020000000a0b0c0d0e0f1a1b1c1d1e1f",
         )
 
+    def test_get_mc_mac_address_response_descriptor_validates_observed_count_field_on_decode(self):
+        descriptor = descriptor_for_model(GetMcMacAddressResponse)
+        body = bytes.fromhex("00000000020000000a0b0c0d0e0f")
+
+        with self.assertRaises(ValidationError):
+            descriptor.decode_body(PackageId(1), ChannelId(2), InstanceId(42), body)
+
+        diagnostics = []
+        decoded = descriptor.decode_body(
+            PackageId(1),
+            ChannelId(2),
+            InstanceId(42),
+            body,
+            strict=False,
+            diagnostics=diagnostics,
+        )
+
+        self.assertEqual(diagnostics, ["list count fields do not match body length"])
+        self.assertEqual(decoded.address_count, 1)
+        self.assertEqual(decoded.mac_addresses, (b"\x0a\x0b\x0c\x0d\x0e\x0f",))
+
 def _get_version_id_response():
     return GetVersionIdResponse(
         package_id=PackageId(1),
