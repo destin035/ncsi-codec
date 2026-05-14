@@ -2,6 +2,9 @@ from struct import pack, unpack
 
 from .errors import DecodeError, EncodeError, ValidationError
 from .models import (
+    AenEnableCommand,
+    AenEnableResponse,
+    AenModeFlags,
     ChannelId,
     ClearInitialStateCommand,
     ClearInitialStateResponse,
@@ -10,8 +13,14 @@ from .models import (
     DeselectPackageResponse,
     DisableChannelCommand,
     DisableChannelResponse,
+    DisableChannelNetworkTxCommand,
+    DisableChannelNetworkTxResponse,
     EnableChannelCommand,
     EnableChannelResponse,
+    EnableChannelNetworkTxCommand,
+    EnableChannelNetworkTxResponse,
+    GetLinkStatusCommand,
+    GetLinkStatusResponse,
     GetVersionIdCommand,
     GetVersionIdResponse,
     GetCapabilitiesCommand,
@@ -19,6 +28,7 @@ from .models import (
     GetParametersCommand,
     GetParametersResponse,
     InstanceId,
+    LinkStatusFlags,
     PackageId,
     PacketType,
     RawPayload,
@@ -27,6 +37,8 @@ from .models import (
     ResetChannelResponse,
     SelectPackageCommand,
     SelectPackageResponse,
+    SetLinkCommand,
+    SetLinkResponse,
     WireChecksum,
 )
 
@@ -60,6 +72,16 @@ def encode_payload(payload, *, checksum_override=None):
         )
     if isinstance(payload, ResetChannelCommand):
         return _encode_reserved_u32_command(payload, PacketType.RESET_CHANNEL_COMMAND, checksum_override)
+    if isinstance(payload, EnableChannelNetworkTxCommand):
+        return _encode_empty_command(payload, PacketType.ENABLE_CHANNEL_NETWORK_TX_COMMAND, checksum_override)
+    if isinstance(payload, DisableChannelNetworkTxCommand):
+        return _encode_empty_command(payload, PacketType.DISABLE_CHANNEL_NETWORK_TX_COMMAND, checksum_override)
+    if isinstance(payload, AenEnableCommand):
+        return _encode_aen_enable_command(payload, checksum_override)
+    if isinstance(payload, SetLinkCommand):
+        return _encode_set_link_command(payload, checksum_override)
+    if isinstance(payload, GetLinkStatusCommand):
+        return _encode_empty_command(payload, PacketType.GET_LINK_STATUS_COMMAND, checksum_override)
     if isinstance(payload, GetVersionIdCommand):
         return _encode_get_version_id_command(payload, checksum_override)
     if isinstance(payload, GetCapabilitiesCommand):
@@ -78,6 +100,16 @@ def encode_payload(payload, *, checksum_override=None):
         return _encode_simple_response(payload, PacketType.DISABLE_CHANNEL_RESPONSE, checksum_override)
     if isinstance(payload, ResetChannelResponse):
         return _encode_simple_response(payload, PacketType.RESET_CHANNEL_RESPONSE, checksum_override)
+    if isinstance(payload, EnableChannelNetworkTxResponse):
+        return _encode_simple_response(payload, PacketType.ENABLE_CHANNEL_NETWORK_TX_RESPONSE, checksum_override)
+    if isinstance(payload, DisableChannelNetworkTxResponse):
+        return _encode_simple_response(payload, PacketType.DISABLE_CHANNEL_NETWORK_TX_RESPONSE, checksum_override)
+    if isinstance(payload, AenEnableResponse):
+        return _encode_simple_response(payload, PacketType.AEN_ENABLE_RESPONSE, checksum_override)
+    if isinstance(payload, SetLinkResponse):
+        return _encode_simple_response(payload, PacketType.SET_LINK_RESPONSE, checksum_override)
+    if isinstance(payload, GetLinkStatusResponse):
+        return _encode_get_link_status_response(payload, checksum_override)
     if isinstance(payload, GetVersionIdResponse):
         return _encode_get_version_id_response(payload, checksum_override)
     if isinstance(payload, GetCapabilitiesResponse):
@@ -172,6 +204,36 @@ def decode_payload(data, *, strict=True):
         if payload_bytes != b"\x00\x00\x00\x00":
             raise ValidationError("Reset Channel Control Command payload must be 4 reserved zero bytes")
         payload = ResetChannelCommand(package_id, channel_id, instance_id)
+    elif packet_type == PacketType.ENABLE_CHANNEL_NETWORK_TX_COMMAND:
+        if payload_length != 0:
+            raise ValidationError("Enable Channel Network TX Control Command payload must be empty")
+        payload = EnableChannelNetworkTxCommand(package_id, channel_id, instance_id)
+    elif packet_type == PacketType.DISABLE_CHANNEL_NETWORK_TX_COMMAND:
+        if payload_length != 0:
+            raise ValidationError("Disable Channel Network TX Control Command payload must be empty")
+        payload = DisableChannelNetworkTxCommand(package_id, channel_id, instance_id)
+    elif packet_type == PacketType.AEN_ENABLE_COMMAND:
+        if len(payload_bytes) != 8:
+            raise ValidationError("AEN Enable Control Command payload must be 8 bytes")
+        if payload_bytes[:3] != b"\x00\x00\x00":
+            raise ValidationError("AEN Enable Control Command reserved fields must be zero")
+        mode = unpack("!I", payload_bytes[4:8])[0]
+        payload = AenEnableCommand(
+            package_id,
+            channel_id,
+            instance_id,
+            mc_id=payload_bytes[3],
+            mode=AenModeFlags(mode),
+        )
+    elif packet_type == PacketType.SET_LINK_COMMAND:
+        if len(payload_bytes) != 8:
+            raise ValidationError("Set Link Control Command payload must be 8 bytes")
+        link_mode, oem_link_mode = unpack("!II", payload_bytes)
+        payload = SetLinkCommand(package_id, channel_id, instance_id, link_mode, oem_link_mode)
+    elif packet_type == PacketType.GET_LINK_STATUS_COMMAND:
+        if payload_length != 0:
+            raise ValidationError("Get Link Status Control Command payload must be empty")
+        payload = GetLinkStatusCommand(package_id, channel_id, instance_id)
     elif packet_type == PacketType.GET_VERSION_ID_COMMAND:
         if payload_length != 0:
             raise ValidationError("Get Version ID Control Command payload must be empty")
@@ -238,6 +300,44 @@ def decode_payload(data, *, strict=True):
             instance_id,
             payload_bytes,
         )
+    elif packet_type == PacketType.ENABLE_CHANNEL_NETWORK_TX_RESPONSE:
+        payload = _decode_simple_response(
+            EnableChannelNetworkTxResponse,
+            "Enable Channel Network TX",
+            package_id,
+            channel_id,
+            instance_id,
+            payload_bytes,
+        )
+    elif packet_type == PacketType.DISABLE_CHANNEL_NETWORK_TX_RESPONSE:
+        payload = _decode_simple_response(
+            DisableChannelNetworkTxResponse,
+            "Disable Channel Network TX",
+            package_id,
+            channel_id,
+            instance_id,
+            payload_bytes,
+        )
+    elif packet_type == PacketType.AEN_ENABLE_RESPONSE:
+        payload = _decode_simple_response(
+            AenEnableResponse,
+            "AEN Enable",
+            package_id,
+            channel_id,
+            instance_id,
+            payload_bytes,
+        )
+    elif packet_type == PacketType.SET_LINK_RESPONSE:
+        payload = _decode_simple_response(
+            SetLinkResponse,
+            "Set Link",
+            package_id,
+            channel_id,
+            instance_id,
+            payload_bytes,
+        )
+    elif packet_type == PacketType.GET_LINK_STATUS_RESPONSE:
+        payload = _decode_get_link_status_response(package_id, channel_id, instance_id, payload_bytes)
     elif packet_type == PacketType.GET_VERSION_ID_RESPONSE:
         try:
             payload = _decode_get_version_id_response(
@@ -329,6 +429,30 @@ def _encode_reserved_u32_command(command, packet_type, checksum_override):
     return _append_checksum(header, body, checksum_override)
 
 
+def _encode_set_link_command(command, checksum_override):
+    body = pack("!II", command.link_mode, command.oem_link_mode)
+    header = _build_header(
+        command.instance_id,
+        PacketType.SET_LINK_COMMAND,
+        command.package_id,
+        command.channel_id,
+        len(body),
+    )
+    return _append_checksum(header, body, checksum_override)
+
+
+def _encode_aen_enable_command(command, checksum_override):
+    body = b"\x00\x00\x00" + bytes([_validate_byte("mc_id", command.mc_id)]) + pack("!I", command.mode.raw)
+    header = _build_header(
+        command.instance_id,
+        PacketType.AEN_ENABLE_COMMAND,
+        command.package_id,
+        command.channel_id,
+        len(body),
+    )
+    return _append_checksum(header, body, checksum_override)
+
+
 def _encode_get_version_id_response(response, checksum_override):
     firmware_name = response.firmware_name
     if len(firmware_name) > 12:
@@ -392,6 +516,25 @@ def _encode_get_capabilities_response(response, checksum_override):
     header = _build_header(
         response.instance_id,
         PacketType.GET_CAPABILITIES_RESPONSE,
+        response.package_id,
+        response.channel_id,
+        len(body),
+    )
+    return _append_checksum(header, body, checksum_override)
+
+
+def _encode_get_link_status_response(response, checksum_override):
+    body = pack(
+        "!HHIII",
+        response.response_result.code,
+        response.response_result.reason,
+        response.link_status.raw,
+        response.other_indications,
+        response.oem_link_status,
+    )
+    header = _build_header(
+        response.instance_id,
+        PacketType.GET_LINK_STATUS_RESPONSE,
         response.package_id,
         response.channel_id,
         len(body),
@@ -546,6 +689,23 @@ def _decode_get_capabilities_response(package_id, channel_id, instance_id, paylo
         unicast_filter_count=unicast_filter_count,
         vlan_mode=vlan_mode,
         channel_count=channel_count,
+    )
+
+
+def _decode_get_link_status_response(package_id, channel_id, instance_id, payload_bytes):
+    if len(payload_bytes) != 16:
+        raise ValidationError("Get Link Status Control Response payload must be 16 bytes")
+    response_code, reason_code, link_status, other_indications, oem_link_status = unpack(
+        "!HHIII", payload_bytes
+    )
+    return GetLinkStatusResponse(
+        package_id=package_id,
+        channel_id=channel_id,
+        instance_id=instance_id,
+        response_result=ResponseResult(response_code, reason_code),
+        link_status=LinkStatusFlags(link_status),
+        other_indications=other_indications,
+        oem_link_status=oem_link_status,
     )
 
 

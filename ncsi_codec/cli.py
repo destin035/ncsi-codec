@@ -5,17 +5,26 @@ import sys
 from .codec import decode_payload, encode_payload
 from .errors import NcsiCodecError
 from .models import (
+    AenEnableCommand,
+    AenEnableResponse,
+    AenModeFlags,
     ChannelId,
     ClearInitialStateCommand,
     ClearInitialStateResponse,
     DeselectPackageCommand,
     DeselectPackageResponse,
     DisableChannelCommand,
+    DisableChannelNetworkTxCommand,
+    DisableChannelNetworkTxResponse,
     DisableChannelResponse,
     EnableChannelCommand,
+    EnableChannelNetworkTxCommand,
+    EnableChannelNetworkTxResponse,
     EnableChannelResponse,
     GetCapabilitiesCommand,
     GetCapabilitiesResponse,
+    GetLinkStatusCommand,
+    GetLinkStatusResponse,
     GetParametersCommand,
     GetParametersResponse,
     GetVersionIdCommand,
@@ -28,6 +37,8 @@ from .models import (
     ResetChannelResponse,
     SelectPackageCommand,
     SelectPackageResponse,
+    SetLinkCommand,
+    SetLinkResponse,
 )
 
 
@@ -68,6 +79,21 @@ def _build_parser():
     disable_channel.add_argument("--allow-link-down", type=_parse_int, required=True)
 
     _add_identifiers(encode_commands.add_parser("reset-channel"))
+
+    _add_identifiers(encode_commands.add_parser("enable-channel-network-tx"))
+    _add_identifiers(encode_commands.add_parser("disable-channel-network-tx"))
+
+    aen_enable = encode_commands.add_parser("aen-enable")
+    _add_identifiers(aen_enable)
+    aen_enable.add_argument("--mc-id", type=_parse_int, required=True)
+    aen_enable.add_argument("--mode", type=_parse_int, required=True)
+
+    set_link = encode_commands.add_parser("set-link")
+    _add_identifiers(set_link)
+    set_link.add_argument("--link-mode", type=_parse_int, required=True)
+    set_link.add_argument("--oem-link-mode", type=_parse_int, required=True)
+
+    _add_identifiers(encode_commands.add_parser("get-link-status"))
 
     get_version_id = encode_commands.add_parser("get-version-id")
     _add_identifiers(get_version_id)
@@ -154,6 +180,40 @@ def _run_encode(args):
         )
     elif args.command == "reset-channel":
         payload = ResetChannelCommand(
+            package_id=PackageId(args.package_id),
+            channel_id=ChannelId(args.channel_id),
+            instance_id=InstanceId(args.instance_id),
+        )
+    elif args.command == "enable-channel-network-tx":
+        payload = EnableChannelNetworkTxCommand(
+            package_id=PackageId(args.package_id),
+            channel_id=ChannelId(args.channel_id),
+            instance_id=InstanceId(args.instance_id),
+        )
+    elif args.command == "disable-channel-network-tx":
+        payload = DisableChannelNetworkTxCommand(
+            package_id=PackageId(args.package_id),
+            channel_id=ChannelId(args.channel_id),
+            instance_id=InstanceId(args.instance_id),
+        )
+    elif args.command == "aen-enable":
+        payload = AenEnableCommand(
+            package_id=PackageId(args.package_id),
+            channel_id=ChannelId(args.channel_id),
+            instance_id=InstanceId(args.instance_id),
+            mc_id=args.mc_id,
+            mode=AenModeFlags(args.mode),
+        )
+    elif args.command == "set-link":
+        payload = SetLinkCommand(
+            package_id=PackageId(args.package_id),
+            channel_id=ChannelId(args.channel_id),
+            instance_id=InstanceId(args.instance_id),
+            link_mode=args.link_mode,
+            oem_link_mode=args.oem_link_mode,
+        )
+    elif args.command == "get-link-status":
+        payload = GetLinkStatusCommand(
             package_id=PackageId(args.package_id),
             channel_id=ChannelId(args.channel_id),
             instance_id=InstanceId(args.instance_id),
@@ -249,6 +309,30 @@ def _decoded_to_json_dict(decoded):
         result.update({"kind": "control_command", "name": "Get Capabilities"})
     elif isinstance(payload, GetParametersCommand):
         result.update({"kind": "control_command", "name": "Get Parameters"})
+    elif isinstance(payload, SetLinkCommand):
+        result.update(
+            {
+                "kind": "control_command",
+                "name": "Set Link",
+                "link_mode": payload.link_mode,
+                "oem_link_mode": payload.oem_link_mode,
+            }
+        )
+    elif isinstance(payload, GetLinkStatusCommand):
+        result.update({"kind": "control_command", "name": "Get Link Status"})
+    elif isinstance(payload, EnableChannelNetworkTxCommand):
+        result.update({"kind": "control_command", "name": "Enable Channel Network TX"})
+    elif isinstance(payload, DisableChannelNetworkTxCommand):
+        result.update({"kind": "control_command", "name": "Disable Channel Network TX"})
+    elif isinstance(payload, AenEnableCommand):
+        result.update(
+            {
+                "kind": "control_command",
+                "name": "AEN Enable",
+                "mc_id": payload.mc_id,
+                "mode": _bitfield_to_json(payload.mode),
+            }
+        )
     elif isinstance(payload, _LIFECYCLE_COMMAND_MODELS):
         result.update({"kind": "control_command", "name": _LIFECYCLE_NAMES[type(payload)]})
         if isinstance(payload, SelectPackageCommand):
@@ -325,6 +409,31 @@ def _decoded_to_json_dict(decoded):
                 "vlan_tag": payload.vlan_tag,
             }
         )
+    elif isinstance(payload, GetLinkStatusResponse):
+        result.update(
+            {
+                "kind": "control_response",
+                "name": "Get Link Status",
+                "response_result": {
+                    "code": payload.response_result.code,
+                    "reason": payload.response_result.reason,
+                },
+                "link_status": _bitfield_to_json(payload.link_status),
+                "other_indications": payload.other_indications,
+                "oem_link_status": payload.oem_link_status,
+            }
+        )
+    elif isinstance(payload, _LINK_SIMPLE_RESPONSE_MODELS):
+        result.update(
+            {
+                "kind": "control_response",
+                "name": _LINK_NAMES[type(payload)],
+                "response_result": {
+                    "code": payload.response_result.code,
+                    "reason": payload.response_result.reason,
+                },
+            }
+        )
     elif isinstance(payload, _LIFECYCLE_RESPONSE_MODELS):
         result.update(
             {
@@ -363,6 +472,16 @@ def _decoded_to_human_text(decoded):
         lines.append("Control Command: Get Capabilities")
     elif isinstance(payload, GetParametersCommand):
         lines.append("Control Command: Get Parameters")
+    elif isinstance(payload, SetLinkCommand):
+        lines.append("Control Command: Set Link")
+    elif isinstance(payload, GetLinkStatusCommand):
+        lines.append("Control Command: Get Link Status")
+    elif isinstance(payload, EnableChannelNetworkTxCommand):
+        lines.append("Control Command: Enable Channel Network TX")
+    elif isinstance(payload, DisableChannelNetworkTxCommand):
+        lines.append("Control Command: Disable Channel Network TX")
+    elif isinstance(payload, AenEnableCommand):
+        lines.append("Control Command: AEN Enable")
     elif isinstance(payload, _LIFECYCLE_COMMAND_MODELS):
         lines.append("Control Command: %s" % _LIFECYCLE_NAMES[type(payload)])
     elif isinstance(payload, GetVersionIdResponse):
@@ -371,6 +490,10 @@ def _decoded_to_human_text(decoded):
         lines.append("Control Response: Get Capabilities")
     elif isinstance(payload, GetParametersResponse):
         lines.append("Control Response: Get Parameters")
+    elif isinstance(payload, GetLinkStatusResponse):
+        lines.append("Control Response: Get Link Status")
+    elif isinstance(payload, _LINK_SIMPLE_RESPONSE_MODELS):
+        lines.append("Control Response: %s" % _LINK_NAMES[type(payload)])
     elif isinstance(payload, _LIFECYCLE_RESPONSE_MODELS):
         lines.append("Control Response: %s" % _LIFECYCLE_NAMES[type(payload)])
     else:
@@ -400,6 +523,22 @@ def _decoded_to_human_text(decoded):
         lines.append("Hardware Arbitration: %d" % payload.hardware_arbitration)
     elif isinstance(payload, DisableChannelCommand):
         lines.append("Allow Link Down: %d" % payload.allow_link_down)
+    elif isinstance(payload, SetLinkCommand):
+        lines.extend(
+            [
+                "Link Mode: 0x%08x" % payload.link_mode,
+                "OEM Link Mode: 0x%08x" % payload.oem_link_mode,
+            ]
+        )
+    elif isinstance(payload, AenEnableCommand):
+        lines.extend(
+            [
+                "MC ID: %d" % payload.mc_id,
+                "AEN Mode: 0x%08x" % payload.mode.raw,
+                "Known AEN Mode Flags: %s" % _format_flags(payload.mode.known_flags),
+                "Unknown AEN Mode Mask: 0x%08x" % payload.mode.unknown_mask,
+            ]
+        )
     elif isinstance(payload, GetCapabilitiesResponse):
         lines.extend(
             [
@@ -431,6 +570,25 @@ def _decoded_to_human_text(decoded):
                 "VLAN Tag: 0x%04x" % payload.vlan_tag,
             ]
         )
+    elif isinstance(payload, GetLinkStatusResponse):
+        lines.extend(
+            [
+                "Response Code: %d" % payload.response_result.code,
+                "Reason Code: %d" % payload.response_result.reason,
+                "Link Status: 0x%08x" % payload.link_status.raw,
+                "Known Link Status Flags: %s" % _format_flags(payload.link_status.known_flags),
+                "Unknown Link Status Mask: 0x%08x" % payload.link_status.unknown_mask,
+                "Other Indications: 0x%08x" % payload.other_indications,
+                "OEM Link Status: 0x%08x" % payload.oem_link_status,
+            ]
+        )
+    elif isinstance(payload, _LINK_SIMPLE_RESPONSE_MODELS):
+        lines.extend(
+            [
+                "Response Code: %d" % payload.response_result.code,
+                "Reason Code: %d" % payload.response_result.reason,
+            ]
+        )
     elif isinstance(payload, _LIFECYCLE_RESPONSE_MODELS):
         lines.extend(
             [
@@ -447,6 +605,20 @@ def _decoded_to_human_text(decoded):
 
 def _u32_hex(value):
     return "%08x" % value
+
+
+def _bitfield_to_json(value):
+    return {
+        "raw": value.raw,
+        "known_flags": list(value.known_flags),
+        "unknown_mask": value.unknown_mask,
+    }
+
+
+def _format_flags(flags):
+    if flags:
+        return ", ".join(flags)
+    return "none"
 
 
 _LIFECYCLE_NAMES = {
@@ -480,4 +652,18 @@ _LIFECYCLE_RESPONSE_MODELS = (
     EnableChannelResponse,
     DisableChannelResponse,
     ResetChannelResponse,
+)
+
+_LINK_NAMES = {
+    SetLinkResponse: "Set Link",
+    EnableChannelNetworkTxResponse: "Enable Channel Network TX",
+    DisableChannelNetworkTxResponse: "Disable Channel Network TX",
+    AenEnableResponse: "AEN Enable",
+}
+
+_LINK_SIMPLE_RESPONSE_MODELS = (
+    SetLinkResponse,
+    EnableChannelNetworkTxResponse,
+    DisableChannelNetworkTxResponse,
+    AenEnableResponse,
 )

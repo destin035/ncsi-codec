@@ -16,6 +16,16 @@ class PacketType(IntEnum):
     DISABLE_CHANNEL_RESPONSE = 0x84
     RESET_CHANNEL_COMMAND = 0x05
     RESET_CHANNEL_RESPONSE = 0x85
+    ENABLE_CHANNEL_NETWORK_TX_COMMAND = 0x06
+    ENABLE_CHANNEL_NETWORK_TX_RESPONSE = 0x86
+    DISABLE_CHANNEL_NETWORK_TX_COMMAND = 0x07
+    DISABLE_CHANNEL_NETWORK_TX_RESPONSE = 0x87
+    AEN_ENABLE_COMMAND = 0x08
+    AEN_ENABLE_RESPONSE = 0x88
+    SET_LINK_COMMAND = 0x09
+    SET_LINK_RESPONSE = 0x89
+    GET_LINK_STATUS_COMMAND = 0x0A
+    GET_LINK_STATUS_RESPONSE = 0x8A
     GET_VERSION_ID_COMMAND = 0x15
     GET_VERSION_ID_RESPONSE = 0x95
     GET_CAPABILITIES_COMMAND = 0x16
@@ -65,6 +75,49 @@ class ResponseResult:
 
 
 @dataclass(frozen=True)
+class Bitfield:
+    raw: int
+    known_flags: Tuple[str, ...]
+    unknown_mask: int
+
+
+@dataclass(frozen=True)
+class LinkStatusFlags:
+    raw: int
+
+    @property
+    def known_flags(self):
+        flags = []
+        if self.raw & 0x00000001:
+            flags.append("link_up")
+        return tuple(flags)
+
+    @property
+    def unknown_mask(self):
+        return self.raw & ~0x00000001
+
+
+@dataclass(frozen=True)
+class AenModeFlags:
+    raw: int
+
+    @property
+    def known_flags(self):
+        flags = []
+        if self.raw & 0x00000001:
+            flags.append("link_status_change")
+        if self.raw & 0x00000002:
+            flags.append("configuration_required")
+        if self.raw & 0x00000004:
+            flags.append("host_driver_status_change")
+        return tuple(flags)
+
+    @property
+    def unknown_mask(self):
+        return self.raw & ~0x00000007
+
+
+@dataclass(frozen=True)
 class ClearInitialStateCommand:
     package_id: PackageId
     channel_id: ChannelId
@@ -103,6 +156,45 @@ class DisableChannelCommand:
 
 @dataclass(frozen=True)
 class ResetChannelCommand:
+    package_id: PackageId
+    channel_id: ChannelId
+    instance_id: InstanceId
+
+
+@dataclass(frozen=True)
+class SetLinkCommand:
+    package_id: PackageId
+    channel_id: ChannelId
+    instance_id: InstanceId
+    link_mode: int
+    oem_link_mode: int
+
+
+@dataclass(frozen=True)
+class EnableChannelNetworkTxCommand:
+    package_id: PackageId
+    channel_id: ChannelId
+    instance_id: InstanceId
+
+
+@dataclass(frozen=True)
+class DisableChannelNetworkTxCommand:
+    package_id: PackageId
+    channel_id: ChannelId
+    instance_id: InstanceId
+
+
+@dataclass(frozen=True)
+class AenEnableCommand:
+    package_id: PackageId
+    channel_id: ChannelId
+    instance_id: InstanceId
+    mc_id: int
+    mode: AenModeFlags
+
+
+@dataclass(frozen=True)
+class GetLinkStatusCommand:
     package_id: PackageId
     channel_id: ChannelId
     instance_id: InstanceId
@@ -171,6 +263,49 @@ class DisableChannelResponse:
 
 @dataclass(frozen=True)
 class ResetChannelResponse:
+    package_id: PackageId
+    channel_id: ChannelId
+    instance_id: InstanceId
+    response_result: ResponseResult
+
+
+@dataclass(frozen=True)
+class SetLinkResponse:
+    package_id: PackageId
+    channel_id: ChannelId
+    instance_id: InstanceId
+    response_result: ResponseResult
+
+
+@dataclass(frozen=True)
+class GetLinkStatusResponse:
+    package_id: PackageId
+    channel_id: ChannelId
+    instance_id: InstanceId
+    response_result: ResponseResult
+    link_status: LinkStatusFlags
+    other_indications: int
+    oem_link_status: int
+
+
+@dataclass(frozen=True)
+class EnableChannelNetworkTxResponse:
+    package_id: PackageId
+    channel_id: ChannelId
+    instance_id: InstanceId
+    response_result: ResponseResult
+
+
+@dataclass(frozen=True)
+class DisableChannelNetworkTxResponse:
+    package_id: PackageId
+    channel_id: ChannelId
+    instance_id: InstanceId
+    response_result: ResponseResult
+
+
+@dataclass(frozen=True)
+class AenEnableResponse:
     package_id: PackageId
     channel_id: ChannelId
     instance_id: InstanceId
@@ -255,6 +390,11 @@ Payload = Union[
     EnableChannelCommand,
     DisableChannelCommand,
     ResetChannelCommand,
+    SetLinkCommand,
+    EnableChannelNetworkTxCommand,
+    DisableChannelNetworkTxCommand,
+    AenEnableCommand,
+    GetLinkStatusCommand,
     GetVersionIdCommand,
     GetCapabilitiesCommand,
     GetParametersCommand,
@@ -264,6 +404,11 @@ Payload = Union[
     EnableChannelResponse,
     DisableChannelResponse,
     ResetChannelResponse,
+    SetLinkResponse,
+    GetLinkStatusResponse,
+    EnableChannelNetworkTxResponse,
+    DisableChannelNetworkTxResponse,
+    AenEnableResponse,
     GetVersionIdResponse,
     GetCapabilitiesResponse,
     GetParametersResponse,

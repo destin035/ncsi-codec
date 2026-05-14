@@ -96,6 +96,45 @@ class CliTracerTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(result.stdout.strip(), expected_hex)
 
+    def test_cli_encodes_link_tx_and_aen_commands_as_normalized_hex(self):
+        examples = [
+            (
+                ("set-link", "--link-mode", "1", "--oem-link-mode", "2"),
+                "0001002a0922000800000000000000000000000100000002fffff6a8",
+            ),
+            (
+                ("get-link-status",),
+                "0001002a0a2200000000000000000000fffff5b3",
+            ),
+            (
+                ("disable-channel-network-tx",),
+                "0001002a072200000000000000000000fffff8b3",
+            ),
+            (
+                ("enable-channel-network-tx",),
+                "0001002a062200000000000000000000fffff9b3",
+            ),
+            (
+                ("aen-enable", "--mc-id", "5", "--mode", "0x80000007"),
+                "0001002a0822000800000000000000000000000580000007ffff779f",
+            ),
+        ]
+        for command_args, expected_hex in examples:
+            with self.subTest(command=command_args[0]):
+                result = self.run_cli(
+                    "encode",
+                    *command_args,
+                    "--package-id",
+                    "1",
+                    "--channel-id",
+                    "2",
+                    "--instance-id",
+                    "42",
+                )
+
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stdout.strip(), expected_hex)
+
     def test_cli_encodes_get_capabilities_command_as_normalized_hex(self):
         result = self.run_cli(
             "encode",
@@ -277,6 +316,62 @@ class CliTracerTests(unittest.TestCase):
         self.assertIn("Response Code: 1", result.stdout)
         self.assertIn("Reason Code: 2", result.stdout)
         self.assertIn("Wire Checksum: 0xffff7bac (valid)", result.stdout)
+
+    def test_cli_decodes_get_link_status_response_with_bitfields_as_json(self):
+        result = self.run_cli(
+            "decode",
+            "--hex",
+            "0001002a8a2200100000000000000000"
+            "00000000800000014000000012345678fffe4cf6",
+            "--json",
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        decoded = json.loads(result.stdout)
+        self.assertEqual(decoded["kind"], "control_response")
+        self.assertEqual(decoded["name"], "Get Link Status")
+        self.assertEqual(decoded["link_status"], {
+            "raw": 0x80000001,
+            "known_flags": ["link_up"],
+            "unknown_mask": 0x80000000,
+        })
+        self.assertEqual(decoded["other_indications"], 0x40000000)
+        self.assertEqual(decoded["oem_link_status"], 0x12345678)
+        self.assertTrue(decoded["wire_checksum"]["valid"])
+
+    def test_cli_decodes_aen_enable_command_with_bitfields_as_json(self):
+        result = self.run_cli(
+            "decode",
+            "--hex",
+            "0001002a0822000800000000000000000000000580000007ffff779f",
+            "--json",
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        decoded = json.loads(result.stdout)
+        self.assertEqual(decoded["kind"], "control_command")
+        self.assertEqual(decoded["name"], "AEN Enable")
+        self.assertEqual(decoded["mc_id"], 5)
+        self.assertEqual(decoded["mode"], {
+            "raw": 0x80000007,
+            "known_flags": ["link_status_change", "configuration_required", "host_driver_status_change"],
+            "unknown_mask": 0x80000000,
+        })
+
+    def test_cli_decodes_get_link_status_response_as_human_readable_output(self):
+        result = self.run_cli(
+            "decode",
+            "--hex",
+            "0001002a8a2200100000000000000000"
+            "00000000800000014000000012345678fffe4cf6",
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Control Response: Get Link Status", result.stdout)
+        self.assertIn("Link Status: 0x80000001", result.stdout)
+        self.assertIn("Known Link Status Flags: link_up", result.stdout)
+        self.assertIn("Unknown Link Status Mask: 0x80000000", result.stdout)
+        self.assertIn("Wire Checksum: 0xfffe4cf6 (valid)", result.stdout)
 
     def test_cli_strict_decode_reports_protocol_errors_on_stderr(self):
         result = self.run_cli(

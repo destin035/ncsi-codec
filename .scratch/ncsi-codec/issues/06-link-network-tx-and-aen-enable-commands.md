@@ -1,6 +1,6 @@
 # Link, Network TX, and AEN Enable Commands
 
-Status: ready-for-agent
+Status: ready-for-human
 
 ## Parent
 
@@ -12,12 +12,12 @@ Add strong API and Codec CLI support for the link configuration, link status, ne
 
 ## Acceptance criteria
 
-- [ ] Strong immutable models exist for Set Link, Get Link Status, Disable Channel Network TX, Enable Channel Network TX, and AEN Enable Control Commands.
-- [ ] Strong immutable models exist for matching Control Responses for each command.
-- [ ] Link status and related bitfields expose raw integer values, interpreted known flags, and unknown masks.
-- [ ] CLI exposes Command Encode Subcommands for each command in this slice.
-- [ ] CLI decode human and JSON output include bitfield raw values, known flags, unknown masks, Response Result, and checksum status.
-- [ ] Tests cover API encode/decode, CLI encode/decode, bitfield interpretation, unknown bit preservation, failing Response Result decode, static vectors, and round trips for each command.
+- [x] Strong immutable models exist for Set Link, Get Link Status, Disable Channel Network TX, Enable Channel Network TX, and AEN Enable Control Commands.
+- [x] Strong immutable models exist for matching Control Responses for each command.
+- [x] Link status and related bitfields expose raw integer values, interpreted known flags, and unknown masks.
+- [x] CLI exposes Command Encode Subcommands for each command in this slice.
+- [x] CLI decode human and JSON output include bitfield raw values, known flags, unknown masks, Response Result, and checksum status.
+- [x] Tests cover API encode/decode, CLI encode/decode, bitfield interpretation, unknown bit preservation, failing Response Result decode, static vectors, and round trips for each command.
 
 ## Blocked by
 
