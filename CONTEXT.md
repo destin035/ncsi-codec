@@ -48,6 +48,10 @@ _Avoid_: packet transmission
 The DMTF DSP0222 NC-SI 1.2.0 protocol semantics used to interpret modeled fields.
 _Avoid_: implementation version
 
+**NC-SI Protocol Reference**:
+A maintained implementation-oriented reference document that explains **Target Specification** protocol semantics for developers building or testing NC-SI payload handling.
+_Avoid_: introductory tutorial, implementation status report, conformance matrix
+
 **NC-SI Payload**:
 The NC-SI protocol bytes carried after an Ethernet header with EtherType `0x88F8`.
 _Avoid_: Ethernet frame, raw packet
@@ -160,6 +164,13 @@ _Avoid_: sequence number, transaction id
 - **Ethernet Wrap** is explicit and supports untagged Ethernet frames and single 802.1Q VLAN-tagged Ethernet frames.
 - Encoding defaults to an **NC-SI Payload**, not an **Ethernet Frame**.
 - The implementation interprets modeled fields according to the **Target Specification**.
+- The **NC-SI Protocol Reference** explains **Target Specification** semantics for implementers without expanding the **NC-SI Codec** beyond payload encoding and decoding.
+- The **NC-SI Protocol Reference** is self-contained enough to include standard wire-structure diagrams, opcode tables, and field explanations while treating the **Target Specification** as the normative source.
+- The **NC-SI Protocol Reference** uses ASCII byte-layout diagrams as the primary representation for message field layouts.
+- The **NC-SI Protocol Reference** uses original field descriptions and organization rather than copying **Target Specification** prose or tables verbatim.
+- The **NC-SI Protocol Reference** is organized by implementer reading path rather than by **Target Specification** chapter order or source-code module order.
+- The **NC-SI Protocol Reference** cites the **Target Specification** at the top level rather than carrying per-section or per-table specification references.
+- The **NC-SI Protocol Reference** covers the **Complete Standard Control Command Set** and all standard **Asynchronous Event Notification** semantics from the **Target Specification**, with **NC-SI Codec** support status separated from protocol facts.
 - A decoded **NC-SI Payload** is a **Control Command**, **Control Response**, or **Asynchronous Event Notification**.
 - A payload kind can be recognized even when its body is represented as a **Raw Body**.
 - The **Bring-up Command Set** includes `Clear Initial State`, `Select Package`, `Deselect Package`, `Enable Channel`, `Disable Channel`, `Reset Channel`, `Get Version ID`, `Get Capabilities`, `Get Parameters`, `Get Controller Packet Statistics`, `Get NC-SI Statistics`, `Set Link`, `Get Link Status`, `Disable Channel Network TX`, `Enable Channel Network TX`, and `AEN Enable`.
