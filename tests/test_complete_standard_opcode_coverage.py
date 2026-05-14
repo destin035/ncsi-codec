@@ -320,7 +320,7 @@ def _standard_response_examples():
         (0x98, _get_controller_packet_statistics_response(*ids, result)),
         (0x99, GetNcsiStatisticsResponse(*ids, result, rx_commands=1, dropped_commands=2, command_type_errors=3, command_checksum_errors=4, rx_packets=5, tx_packets=6, tx_aen_packets=7)),
         (0x9A, GetNcsiPassThroughStatisticsResponse(*ids, result, tx_packets=1, tx_dropped_packets=2, tx_channel_errors=3, tx_undersize_errors=4, rx_packets=5, rx_dropped_packets=6, rx_channel_errors=7, rx_undersize_errors=8, rx_oversize_errors=9)),
-        (0x9B, GetPackageStatusResponse(*ids, result, hardware_arbitration_status=0x11223344)),
+        (0x9B, GetPackageStatusResponse(*ids, hardware_arbitration_status=0x11223344)),
         (0xD0, OemControlResponse(*ids, result, IanaEnterpriseNumber(0x112233), b"\xca\xfe\xba\xbe")),
         (0xD1, PldmRequestOverNcsiOverRbtResponse(*ids, result, opaque_body=bytes.fromhex("8001020300cafeba"))),
         (0xD2, GetPackageUuidResponse(*ids, result, uuid=b"\x00\x11\x22\x33\x44\x55\x66\x77\x88\x99\xaa\xbb\xcc\xdd\xee\xff")),

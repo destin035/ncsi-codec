@@ -460,10 +460,6 @@ class CliTracerTests(unittest.TestCase):
             (
                 (
                     "get-package-status-response",
-                    "--response-code",
-                    "0",
-                    "--reason-code",
-                    "0",
                     "--hardware-arbitration-status",
                     "0x11223344",
                 ),

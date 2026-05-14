@@ -934,6 +934,31 @@ class PayloadDescriptorTests(unittest.TestCase):
         self.assertEqual(encoded.hex(), "0001002a9b22000800000000000000000000000011223344ffff2045")
         self.assertEqual(decode_payload(encoded).payload, response)
 
+    def test_payload_field_response_result_is_descriptor_owned_for_encoding(self):
+        response = GetPackageStatusResponse(
+            package_id=PackageId(1),
+            channel_id=ChannelId(2),
+            instance_id=InstanceId(42),
+            hardware_arbitration_status=0x11223344,
+        )
+
+        encoded = encode_payload(response)
+
+        self.assertEqual(encoded.hex(), "0001002a9b22000800000000000000000000000011223344ffff2045")
+
+    def test_payload_field_response_result_is_descriptor_owned_for_decoding(self):
+        expected = GetPackageStatusResponse(
+            package_id=PackageId(1),
+            channel_id=ChannelId(2),
+            instance_id=InstanceId(42),
+            hardware_arbitration_status=0x11223344,
+        )
+
+        decoded = decode_payload(bytes.fromhex("0001002a9b22000800000000000000000001000211223344ffff2042"))
+
+        self.assertEqual(decoded.payload, expected)
+        self.assertEqual(decoded.response_result, ResponseResult(code=1, reason=2))
+
     def test_payload_field_tracer_drives_get_package_status_response_cli_encode_and_decode(self):
         encoded = _run_cli(
             "encode",
@@ -944,10 +969,6 @@ class PayloadDescriptorTests(unittest.TestCase):
             "2",
             "--instance-id",
             "42",
-            "--response-code",
-            "0",
-            "--reason-code",
-            "0",
             "--hardware-arbitration-status",
             "0x11223344",
         )
@@ -962,6 +983,64 @@ class PayloadDescriptorTests(unittest.TestCase):
         decoded_human = _run_cli("decode", "--hex", encoded.stdout.strip())
         self.assertEqual(decoded_human.returncode, 0, decoded_human.stderr)
         self.assertIn("Hardware Arbitration Status: 0x11223344", decoded_human.stdout)
+
+    def test_payload_field_response_result_is_descriptor_owned_for_cli_encode_and_decode(self):
+        encoded = _run_cli(
+            "encode",
+            "get-package-status-response",
+            "--package-id",
+            "1",
+            "--channel-id",
+            "2",
+            "--instance-id",
+            "42",
+            "--hardware-arbitration-status",
+            "0x11223344",
+        )
+
+        self.assertEqual(encoded.returncode, 0, encoded.stderr)
+        self.assertEqual(encoded.stdout.strip(), "0001002a9b22000800000000000000000000000011223344ffff2045")
+
+        decoded_json = _run_cli(
+            "decode",
+            "--hex",
+            "0001002a9b22000800000000000000000001000211223344ffff2042",
+            "--json",
+        )
+        self.assertEqual(decoded_json.returncode, 0, decoded_json.stderr)
+        self.assertIn('"response_result": {"code": 1, "reason": 2}', decoded_json.stdout)
+
+        decoded_human = _run_cli(
+            "decode",
+            "--hex",
+            "0001002a9b22000800000000000000000001000211223344ffff2042",
+        )
+        self.assertEqual(decoded_human.returncode, 0, decoded_human.stderr)
+        self.assertIn("Response Code: 1", decoded_human.stdout)
+        self.assertIn("Reason Code: 2", decoded_human.stdout)
+
+    def test_payload_field_response_result_malformed_body_strict_and_lenient_decode(self):
+        malformed = encode_payload(
+            RawPayload(
+                package_id=PackageId(1),
+                channel_id=ChannelId(2),
+                instance_id=InstanceId(42),
+                packet_type=0x9B,
+                name="Get Package Status",
+                response_result=ResponseResult(code=1, reason=2),
+                raw_body=b"\x11\x22\x33",
+            )
+        )
+
+        with self.assertRaises(ValidationError):
+            decode_payload(malformed)
+
+        decoded = decode_payload(malformed, strict=False)
+
+        self.assertIsInstance(decoded.payload, RawPayload)
+        self.assertEqual(decoded.payload.response_result, None)
+        self.assertEqual(decoded.response_result, None)
+        self.assertEqual(decoded.diagnostics, ("invalid known body length",))
 
     def test_opaque_standard_body_command_descriptor_preserves_nested_bytes(self):
         descriptor = descriptor_for_model(PldmRequestOverNcsiOverRbtCommand)

@@ -171,7 +171,7 @@ def _payload_from_descriptor_args(descriptor, args):
         parameter.dest: _descriptor_argument_value(parameter, getattr(args, parameter.dest))
         for parameter in descriptor.encode_parameters
     }
-    if descriptor.kind == "control_response":
+    if descriptor.kind == "control_response" and "response_code" in body_values:
         kwargs["response_result"] = ResponseResult(
             body_values.pop("response_code"),
             body_values.pop("reason_code"),

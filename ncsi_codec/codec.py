@@ -106,6 +106,7 @@ def decode_payload(data, *, strict=True):
             wire_checksum=wire_checksum,
             diagnostics=tuple(diagnostics),
             trailing_bytes=trailing_bytes,
+            response_result=getattr(payload, "response_result", None),
         )
 
     if packet_type < 0x80:
@@ -166,6 +167,7 @@ def decode_payload(data, *, strict=True):
         wire_checksum=wire_checksum,
         diagnostics=tuple(diagnostics),
         trailing_bytes=trailing_bytes,
+        response_result=getattr(payload, "response_result", None),
     )
 
 

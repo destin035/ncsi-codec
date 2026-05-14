@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import IntEnum
 from typing import Tuple, Union
 
@@ -685,8 +685,8 @@ class GetPackageStatusResponse:
     package_id: PackageId
     channel_id: ChannelId
     instance_id: InstanceId
-    response_result: ResponseResult
     hardware_arbitration_status: int
+    response_result: ResponseResult = field(default=ResponseResult(0, 0), compare=False)
 
 
 @dataclass(frozen=True)
@@ -930,3 +930,4 @@ class DecodedPayload:
     wire_checksum: WireChecksum
     diagnostics: Tuple[str, ...] = ()
     trailing_bytes: bytes = b""
+    response_result: ResponseResult = None

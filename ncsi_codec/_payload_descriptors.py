@@ -516,7 +516,8 @@ def _decode_get_capabilities_response_body(
 
 
 def _encode_payload_field_response_body(descriptor, payload):
-    body = pack("!HH", payload.response_result.code, payload.response_result.reason)
+    response_result = getattr(payload, "response_result", ResponseResult(0, 0))
+    body = pack("!HH", response_result.code, response_result.reason)
     for field in descriptor.payload_fields:
         value = getattr(payload, field.name)
         _validate_uint(field.name, value, field.width)
@@ -1931,11 +1932,7 @@ def _payload_field_response_descriptor(model, packet_type, name, cli_name, paylo
             BodyField("reason_code", 2),
             *tuple(BodyField(field.name, field.width, label=field.human_label) for field in payload_fields),
         ),
-        encode_parameters=(
-            EncodeParameter("--response-code", "response_code"),
-            EncodeParameter("--reason-code", "reason_code"),
-            *tuple(EncodeParameter(field.option, field.name, value_type=field.value_type) for field in payload_fields),
-        ),
+        encode_parameters=tuple(EncodeParameter(field.option, field.name, value_type=field.value_type) for field in payload_fields),
         _encode_body=_encode_payload_field_response_body,
         _decode_body=_decode_payload_field_response_body,
         _to_json=_payload_field_response_to_json,
