@@ -3,7 +3,15 @@ from struct import pack, unpack
 from .errors import DecodeError, EncodeError, ValidationError
 from .models import (
     ChannelId,
+    ClearInitialStateCommand,
+    ClearInitialStateResponse,
     DecodedPayload,
+    DeselectPackageCommand,
+    DeselectPackageResponse,
+    DisableChannelCommand,
+    DisableChannelResponse,
+    EnableChannelCommand,
+    EnableChannelResponse,
     GetVersionIdCommand,
     GetVersionIdResponse,
     GetCapabilitiesCommand,
@@ -15,6 +23,10 @@ from .models import (
     PacketType,
     RawPayload,
     ResponseResult,
+    ResetChannelCommand,
+    ResetChannelResponse,
+    SelectPackageCommand,
+    SelectPackageResponse,
     WireChecksum,
 )
 
@@ -24,12 +36,48 @@ REVISION = 0x01
 
 
 def encode_payload(payload, *, checksum_override=None):
+    if isinstance(payload, ClearInitialStateCommand):
+        return _encode_empty_command(payload, PacketType.CLEAR_INITIAL_STATE_COMMAND, checksum_override)
+    if isinstance(payload, SelectPackageCommand):
+        return _encode_single_byte_command(
+            payload,
+            PacketType.SELECT_PACKAGE_COMMAND,
+            payload.hardware_arbitration,
+            "hardware_arbitration",
+            checksum_override,
+        )
+    if isinstance(payload, DeselectPackageCommand):
+        return _encode_empty_command(payload, PacketType.DESELECT_PACKAGE_COMMAND, checksum_override)
+    if isinstance(payload, EnableChannelCommand):
+        return _encode_empty_command(payload, PacketType.ENABLE_CHANNEL_COMMAND, checksum_override)
+    if isinstance(payload, DisableChannelCommand):
+        return _encode_single_byte_command(
+            payload,
+            PacketType.DISABLE_CHANNEL_COMMAND,
+            payload.allow_link_down,
+            "allow_link_down",
+            checksum_override,
+        )
+    if isinstance(payload, ResetChannelCommand):
+        return _encode_reserved_u32_command(payload, PacketType.RESET_CHANNEL_COMMAND, checksum_override)
     if isinstance(payload, GetVersionIdCommand):
         return _encode_get_version_id_command(payload, checksum_override)
     if isinstance(payload, GetCapabilitiesCommand):
         return _encode_empty_command(payload, PacketType.GET_CAPABILITIES_COMMAND, checksum_override)
     if isinstance(payload, GetParametersCommand):
         return _encode_empty_command(payload, PacketType.GET_PARAMETERS_COMMAND, checksum_override)
+    if isinstance(payload, ClearInitialStateResponse):
+        return _encode_simple_response(payload, PacketType.CLEAR_INITIAL_STATE_RESPONSE, checksum_override)
+    if isinstance(payload, SelectPackageResponse):
+        return _encode_simple_response(payload, PacketType.SELECT_PACKAGE_RESPONSE, checksum_override)
+    if isinstance(payload, DeselectPackageResponse):
+        return _encode_simple_response(payload, PacketType.DESELECT_PACKAGE_RESPONSE, checksum_override)
+    if isinstance(payload, EnableChannelResponse):
+        return _encode_simple_response(payload, PacketType.ENABLE_CHANNEL_RESPONSE, checksum_override)
+    if isinstance(payload, DisableChannelResponse):
+        return _encode_simple_response(payload, PacketType.DISABLE_CHANNEL_RESPONSE, checksum_override)
+    if isinstance(payload, ResetChannelResponse):
+        return _encode_simple_response(payload, PacketType.RESET_CHANNEL_RESPONSE, checksum_override)
     if isinstance(payload, GetVersionIdResponse):
         return _encode_get_version_id_response(payload, checksum_override)
     if isinstance(payload, GetCapabilitiesResponse):
@@ -88,7 +136,43 @@ def decode_payload(data, *, strict=True):
     channel_id = ChannelId(channel_byte & 0x1F)
     instance_id = InstanceId(instance)
 
-    if packet_type == PacketType.GET_VERSION_ID_COMMAND:
+    if packet_type == PacketType.CLEAR_INITIAL_STATE_COMMAND:
+        if payload_length != 0:
+            raise ValidationError("Clear Initial State Control Command payload must be empty")
+        payload = ClearInitialStateCommand(package_id, channel_id, instance_id)
+    elif packet_type == PacketType.SELECT_PACKAGE_COMMAND:
+        payload = _decode_single_byte_command(
+            SelectPackageCommand,
+            "Select Package",
+            "hardware_arbitration",
+            package_id,
+            channel_id,
+            instance_id,
+            payload_bytes,
+        )
+    elif packet_type == PacketType.DESELECT_PACKAGE_COMMAND:
+        if payload_length != 0:
+            raise ValidationError("Deselect Package Control Command payload must be empty")
+        payload = DeselectPackageCommand(package_id, channel_id, instance_id)
+    elif packet_type == PacketType.ENABLE_CHANNEL_COMMAND:
+        if payload_length != 0:
+            raise ValidationError("Enable Channel Control Command payload must be empty")
+        payload = EnableChannelCommand(package_id, channel_id, instance_id)
+    elif packet_type == PacketType.DISABLE_CHANNEL_COMMAND:
+        payload = _decode_single_byte_command(
+            DisableChannelCommand,
+            "Disable Channel",
+            "allow_link_down",
+            package_id,
+            channel_id,
+            instance_id,
+            payload_bytes,
+        )
+    elif packet_type == PacketType.RESET_CHANNEL_COMMAND:
+        if payload_bytes != b"\x00\x00\x00\x00":
+            raise ValidationError("Reset Channel Control Command payload must be 4 reserved zero bytes")
+        payload = ResetChannelCommand(package_id, channel_id, instance_id)
+    elif packet_type == PacketType.GET_VERSION_ID_COMMAND:
         if payload_length != 0:
             raise ValidationError("Get Version ID Control Command payload must be empty")
         payload = GetVersionIdCommand(package_id, channel_id, instance_id)
@@ -100,6 +184,60 @@ def decode_payload(data, *, strict=True):
         if payload_length != 0:
             raise ValidationError("Get Parameters Control Command payload must be empty")
         payload = GetParametersCommand(package_id, channel_id, instance_id)
+    elif packet_type == PacketType.CLEAR_INITIAL_STATE_RESPONSE:
+        payload = _decode_simple_response(
+            ClearInitialStateResponse,
+            "Clear Initial State",
+            package_id,
+            channel_id,
+            instance_id,
+            payload_bytes,
+        )
+    elif packet_type == PacketType.SELECT_PACKAGE_RESPONSE:
+        payload = _decode_simple_response(
+            SelectPackageResponse,
+            "Select Package",
+            package_id,
+            channel_id,
+            instance_id,
+            payload_bytes,
+        )
+    elif packet_type == PacketType.DESELECT_PACKAGE_RESPONSE:
+        payload = _decode_simple_response(
+            DeselectPackageResponse,
+            "Deselect Package",
+            package_id,
+            channel_id,
+            instance_id,
+            payload_bytes,
+        )
+    elif packet_type == PacketType.ENABLE_CHANNEL_RESPONSE:
+        payload = _decode_simple_response(
+            EnableChannelResponse,
+            "Enable Channel",
+            package_id,
+            channel_id,
+            instance_id,
+            payload_bytes,
+        )
+    elif packet_type == PacketType.DISABLE_CHANNEL_RESPONSE:
+        payload = _decode_simple_response(
+            DisableChannelResponse,
+            "Disable Channel",
+            package_id,
+            channel_id,
+            instance_id,
+            payload_bytes,
+        )
+    elif packet_type == PacketType.RESET_CHANNEL_RESPONSE:
+        payload = _decode_simple_response(
+            ResetChannelResponse,
+            "Reset Channel",
+            package_id,
+            channel_id,
+            instance_id,
+            payload_bytes,
+        )
     elif packet_type == PacketType.GET_VERSION_ID_RESPONSE:
         try:
             payload = _decode_get_version_id_response(
@@ -179,6 +317,18 @@ def _encode_empty_command(command, packet_type, checksum_override):
     return _append_checksum(header, b"", checksum_override)
 
 
+def _encode_single_byte_command(command, packet_type, value, name, checksum_override):
+    body = b"\x00\x00\x00" + bytes([_validate_byte(name, value)])
+    header = _build_header(command.instance_id, packet_type, command.package_id, command.channel_id, len(body))
+    return _append_checksum(header, body, checksum_override)
+
+
+def _encode_reserved_u32_command(command, packet_type, checksum_override):
+    body = b"\x00\x00\x00\x00"
+    header = _build_header(command.instance_id, packet_type, command.package_id, command.channel_id, len(body))
+    return _append_checksum(header, body, checksum_override)
+
+
 def _encode_get_version_id_response(response, checksum_override):
     firmware_name = response.firmware_name
     if len(firmware_name) > 12:
@@ -203,6 +353,18 @@ def _encode_get_version_id_response(response, checksum_override):
     header = _build_header(
         response.instance_id,
         PacketType.GET_VERSION_ID_RESPONSE,
+        response.package_id,
+        response.channel_id,
+        len(body),
+    )
+    return _append_checksum(header, body, checksum_override)
+
+
+def _encode_simple_response(response, packet_type, checksum_override):
+    body = pack("!HH", response.response_result.code, response.response_result.reason)
+    header = _build_header(
+        response.instance_id,
+        packet_type,
         response.package_id,
         response.channel_id,
         len(body),
@@ -322,6 +484,31 @@ def _decode_get_version_id_response(package_id, channel_id, instance_id, payload
         pci_subsystem_vendor_id=pci_subsystem_vendor_id,
         pci_subsystem_id=pci_subsystem_id,
         manufacturer_id=manufacturer_id,
+    )
+
+
+def _decode_simple_response(model, name, package_id, channel_id, instance_id, payload_bytes):
+    if len(payload_bytes) != 4:
+        raise ValidationError("%s Control Response payload must be 4 bytes" % name)
+    response_code, reason_code = unpack("!HH", payload_bytes)
+    return model(
+        package_id=package_id,
+        channel_id=channel_id,
+        instance_id=instance_id,
+        response_result=ResponseResult(response_code, reason_code),
+    )
+
+
+def _decode_single_byte_command(model, command_name, value_name, package_id, channel_id, instance_id, payload_bytes):
+    if len(payload_bytes) != 4:
+        raise ValidationError("%s Control Command payload must be 4 bytes" % command_name)
+    if payload_bytes[:3] != b"\x00\x00\x00":
+        raise ValidationError("%s Control Command reserved fields must be zero" % command_name)
+    return model(
+        package_id=package_id,
+        channel_id=channel_id,
+        instance_id=instance_id,
+        **{value_name: payload_bytes[3]}
     )
 
 

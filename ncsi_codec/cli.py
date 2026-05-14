@@ -6,6 +6,14 @@ from .codec import decode_payload, encode_payload
 from .errors import NcsiCodecError
 from .models import (
     ChannelId,
+    ClearInitialStateCommand,
+    ClearInitialStateResponse,
+    DeselectPackageCommand,
+    DeselectPackageResponse,
+    DisableChannelCommand,
+    DisableChannelResponse,
+    EnableChannelCommand,
+    EnableChannelResponse,
     GetCapabilitiesCommand,
     GetCapabilitiesResponse,
     GetParametersCommand,
@@ -16,6 +24,10 @@ from .models import (
     PackageId,
     RawPayload,
     ResponseResult,
+    ResetChannelCommand,
+    ResetChannelResponse,
+    SelectPackageCommand,
+    SelectPackageResponse,
 )
 
 
@@ -42,23 +54,29 @@ def _build_parser():
 
     encode = actions.add_parser("encode")
     encode_commands = encode.add_subparsers(dest="command", required=True)
+    _add_identifiers(encode_commands.add_parser("clear-initial-state"))
+
+    select_package = encode_commands.add_parser("select-package")
+    _add_identifiers(select_package)
+    select_package.add_argument("--hardware-arbitration", type=_parse_int, required=True)
+
+    _add_identifiers(encode_commands.add_parser("deselect-package"))
+    _add_identifiers(encode_commands.add_parser("enable-channel"))
+
+    disable_channel = encode_commands.add_parser("disable-channel")
+    _add_identifiers(disable_channel)
+    disable_channel.add_argument("--allow-link-down", type=_parse_int, required=True)
+
+    _add_identifiers(encode_commands.add_parser("reset-channel"))
+
     get_version_id = encode_commands.add_parser("get-version-id")
-    get_version_id.add_argument("--package-id", type=int, required=True)
-    get_version_id.add_argument("--channel-id", type=int, required=True)
-    get_version_id.add_argument("--instance-id", type=int, required=True)
-    get_version_id.add_argument("--checksum-override", type=_parse_int)
+    _add_identifiers(get_version_id)
 
     get_capabilities = encode_commands.add_parser("get-capabilities")
-    get_capabilities.add_argument("--package-id", type=int, required=True)
-    get_capabilities.add_argument("--channel-id", type=int, required=True)
-    get_capabilities.add_argument("--instance-id", type=int, required=True)
-    get_capabilities.add_argument("--checksum-override", type=_parse_int)
+    _add_identifiers(get_capabilities)
 
     get_parameters = encode_commands.add_parser("get-parameters")
-    get_parameters.add_argument("--package-id", type=int, required=True)
-    get_parameters.add_argument("--channel-id", type=int, required=True)
-    get_parameters.add_argument("--instance-id", type=int, required=True)
-    get_parameters.add_argument("--checksum-override", type=_parse_int)
+    _add_identifiers(get_parameters)
 
     raw_command = encode_commands.add_parser("raw-command")
     raw_command.add_argument("--type", type=_parse_int, required=True)
@@ -94,8 +112,53 @@ def _build_parser():
     return parser
 
 
+def _add_identifiers(command):
+    command.add_argument("--package-id", type=int, required=True)
+    command.add_argument("--channel-id", type=int, required=True)
+    command.add_argument("--instance-id", type=int, required=True)
+    command.add_argument("--checksum-override", type=_parse_int)
+
+
 def _run_encode(args):
-    if args.command == "get-version-id":
+    if args.command == "clear-initial-state":
+        payload = ClearInitialStateCommand(
+            package_id=PackageId(args.package_id),
+            channel_id=ChannelId(args.channel_id),
+            instance_id=InstanceId(args.instance_id),
+        )
+    elif args.command == "select-package":
+        payload = SelectPackageCommand(
+            package_id=PackageId(args.package_id),
+            channel_id=ChannelId(args.channel_id),
+            instance_id=InstanceId(args.instance_id),
+            hardware_arbitration=args.hardware_arbitration,
+        )
+    elif args.command == "deselect-package":
+        payload = DeselectPackageCommand(
+            package_id=PackageId(args.package_id),
+            channel_id=ChannelId(args.channel_id),
+            instance_id=InstanceId(args.instance_id),
+        )
+    elif args.command == "enable-channel":
+        payload = EnableChannelCommand(
+            package_id=PackageId(args.package_id),
+            channel_id=ChannelId(args.channel_id),
+            instance_id=InstanceId(args.instance_id),
+        )
+    elif args.command == "disable-channel":
+        payload = DisableChannelCommand(
+            package_id=PackageId(args.package_id),
+            channel_id=ChannelId(args.channel_id),
+            instance_id=InstanceId(args.instance_id),
+            allow_link_down=args.allow_link_down,
+        )
+    elif args.command == "reset-channel":
+        payload = ResetChannelCommand(
+            package_id=PackageId(args.package_id),
+            channel_id=ChannelId(args.channel_id),
+            instance_id=InstanceId(args.instance_id),
+        )
+    elif args.command == "get-version-id":
         payload = GetVersionIdCommand(
             package_id=PackageId(args.package_id),
             channel_id=ChannelId(args.channel_id),
@@ -186,6 +249,12 @@ def _decoded_to_json_dict(decoded):
         result.update({"kind": "control_command", "name": "Get Capabilities"})
     elif isinstance(payload, GetParametersCommand):
         result.update({"kind": "control_command", "name": "Get Parameters"})
+    elif isinstance(payload, _LIFECYCLE_COMMAND_MODELS):
+        result.update({"kind": "control_command", "name": _LIFECYCLE_NAMES[type(payload)]})
+        if isinstance(payload, SelectPackageCommand):
+            result["hardware_arbitration"] = payload.hardware_arbitration
+        elif isinstance(payload, DisableChannelCommand):
+            result["allow_link_down"] = payload.allow_link_down
     elif isinstance(payload, GetVersionIdResponse):
         result.update(
             {
@@ -256,6 +325,17 @@ def _decoded_to_json_dict(decoded):
                 "vlan_tag": payload.vlan_tag,
             }
         )
+    elif isinstance(payload, _LIFECYCLE_RESPONSE_MODELS):
+        result.update(
+            {
+                "kind": "control_response",
+                "name": _LIFECYCLE_NAMES[type(payload)],
+                "response_result": {
+                    "code": payload.response_result.code,
+                    "reason": payload.response_result.reason,
+                },
+            }
+        )
     elif isinstance(payload, RawPayload):
         raw = {
             "kind": "raw_payload",
@@ -283,12 +363,16 @@ def _decoded_to_human_text(decoded):
         lines.append("Control Command: Get Capabilities")
     elif isinstance(payload, GetParametersCommand):
         lines.append("Control Command: Get Parameters")
+    elif isinstance(payload, _LIFECYCLE_COMMAND_MODELS):
+        lines.append("Control Command: %s" % _LIFECYCLE_NAMES[type(payload)])
     elif isinstance(payload, GetVersionIdResponse):
         lines.append("Control Response: Get Version ID")
     elif isinstance(payload, GetCapabilitiesResponse):
         lines.append("Control Response: Get Capabilities")
     elif isinstance(payload, GetParametersResponse):
         lines.append("Control Response: Get Parameters")
+    elif isinstance(payload, _LIFECYCLE_RESPONSE_MODELS):
+        lines.append("Control Response: %s" % _LIFECYCLE_NAMES[type(payload)])
     else:
         lines.append("Raw Payload: %s" % payload.name)
     lines.extend(
@@ -312,6 +396,10 @@ def _decoded_to_human_text(decoded):
                 "Manufacturer ID: %d" % payload.manufacturer_id,
             ]
         )
+    elif isinstance(payload, SelectPackageCommand):
+        lines.append("Hardware Arbitration: %d" % payload.hardware_arbitration)
+    elif isinstance(payload, DisableChannelCommand):
+        lines.append("Allow Link Down: %d" % payload.allow_link_down)
     elif isinstance(payload, GetCapabilitiesResponse):
         lines.extend(
             [
@@ -343,6 +431,13 @@ def _decoded_to_human_text(decoded):
                 "VLAN Tag: 0x%04x" % payload.vlan_tag,
             ]
         )
+    elif isinstance(payload, _LIFECYCLE_RESPONSE_MODELS):
+        lines.extend(
+            [
+                "Response Code: %d" % payload.response_result.code,
+                "Reason Code: %d" % payload.response_result.reason,
+            ]
+        )
     elif isinstance(payload, RawPayload):
         lines.append("Raw Body: %s" % payload.raw_body.hex())
     if decoded.diagnostics:
@@ -352,3 +447,37 @@ def _decoded_to_human_text(decoded):
 
 def _u32_hex(value):
     return "%08x" % value
+
+
+_LIFECYCLE_NAMES = {
+    ClearInitialStateCommand: "Clear Initial State",
+    ClearInitialStateResponse: "Clear Initial State",
+    SelectPackageCommand: "Select Package",
+    SelectPackageResponse: "Select Package",
+    DeselectPackageCommand: "Deselect Package",
+    DeselectPackageResponse: "Deselect Package",
+    EnableChannelCommand: "Enable Channel",
+    EnableChannelResponse: "Enable Channel",
+    DisableChannelCommand: "Disable Channel",
+    DisableChannelResponse: "Disable Channel",
+    ResetChannelCommand: "Reset Channel",
+    ResetChannelResponse: "Reset Channel",
+}
+
+_LIFECYCLE_COMMAND_MODELS = (
+    ClearInitialStateCommand,
+    SelectPackageCommand,
+    DeselectPackageCommand,
+    EnableChannelCommand,
+    DisableChannelCommand,
+    ResetChannelCommand,
+)
+
+_LIFECYCLE_RESPONSE_MODELS = (
+    ClearInitialStateResponse,
+    SelectPackageResponse,
+    DeselectPackageResponse,
+    EnableChannelResponse,
+    DisableChannelResponse,
+    ResetChannelResponse,
+)

@@ -53,6 +53,49 @@ class CliTracerTests(unittest.TestCase):
             "0001002a15220000000000000000000012345678",
         )
 
+    def test_cli_encodes_lifecycle_commands_as_normalized_hex(self):
+        examples = [
+            (
+                ("clear-initial-state",),
+                "0001002a002200000000000000000000ffffffb3",
+            ),
+            (
+                ("select-package", "--hardware-arbitration", "1"),
+                "0001002a01220004000000000000000000000001fffffeae",
+            ),
+            (
+                ("deselect-package",),
+                "0001002a022200000000000000000000fffffdb3",
+            ),
+            (
+                ("enable-channel",),
+                "0001002a032200000000000000000000fffffcb3",
+            ),
+            (
+                ("disable-channel", "--allow-link-down", "1"),
+                "0001002a04220004000000000000000000000001fffffbae",
+            ),
+            (
+                ("reset-channel",),
+                "0001002a05220004000000000000000000000000fffffaaf",
+            ),
+        ]
+        for command_args, expected_hex in examples:
+            with self.subTest(command=command_args[0]):
+                result = self.run_cli(
+                    "encode",
+                    *command_args,
+                    "--package-id",
+                    "1",
+                    "--channel-id",
+                    "2",
+                    "--instance-id",
+                    "42",
+                )
+
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stdout.strip(), expected_hex)
+
     def test_cli_encodes_get_capabilities_command_as_normalized_hex(self):
         result = self.run_cli(
             "encode",
@@ -191,6 +234,49 @@ class CliTracerTests(unittest.TestCase):
         self.assertIn("Channel ID: 2", result.stdout)
         self.assertIn("Instance ID: 42", result.stdout)
         self.assertIn("Wire Checksum: 0xffffeab3 (valid)", result.stdout)
+
+    def test_cli_decodes_lifecycle_command_as_json(self):
+        result = self.run_cli(
+            "decode",
+            "--hex",
+            "0001002a01220004000000000000000000000001fffffeae",
+            "--json",
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        decoded = json.loads(result.stdout)
+        self.assertEqual(decoded["kind"], "control_command")
+        self.assertEqual(decoded["name"], "Select Package")
+        self.assertEqual(decoded["hardware_arbitration"], 1)
+        self.assertTrue(decoded["wire_checksum"]["valid"])
+
+    def test_cli_decodes_lifecycle_response_as_json(self):
+        result = self.run_cli(
+            "decode",
+            "--hex",
+            "0001002a84220004000000000000000000010002ffff7bac",
+            "--json",
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        decoded = json.loads(result.stdout)
+        self.assertEqual(decoded["kind"], "control_response")
+        self.assertEqual(decoded["name"], "Disable Channel")
+        self.assertEqual(decoded["response_result"], {"code": 1, "reason": 2})
+        self.assertTrue(decoded["wire_checksum"]["valid"])
+
+    def test_cli_decodes_lifecycle_response_as_human_readable_output(self):
+        result = self.run_cli(
+            "decode",
+            "--hex",
+            "0001002a84220004000000000000000000010002ffff7bac",
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Control Response: Disable Channel", result.stdout)
+        self.assertIn("Response Code: 1", result.stdout)
+        self.assertIn("Reason Code: 2", result.stdout)
+        self.assertIn("Wire Checksum: 0xffff7bac (valid)", result.stdout)
 
     def test_cli_strict_decode_reports_protocol_errors_on_stderr(self):
         result = self.run_cli(

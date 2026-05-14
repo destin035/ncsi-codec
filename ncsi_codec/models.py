@@ -4,6 +4,18 @@ from typing import Tuple, Union
 
 
 class PacketType(IntEnum):
+    CLEAR_INITIAL_STATE_COMMAND = 0x00
+    CLEAR_INITIAL_STATE_RESPONSE = 0x80
+    SELECT_PACKAGE_COMMAND = 0x01
+    SELECT_PACKAGE_RESPONSE = 0x81
+    DESELECT_PACKAGE_COMMAND = 0x02
+    DESELECT_PACKAGE_RESPONSE = 0x82
+    ENABLE_CHANNEL_COMMAND = 0x03
+    ENABLE_CHANNEL_RESPONSE = 0x83
+    DISABLE_CHANNEL_COMMAND = 0x04
+    DISABLE_CHANNEL_RESPONSE = 0x84
+    RESET_CHANNEL_COMMAND = 0x05
+    RESET_CHANNEL_RESPONSE = 0x85
     GET_VERSION_ID_COMMAND = 0x15
     GET_VERSION_ID_RESPONSE = 0x95
     GET_CAPABILITIES_COMMAND = 0x16
@@ -53,6 +65,50 @@ class ResponseResult:
 
 
 @dataclass(frozen=True)
+class ClearInitialStateCommand:
+    package_id: PackageId
+    channel_id: ChannelId
+    instance_id: InstanceId
+
+
+@dataclass(frozen=True)
+class SelectPackageCommand:
+    package_id: PackageId
+    channel_id: ChannelId
+    instance_id: InstanceId
+    hardware_arbitration: int
+
+
+@dataclass(frozen=True)
+class DeselectPackageCommand:
+    package_id: PackageId
+    channel_id: ChannelId
+    instance_id: InstanceId
+
+
+@dataclass(frozen=True)
+class EnableChannelCommand:
+    package_id: PackageId
+    channel_id: ChannelId
+    instance_id: InstanceId
+
+
+@dataclass(frozen=True)
+class DisableChannelCommand:
+    package_id: PackageId
+    channel_id: ChannelId
+    instance_id: InstanceId
+    allow_link_down: int
+
+
+@dataclass(frozen=True)
+class ResetChannelCommand:
+    package_id: PackageId
+    channel_id: ChannelId
+    instance_id: InstanceId
+
+
+@dataclass(frozen=True)
 class GetVersionIdCommand:
     package_id: PackageId
     channel_id: ChannelId
@@ -71,6 +127,54 @@ class GetParametersCommand:
     package_id: PackageId
     channel_id: ChannelId
     instance_id: InstanceId
+
+
+@dataclass(frozen=True)
+class ClearInitialStateResponse:
+    package_id: PackageId
+    channel_id: ChannelId
+    instance_id: InstanceId
+    response_result: ResponseResult
+
+
+@dataclass(frozen=True)
+class SelectPackageResponse:
+    package_id: PackageId
+    channel_id: ChannelId
+    instance_id: InstanceId
+    response_result: ResponseResult
+
+
+@dataclass(frozen=True)
+class DeselectPackageResponse:
+    package_id: PackageId
+    channel_id: ChannelId
+    instance_id: InstanceId
+    response_result: ResponseResult
+
+
+@dataclass(frozen=True)
+class EnableChannelResponse:
+    package_id: PackageId
+    channel_id: ChannelId
+    instance_id: InstanceId
+    response_result: ResponseResult
+
+
+@dataclass(frozen=True)
+class DisableChannelResponse:
+    package_id: PackageId
+    channel_id: ChannelId
+    instance_id: InstanceId
+    response_result: ResponseResult
+
+
+@dataclass(frozen=True)
+class ResetChannelResponse:
+    package_id: PackageId
+    channel_id: ChannelId
+    instance_id: InstanceId
+    response_result: ResponseResult
 
 
 @dataclass(frozen=True)
@@ -145,9 +249,21 @@ class RawPayload:
 
 
 Payload = Union[
+    ClearInitialStateCommand,
+    SelectPackageCommand,
+    DeselectPackageCommand,
+    EnableChannelCommand,
+    DisableChannelCommand,
+    ResetChannelCommand,
     GetVersionIdCommand,
     GetCapabilitiesCommand,
     GetParametersCommand,
+    ClearInitialStateResponse,
+    SelectPackageResponse,
+    DeselectPackageResponse,
+    EnableChannelResponse,
+    DisableChannelResponse,
+    ResetChannelResponse,
     GetVersionIdResponse,
     GetCapabilitiesResponse,
     GetParametersResponse,
