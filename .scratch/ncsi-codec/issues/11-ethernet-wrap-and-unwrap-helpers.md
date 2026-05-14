@@ -1,6 +1,6 @@
 # Ethernet Wrap and Unwrap Helpers
 
-Status: ready-for-agent
+Status: ready-for-human
 
 ## Parent
 
@@ -12,16 +12,16 @@ Add explicit Ethernet Wrap and Ethernet Unwrap helper behavior without changing 
 
 ## Acceptance criteria
 
-- [ ] Public helper API can wrap an encoded NC-SI Payload into an untagged Ethernet Frame.
-- [ ] Public helper API can wrap an encoded NC-SI Payload into a single 802.1Q VLAN-tagged Ethernet Frame.
-- [ ] Public helper API can unwrap NC-SI Payload bytes from untagged and single VLAN-tagged Ethernet Frames.
-- [ ] Ethernet Unwrap validates EtherType `0x88F8` and rejects non-NC-SI Ethernet Frames.
-- [ ] Ethernet Unwrap ignores Ethernet padding based on the NC-SI payload length.
-- [ ] Direct payload decode still treats extra padding bytes as trailing data according to strict/lenient rules.
-- [ ] Unsupported QinQ or multi-tag Ethernet Frames fail clearly.
-- [ ] CLI exposes explicit Ethernet Wrap and Ethernet Unwrap options rather than auto-detecting Ethernet Frames.
-- [ ] CLI accepts MAC addresses in standard colon notation and human output renders them the same way.
-- [ ] Tests cover untagged wrap/unwrap, VLAN wrap/unwrap, EtherType failure, too-short frame failure, padding behavior, unsupported multi-tag frames, MAC parsing, and API/CLI equivalence.
+- [x] Public helper API can wrap an encoded NC-SI Payload into an untagged Ethernet Frame.
+- [x] Public helper API can wrap an encoded NC-SI Payload into a single 802.1Q VLAN-tagged Ethernet Frame.
+- [x] Public helper API can unwrap NC-SI Payload bytes from untagged and single VLAN-tagged Ethernet Frames.
+- [x] Ethernet Unwrap validates EtherType `0x88F8` and rejects non-NC-SI Ethernet Frames.
+- [x] Ethernet Unwrap ignores Ethernet padding based on the NC-SI payload length.
+- [x] Direct payload decode still treats extra padding bytes as trailing data according to strict/lenient rules.
+- [x] Unsupported QinQ or multi-tag Ethernet Frames fail clearly.
+- [x] CLI exposes explicit Ethernet Wrap and Ethernet Unwrap options rather than auto-detecting Ethernet Frames.
+- [x] CLI accepts MAC addresses in standard colon notation and human output renders them the same way.
+- [x] Tests cover untagged wrap/unwrap, VLAN wrap/unwrap, EtherType failure, too-short frame failure, padding behavior, unsupported multi-tag frames, MAC parsing, and API/CLI equivalence.
 
 ## Blocked by
 

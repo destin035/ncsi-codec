@@ -3,6 +3,7 @@ import json
 import sys
 
 from .codec import decode_payload, encode_payload
+from .ethernet import unwrap_ethernet_frame, wrap_ethernet_frame
 from .errors import NcsiCodecError
 from .models import (
     AenEnableCommand,
@@ -62,6 +63,10 @@ def main(argv=None):
             output = _run_encode(args)
         elif args.action == "decode":
             output = _run_decode(args)
+        elif args.action == "ethernet-wrap":
+            output = _run_ethernet_wrap(args)
+        elif args.action == "ethernet-unwrap":
+            output = _run_ethernet_unwrap(args)
         else:
             parser.error("missing action")
         print(output)
@@ -174,6 +179,17 @@ def _build_parser():
     decode.add_argument("--input-format", choices=("raw", "hex"))
     decode.add_argument("--json", action="store_true")
     decode.add_argument("--lenient", action="store_true")
+
+    ethernet_wrap = actions.add_parser("ethernet-wrap")
+    ethernet_wrap.add_argument("--hex", dest="hex_input", required=True)
+    ethernet_wrap.add_argument("--destination-mac", required=True)
+    ethernet_wrap.add_argument("--source-mac", required=True)
+    ethernet_wrap.add_argument("--vlan-id", type=_parse_int)
+
+    ethernet_unwrap = actions.add_parser("ethernet-unwrap")
+    ethernet_unwrap.add_argument("--hex", dest="hex_input", required=True)
+    ethernet_unwrap.add_argument("--decode", action="store_true")
+    ethernet_unwrap.add_argument("--json", action="store_true")
 
     return parser
 
@@ -369,6 +385,43 @@ def _run_decode(args):
     if args.json:
         return json.dumps(_decoded_to_json_dict(payload), sort_keys=True)
     return _decoded_to_human_text(payload)
+
+
+def _run_ethernet_wrap(args):
+    frame = wrap_ethernet_frame(
+        _parse_hex(args.hex_input),
+        destination_mac=args.destination_mac,
+        source_mac=args.source_mac,
+        vlan_id=args.vlan_id,
+    )
+    return frame.hex()
+
+
+def _run_ethernet_unwrap(args):
+    frame_info = unwrap_ethernet_frame(_parse_hex(args.hex_input))
+    if args.decode:
+        decoded_payload = decode_payload(frame_info.payload)
+        if args.json:
+            return json.dumps(
+                {
+                    "ethernet": _ethernet_frame_info_to_json(frame_info),
+                    "payload": _decoded_to_json_dict(decoded_payload),
+                },
+                sort_keys=True,
+            )
+        return _decoded_to_human_text(decoded_payload)
+    if args.json:
+        return json.dumps(_ethernet_frame_info_to_json(frame_info), sort_keys=True)
+    return frame_info.payload.hex()
+
+
+def _ethernet_frame_info_to_json(frame_info):
+    return {
+        "destination_mac": frame_info.destination_mac,
+        "source_mac": frame_info.source_mac,
+        "vlan_id": frame_info.vlan_id,
+        "payload_hex": frame_info.payload.hex(),
+    }
 
 
 def _read_decode_input(args):
