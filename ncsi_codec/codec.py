@@ -14,14 +14,22 @@ from .models import (
     DeselectPackageResponse,
     DisableChannelCommand,
     DisableChannelResponse,
+    DisableBroadcastFilteringCommand,
+    DisableBroadcastFilteringResponse,
     DisableChannelNetworkTxCommand,
     DisableChannelNetworkTxResponse,
+    DisableGlobalMulticastFilteringCommand,
+    DisableGlobalMulticastFilteringResponse,
     DisableVlanCommand,
     DisableVlanResponse,
+    EnableBroadcastFilteringCommand,
+    EnableBroadcastFilteringResponse,
     EnableChannelCommand,
     EnableChannelResponse,
     EnableChannelNetworkTxCommand,
     EnableChannelNetworkTxResponse,
+    EnableGlobalMulticastFilteringCommand,
+    EnableGlobalMulticastFilteringResponse,
     EnableVlanCommand,
     EnableVlanResponse,
     GetControllerPacketStatisticsCommand,
@@ -55,6 +63,8 @@ from .models import (
     SelectPackageResponse,
     SetLinkCommand,
     SetLinkResponse,
+    SetMacAddressCommand,
+    SetMacAddressResponse,
     SetVlanFilterResponse,
     WireChecksum,
     AenType,
@@ -112,6 +122,26 @@ def encode_payload(payload, *, checksum_override=None):
         )
     if isinstance(payload, DisableVlanCommand):
         return _encode_empty_command(payload, PacketType.DISABLE_VLAN_COMMAND, checksum_override)
+    if isinstance(payload, SetMacAddressCommand):
+        return _encode_set_mac_address_command(payload, checksum_override)
+    if isinstance(payload, EnableBroadcastFilteringCommand):
+        return _encode_u32_command(
+            payload,
+            PacketType.ENABLE_BROADCAST_FILTERING_COMMAND,
+            payload.mode,
+            checksum_override,
+        )
+    if isinstance(payload, DisableBroadcastFilteringCommand):
+        return _encode_empty_command(payload, PacketType.DISABLE_BROADCAST_FILTERING_COMMAND, checksum_override)
+    if isinstance(payload, EnableGlobalMulticastFilteringCommand):
+        return _encode_u32_command(
+            payload,
+            PacketType.ENABLE_GLOBAL_MULTICAST_FILTERING_COMMAND,
+            payload.mode,
+            checksum_override,
+        )
+    if isinstance(payload, DisableGlobalMulticastFilteringCommand):
+        return _encode_empty_command(payload, PacketType.DISABLE_GLOBAL_MULTICAST_FILTERING_COMMAND, checksum_override)
     if isinstance(payload, GetControllerPacketStatisticsCommand):
         return _encode_empty_command(
             payload,
@@ -156,6 +186,16 @@ def encode_payload(payload, *, checksum_override=None):
         return _encode_simple_response(payload, PacketType.ENABLE_VLAN_RESPONSE, checksum_override)
     if isinstance(payload, DisableVlanResponse):
         return _encode_simple_response(payload, PacketType.DISABLE_VLAN_RESPONSE, checksum_override)
+    if isinstance(payload, SetMacAddressResponse):
+        return _encode_simple_response(payload, PacketType.SET_MAC_ADDRESS_RESPONSE, checksum_override)
+    if isinstance(payload, EnableBroadcastFilteringResponse):
+        return _encode_simple_response(payload, PacketType.ENABLE_BROADCAST_FILTERING_RESPONSE, checksum_override)
+    if isinstance(payload, DisableBroadcastFilteringResponse):
+        return _encode_simple_response(payload, PacketType.DISABLE_BROADCAST_FILTERING_RESPONSE, checksum_override)
+    if isinstance(payload, EnableGlobalMulticastFilteringResponse):
+        return _encode_simple_response(payload, PacketType.ENABLE_GLOBAL_MULTICAST_FILTERING_RESPONSE, checksum_override)
+    if isinstance(payload, DisableGlobalMulticastFilteringResponse):
+        return _encode_simple_response(payload, PacketType.DISABLE_GLOBAL_MULTICAST_FILTERING_RESPONSE, checksum_override)
     if isinstance(payload, GetControllerPacketStatisticsResponse):
         return _encode_get_controller_packet_statistics_response(payload, checksum_override)
     if isinstance(payload, GetNcsiStatisticsResponse):
@@ -324,6 +364,49 @@ def decode_payload(data, *, strict=True):
                 raise ValidationError("Disable VLAN Control Command payload must be empty")
             diagnostics.append("invalid known body length")
         payload = DisableVlanCommand(package_id, channel_id, instance_id)
+    elif packet_type == PacketType.SET_MAC_ADDRESS_COMMAND:
+        payload = _decode_set_mac_address_command(
+            package_id,
+            channel_id,
+            instance_id,
+            payload_bytes,
+            strict=strict,
+            diagnostics=diagnostics,
+        )
+    elif packet_type == PacketType.ENABLE_BROADCAST_FILTERING_COMMAND:
+        payload = _decode_u32_command(
+            EnableBroadcastFilteringCommand,
+            "Enable Broadcast Filtering",
+            package_id,
+            channel_id,
+            instance_id,
+            payload_bytes,
+            strict=strict,
+            diagnostics=diagnostics,
+        )
+    elif packet_type == PacketType.DISABLE_BROADCAST_FILTERING_COMMAND:
+        if payload_length != 0:
+            if strict:
+                raise ValidationError("Disable Broadcast Filtering Control Command payload must be empty")
+            diagnostics.append("invalid known body length")
+        payload = DisableBroadcastFilteringCommand(package_id, channel_id, instance_id)
+    elif packet_type == PacketType.ENABLE_GLOBAL_MULTICAST_FILTERING_COMMAND:
+        payload = _decode_u32_command(
+            EnableGlobalMulticastFilteringCommand,
+            "Enable Global Multicast Filtering",
+            package_id,
+            channel_id,
+            instance_id,
+            payload_bytes,
+            strict=strict,
+            diagnostics=diagnostics,
+        )
+    elif packet_type == PacketType.DISABLE_GLOBAL_MULTICAST_FILTERING_COMMAND:
+        if payload_length != 0:
+            if strict:
+                raise ValidationError("Disable Global Multicast Filtering Control Command payload must be empty")
+            diagnostics.append("invalid known body length")
+        payload = DisableGlobalMulticastFilteringCommand(package_id, channel_id, instance_id)
     elif packet_type == PacketType.GET_CONTROLLER_PACKET_STATISTICS_COMMAND:
         if payload_length != 0:
             raise ValidationError("Get Controller Packet Statistics Control Command payload must be empty")
@@ -471,6 +554,61 @@ def decode_payload(data, *, strict=True):
             strict=strict,
             diagnostics=diagnostics,
         )
+    elif packet_type == PacketType.SET_MAC_ADDRESS_RESPONSE:
+        payload = _decode_simple_response(
+            SetMacAddressResponse,
+            "Set MAC Address",
+            package_id,
+            channel_id,
+            instance_id,
+            payload_bytes,
+            strict=strict,
+            diagnostics=diagnostics,
+        )
+    elif packet_type == PacketType.ENABLE_BROADCAST_FILTERING_RESPONSE:
+        payload = _decode_simple_response(
+            EnableBroadcastFilteringResponse,
+            "Enable Broadcast Filtering",
+            package_id,
+            channel_id,
+            instance_id,
+            payload_bytes,
+            strict=strict,
+            diagnostics=diagnostics,
+        )
+    elif packet_type == PacketType.DISABLE_BROADCAST_FILTERING_RESPONSE:
+        payload = _decode_simple_response(
+            DisableBroadcastFilteringResponse,
+            "Disable Broadcast Filtering",
+            package_id,
+            channel_id,
+            instance_id,
+            payload_bytes,
+            strict=strict,
+            diagnostics=diagnostics,
+        )
+    elif packet_type == PacketType.ENABLE_GLOBAL_MULTICAST_FILTERING_RESPONSE:
+        payload = _decode_simple_response(
+            EnableGlobalMulticastFilteringResponse,
+            "Enable Global Multicast Filtering",
+            package_id,
+            channel_id,
+            instance_id,
+            payload_bytes,
+            strict=strict,
+            diagnostics=diagnostics,
+        )
+    elif packet_type == PacketType.DISABLE_GLOBAL_MULTICAST_FILTERING_RESPONSE:
+        payload = _decode_simple_response(
+            DisableGlobalMulticastFilteringResponse,
+            "Disable Global Multicast Filtering",
+            package_id,
+            channel_id,
+            instance_id,
+            payload_bytes,
+            strict=strict,
+            diagnostics=diagnostics,
+        )
     elif packet_type == PacketType.GET_CONTROLLER_PACKET_STATISTICS_RESPONSE:
         payload = _decode_get_controller_packet_statistics_response(
             package_id, channel_id, instance_id, payload_bytes
@@ -584,6 +722,12 @@ def _encode_reserved_u32_command(command, packet_type, checksum_override):
     return _append_checksum(header, body, checksum_override)
 
 
+def _encode_u32_command(command, packet_type, value, checksum_override):
+    body = pack("!I", value)
+    header = _build_header(command.instance_id, packet_type, command.package_id, command.channel_id, len(body))
+    return _append_checksum(header, body, checksum_override)
+
+
 def _encode_set_link_command(command, checksum_override):
     body = pack("!II", command.link_mode, command.oem_link_mode)
     header = _build_header(
@@ -620,6 +764,23 @@ def _encode_set_vlan_filter_command(command, checksum_override):
     header = _build_header(
         command.instance_id,
         PacketType.SET_VLAN_FILTER_COMMAND,
+        command.package_id,
+        command.channel_id,
+        len(body),
+    )
+    return _append_checksum(header, body, checksum_override)
+
+
+def _encode_set_mac_address_command(command, checksum_override):
+    if len(command.mac_address) != 6:
+        raise EncodeError("mac_address must be exactly 6 bytes")
+    body = command.mac_address + bytes([
+        _validate_byte("mac_address_index", command.mac_address_index),
+        _validate_byte("address_type_and_operation", command.address_type_and_operation),
+    ])
+    header = _build_header(
+        command.instance_id,
+        PacketType.SET_MAC_ADDRESS_COMMAND,
         command.package_id,
         command.channel_id,
         len(body),
@@ -1000,6 +1161,28 @@ def _decode_single_byte_command(
     )
 
 
+def _decode_u32_command(
+    model,
+    command_name,
+    package_id,
+    channel_id,
+    instance_id,
+    payload_bytes,
+    *,
+    strict=True,
+    diagnostics=None,
+):
+    if len(payload_bytes) < 4:
+        raise ValidationError("%s Control Command payload must be 4 bytes" % command_name)
+    if len(payload_bytes) != 4:
+        if strict:
+            raise ValidationError("%s Control Command payload must be 4 bytes" % command_name)
+        if diagnostics is not None:
+            diagnostics.append("invalid known body length")
+    (mode,) = unpack("!I", payload_bytes[:4])
+    return model(package_id, channel_id, instance_id, mode)
+
+
 def _decode_get_capabilities_response(package_id, channel_id, instance_id, payload_bytes):
     if len(payload_bytes) != 32:
         raise ValidationError("Get Capabilities Control Response payload must be 32 bytes")
@@ -1075,6 +1258,24 @@ def _decode_set_vlan_filter_command(package_id, channel_id, instance_id, payload
         vlan_id=vlan_id,
         filter_index=filter_index,
         enable=enable,
+    )
+
+
+def _decode_set_mac_address_command(package_id, channel_id, instance_id, payload_bytes, *, strict=True, diagnostics=None):
+    if len(payload_bytes) < 8:
+        raise ValidationError("Set MAC Address Control Command payload must be 8 bytes")
+    if len(payload_bytes) != 8:
+        if strict:
+            raise ValidationError("Set MAC Address Control Command payload must be 8 bytes")
+        if diagnostics is not None:
+            diagnostics.append("invalid known body length")
+    return SetMacAddressCommand(
+        package_id=package_id,
+        channel_id=channel_id,
+        instance_id=instance_id,
+        mac_address=payload_bytes[:6],
+        mac_address_index=payload_bytes[6],
+        address_type_and_operation=payload_bytes[7],
     )
 
 

@@ -32,6 +32,16 @@ class PacketType(IntEnum):
     ENABLE_VLAN_RESPONSE = 0x8C
     DISABLE_VLAN_COMMAND = 0x0D
     DISABLE_VLAN_RESPONSE = 0x8D
+    SET_MAC_ADDRESS_COMMAND = 0x0E
+    SET_MAC_ADDRESS_RESPONSE = 0x8E
+    ENABLE_BROADCAST_FILTERING_COMMAND = 0x10
+    ENABLE_BROADCAST_FILTERING_RESPONSE = 0x90
+    DISABLE_BROADCAST_FILTERING_COMMAND = 0x11
+    DISABLE_BROADCAST_FILTERING_RESPONSE = 0x91
+    ENABLE_GLOBAL_MULTICAST_FILTERING_COMMAND = 0x12
+    ENABLE_GLOBAL_MULTICAST_FILTERING_RESPONSE = 0x92
+    DISABLE_GLOBAL_MULTICAST_FILTERING_COMMAND = 0x13
+    DISABLE_GLOBAL_MULTICAST_FILTERING_RESPONSE = 0x93
     GET_VERSION_ID_COMMAND = 0x15
     GET_VERSION_ID_RESPONSE = 0x95
     GET_CAPABILITIES_COMMAND = 0x16
@@ -269,6 +279,46 @@ class DisableVlanCommand:
 
 
 @dataclass(frozen=True)
+class SetMacAddressCommand:
+    package_id: PackageId
+    channel_id: ChannelId
+    instance_id: InstanceId
+    mac_address: bytes
+    mac_address_index: int
+    address_type_and_operation: int
+
+
+@dataclass(frozen=True)
+class EnableBroadcastFilteringCommand:
+    package_id: PackageId
+    channel_id: ChannelId
+    instance_id: InstanceId
+    mode: int
+
+
+@dataclass(frozen=True)
+class DisableBroadcastFilteringCommand:
+    package_id: PackageId
+    channel_id: ChannelId
+    instance_id: InstanceId
+
+
+@dataclass(frozen=True)
+class EnableGlobalMulticastFilteringCommand:
+    package_id: PackageId
+    channel_id: ChannelId
+    instance_id: InstanceId
+    mode: int
+
+
+@dataclass(frozen=True)
+class DisableGlobalMulticastFilteringCommand:
+    package_id: PackageId
+    channel_id: ChannelId
+    instance_id: InstanceId
+
+
+@dataclass(frozen=True)
 class GetControllerPacketStatisticsCommand:
     package_id: PackageId
     channel_id: ChannelId
@@ -397,6 +447,46 @@ class EnableVlanResponse:
 
 @dataclass(frozen=True)
 class DisableVlanResponse:
+    package_id: PackageId
+    channel_id: ChannelId
+    instance_id: InstanceId
+    response_result: ResponseResult
+
+
+@dataclass(frozen=True)
+class SetMacAddressResponse:
+    package_id: PackageId
+    channel_id: ChannelId
+    instance_id: InstanceId
+    response_result: ResponseResult
+
+
+@dataclass(frozen=True)
+class EnableBroadcastFilteringResponse:
+    package_id: PackageId
+    channel_id: ChannelId
+    instance_id: InstanceId
+    response_result: ResponseResult
+
+
+@dataclass(frozen=True)
+class DisableBroadcastFilteringResponse:
+    package_id: PackageId
+    channel_id: ChannelId
+    instance_id: InstanceId
+    response_result: ResponseResult
+
+
+@dataclass(frozen=True)
+class EnableGlobalMulticastFilteringResponse:
+    package_id: PackageId
+    channel_id: ChannelId
+    instance_id: InstanceId
+    response_result: ResponseResult
+
+
+@dataclass(frozen=True)
+class DisableGlobalMulticastFilteringResponse:
     package_id: PackageId
     channel_id: ChannelId
     instance_id: InstanceId
@@ -610,6 +700,11 @@ Payload = Union[
     SetVlanFilterCommand,
     EnableVlanCommand,
     DisableVlanCommand,
+    SetMacAddressCommand,
+    EnableBroadcastFilteringCommand,
+    DisableBroadcastFilteringCommand,
+    EnableGlobalMulticastFilteringCommand,
+    DisableGlobalMulticastFilteringCommand,
     GetControllerPacketStatisticsCommand,
     GetNcsiStatisticsCommand,
     GetVersionIdCommand,
@@ -627,6 +722,11 @@ Payload = Union[
     SetVlanFilterResponse,
     EnableVlanResponse,
     DisableVlanResponse,
+    SetMacAddressResponse,
+    EnableBroadcastFilteringResponse,
+    DisableBroadcastFilteringResponse,
+    EnableGlobalMulticastFilteringResponse,
+    DisableGlobalMulticastFilteringResponse,
     EnableChannelNetworkTxResponse,
     DisableChannelNetworkTxResponse,
     AenEnableResponse,

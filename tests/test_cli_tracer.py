@@ -178,6 +178,92 @@ class CliTracerTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(result.stdout.strip(), expected_hex)
 
+    def test_cli_encodes_mac_and_filter_commands_as_normalized_hex(self):
+        examples = [
+            (
+                (
+                    "set-mac-address",
+                    "--mac-address",
+                    "0a:0b:0c:0d:0e:0f",
+                    "--mac-address-index",
+                    "5",
+                    "--address-type-and-operation",
+                    "1",
+                ),
+                "0001002a0e22000800000000000000000a0b0c0d0e0f0501ffffc883",
+            ),
+            (
+                ("enable-broadcast-filtering", "--mode", "0x11223344"),
+                "0001002a10220004000000000000000011223344ffffab49",
+            ),
+            (
+                ("disable-broadcast-filtering",),
+                "0001002a112200000000000000000000ffffeeb3",
+            ),
+            (
+                ("enable-global-multicast-filtering", "--mode", "0x55667788"),
+                "0001002a12220004000000000000000055667788ffff20c1",
+            ),
+            (
+                ("disable-global-multicast-filtering",),
+                "0001002a132200000000000000000000ffffecb3",
+            ),
+        ]
+        for command_args, expected_hex in examples:
+            with self.subTest(command=command_args[0]):
+                result = self.run_cli(
+                    "encode",
+                    *command_args,
+                    "--package-id",
+                    "1",
+                    "--channel-id",
+                    "2",
+                    "--instance-id",
+                    "42",
+                )
+
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stdout.strip(), expected_hex)
+
+    def test_cli_encodes_mac_and_filter_responses_as_normalized_hex(self):
+        examples = [
+            (
+                ("set-mac-address-response", "--response-code", "1", "--reason-code", "2"),
+                "0001002a8e220004000000000000000000010002ffff71ac",
+            ),
+            (
+                ("enable-broadcast-filtering-response", "--response-code", "1", "--reason-code", "2"),
+                "0001002a90220004000000000000000000010002ffff6fac",
+            ),
+            (
+                ("disable-broadcast-filtering-response", "--response-code", "1", "--reason-code", "2"),
+                "0001002a91220004000000000000000000010002ffff6eac",
+            ),
+            (
+                ("enable-global-multicast-filtering-response", "--response-code", "1", "--reason-code", "2"),
+                "0001002a92220004000000000000000000010002ffff6dac",
+            ),
+            (
+                ("disable-global-multicast-filtering-response", "--response-code", "1", "--reason-code", "2"),
+                "0001002a93220004000000000000000000010002ffff6cac",
+            ),
+        ]
+        for command_args, expected_hex in examples:
+            with self.subTest(command=command_args[0]):
+                result = self.run_cli(
+                    "encode",
+                    *command_args,
+                    "--package-id",
+                    "1",
+                    "--channel-id",
+                    "2",
+                    "--instance-id",
+                    "42",
+                )
+
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stdout.strip(), expected_hex)
+
     def test_cli_encodes_statistics_commands_as_normalized_hex(self):
         examples = [
             (
@@ -536,6 +622,50 @@ class CliTracerTests(unittest.TestCase):
         self.assertEqual(decoded["vlan_id"], 0x1234)
         self.assertEqual(decoded["filter_index"], 5)
         self.assertEqual(decoded["enable"], 1)
+        self.assertTrue(decoded["wire_checksum"]["valid"])
+
+    def test_cli_decodes_set_mac_address_command_as_json(self):
+        result = self.run_cli(
+            "decode",
+            "--hex",
+            "0001002a0e22000800000000000000000a0b0c0d0e0f0501ffffc883",
+            "--json",
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        decoded = json.loads(result.stdout)
+        self.assertEqual(decoded["kind"], "control_command")
+        self.assertEqual(decoded["name"], "Set MAC Address")
+        self.assertEqual(decoded["mac_address_hex"], "0a0b0c0d0e0f")
+        self.assertEqual(decoded["mac_address_index"], 5)
+        self.assertEqual(decoded["address_type_and_operation"], 1)
+        self.assertTrue(decoded["wire_checksum"]["valid"])
+
+    def test_cli_decodes_enable_broadcast_filtering_as_human_readable_output(self):
+        result = self.run_cli(
+            "decode",
+            "--hex",
+            "0001002a10220004000000000000000011223344ffffab49",
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Control Command: Enable Broadcast Filtering", result.stdout)
+        self.assertIn("Broadcast Filtering Mode: 0x11223344", result.stdout)
+        self.assertIn("Wire Checksum: 0xffffab49 (valid)", result.stdout)
+
+    def test_cli_decodes_filter_response_as_json(self):
+        result = self.run_cli(
+            "decode",
+            "--hex",
+            "0001002a92220004000000000000000000010002ffff6dac",
+            "--json",
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        decoded = json.loads(result.stdout)
+        self.assertEqual(decoded["kind"], "control_response")
+        self.assertEqual(decoded["name"], "Enable Global Multicast Filtering")
+        self.assertEqual(decoded["response_result"], {"code": 1, "reason": 2})
         self.assertTrue(decoded["wire_checksum"]["valid"])
 
     def test_cli_decodes_enable_vlan_response_as_human_readable_output(self):

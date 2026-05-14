@@ -16,15 +16,23 @@ from .models import (
     DeselectPackageCommand,
     DeselectPackageResponse,
     DisableChannelCommand,
+    DisableBroadcastFilteringCommand,
+    DisableBroadcastFilteringResponse,
     DisableChannelNetworkTxCommand,
     DisableChannelNetworkTxResponse,
+    DisableGlobalMulticastFilteringCommand,
+    DisableGlobalMulticastFilteringResponse,
     DisableChannelResponse,
     DisableVlanCommand,
     DisableVlanResponse,
+    EnableBroadcastFilteringCommand,
+    EnableBroadcastFilteringResponse,
     EnableChannelCommand,
     EnableChannelNetworkTxCommand,
     EnableChannelNetworkTxResponse,
     EnableChannelResponse,
+    EnableGlobalMulticastFilteringCommand,
+    EnableGlobalMulticastFilteringResponse,
     EnableVlanCommand,
     EnableVlanResponse,
     GetCapabilitiesCommand,
@@ -56,6 +64,8 @@ from .models import (
     SelectPackageResponse,
     SetLinkCommand,
     SetLinkResponse,
+    SetMacAddressCommand,
+    SetMacAddressResponse,
     SetVlanFilterCommand,
     SetVlanFilterResponse,
 )
@@ -144,6 +154,49 @@ def _build_parser():
     _add_identifiers(disable_vlan_response)
     disable_vlan_response.add_argument("--response-code", type=_parse_int, required=True)
     disable_vlan_response.add_argument("--reason-code", type=_parse_int, required=True)
+
+    set_mac_address = encode_commands.add_parser("set-mac-address")
+    _add_identifiers(set_mac_address)
+    set_mac_address.add_argument("--mac-address", required=True)
+    set_mac_address.add_argument("--mac-address-index", type=_parse_int, required=True)
+    set_mac_address.add_argument("--address-type-and-operation", type=_parse_int, required=True)
+
+    enable_broadcast_filtering = encode_commands.add_parser("enable-broadcast-filtering")
+    _add_identifiers(enable_broadcast_filtering)
+    enable_broadcast_filtering.add_argument("--mode", type=_parse_int, required=True)
+
+    _add_identifiers(encode_commands.add_parser("disable-broadcast-filtering"))
+
+    enable_global_multicast_filtering = encode_commands.add_parser("enable-global-multicast-filtering")
+    _add_identifiers(enable_global_multicast_filtering)
+    enable_global_multicast_filtering.add_argument("--mode", type=_parse_int, required=True)
+
+    _add_identifiers(encode_commands.add_parser("disable-global-multicast-filtering"))
+
+    set_mac_address_response = encode_commands.add_parser("set-mac-address-response")
+    _add_identifiers(set_mac_address_response)
+    set_mac_address_response.add_argument("--response-code", type=_parse_int, required=True)
+    set_mac_address_response.add_argument("--reason-code", type=_parse_int, required=True)
+
+    enable_broadcast_filtering_response = encode_commands.add_parser("enable-broadcast-filtering-response")
+    _add_identifiers(enable_broadcast_filtering_response)
+    enable_broadcast_filtering_response.add_argument("--response-code", type=_parse_int, required=True)
+    enable_broadcast_filtering_response.add_argument("--reason-code", type=_parse_int, required=True)
+
+    disable_broadcast_filtering_response = encode_commands.add_parser("disable-broadcast-filtering-response")
+    _add_identifiers(disable_broadcast_filtering_response)
+    disable_broadcast_filtering_response.add_argument("--response-code", type=_parse_int, required=True)
+    disable_broadcast_filtering_response.add_argument("--reason-code", type=_parse_int, required=True)
+
+    enable_global_multicast_filtering_response = encode_commands.add_parser("enable-global-multicast-filtering-response")
+    _add_identifiers(enable_global_multicast_filtering_response)
+    enable_global_multicast_filtering_response.add_argument("--response-code", type=_parse_int, required=True)
+    enable_global_multicast_filtering_response.add_argument("--reason-code", type=_parse_int, required=True)
+
+    disable_global_multicast_filtering_response = encode_commands.add_parser("disable-global-multicast-filtering-response")
+    _add_identifiers(disable_global_multicast_filtering_response)
+    disable_global_multicast_filtering_response.add_argument("--response-code", type=_parse_int, required=True)
+    disable_global_multicast_filtering_response.add_argument("--reason-code", type=_parse_int, required=True)
 
     get_version_id = encode_commands.add_parser("get-version-id")
     _add_identifiers(get_version_id)
@@ -351,6 +404,76 @@ def _run_encode(args):
             instance_id=InstanceId(args.instance_id),
             response_result=ResponseResult(args.response_code, args.reason_code),
         )
+    elif args.command == "set-mac-address":
+        payload = SetMacAddressCommand(
+            package_id=PackageId(args.package_id),
+            channel_id=ChannelId(args.channel_id),
+            instance_id=InstanceId(args.instance_id),
+            mac_address=_parse_mac_address(args.mac_address),
+            mac_address_index=args.mac_address_index,
+            address_type_and_operation=args.address_type_and_operation,
+        )
+    elif args.command == "enable-broadcast-filtering":
+        payload = EnableBroadcastFilteringCommand(
+            package_id=PackageId(args.package_id),
+            channel_id=ChannelId(args.channel_id),
+            instance_id=InstanceId(args.instance_id),
+            mode=args.mode,
+        )
+    elif args.command == "disable-broadcast-filtering":
+        payload = DisableBroadcastFilteringCommand(
+            package_id=PackageId(args.package_id),
+            channel_id=ChannelId(args.channel_id),
+            instance_id=InstanceId(args.instance_id),
+        )
+    elif args.command == "enable-global-multicast-filtering":
+        payload = EnableGlobalMulticastFilteringCommand(
+            package_id=PackageId(args.package_id),
+            channel_id=ChannelId(args.channel_id),
+            instance_id=InstanceId(args.instance_id),
+            mode=args.mode,
+        )
+    elif args.command == "disable-global-multicast-filtering":
+        payload = DisableGlobalMulticastFilteringCommand(
+            package_id=PackageId(args.package_id),
+            channel_id=ChannelId(args.channel_id),
+            instance_id=InstanceId(args.instance_id),
+        )
+    elif args.command == "set-mac-address-response":
+        payload = SetMacAddressResponse(
+            package_id=PackageId(args.package_id),
+            channel_id=ChannelId(args.channel_id),
+            instance_id=InstanceId(args.instance_id),
+            response_result=ResponseResult(args.response_code, args.reason_code),
+        )
+    elif args.command == "enable-broadcast-filtering-response":
+        payload = EnableBroadcastFilteringResponse(
+            package_id=PackageId(args.package_id),
+            channel_id=ChannelId(args.channel_id),
+            instance_id=InstanceId(args.instance_id),
+            response_result=ResponseResult(args.response_code, args.reason_code),
+        )
+    elif args.command == "disable-broadcast-filtering-response":
+        payload = DisableBroadcastFilteringResponse(
+            package_id=PackageId(args.package_id),
+            channel_id=ChannelId(args.channel_id),
+            instance_id=InstanceId(args.instance_id),
+            response_result=ResponseResult(args.response_code, args.reason_code),
+        )
+    elif args.command == "enable-global-multicast-filtering-response":
+        payload = EnableGlobalMulticastFilteringResponse(
+            package_id=PackageId(args.package_id),
+            channel_id=ChannelId(args.channel_id),
+            instance_id=InstanceId(args.instance_id),
+            response_result=ResponseResult(args.response_code, args.reason_code),
+        )
+    elif args.command == "disable-global-multicast-filtering-response":
+        payload = DisableGlobalMulticastFilteringResponse(
+            package_id=PackageId(args.package_id),
+            channel_id=ChannelId(args.channel_id),
+            instance_id=InstanceId(args.instance_id),
+            response_result=ResponseResult(args.response_code, args.reason_code),
+        )
     elif args.command == "get-version-id":
         payload = GetVersionIdCommand(
             package_id=PackageId(args.package_id),
@@ -521,6 +644,13 @@ def _parse_hex(value):
     return bytes.fromhex(compact)
 
 
+def _parse_mac_address(value):
+    mac_address = _parse_hex(value)
+    if len(mac_address) != 6:
+        raise ValueError("MAC address must contain exactly 6 bytes")
+    return mac_address
+
+
 def _parse_int(value):
     return int(value, 0)
 
@@ -576,6 +706,24 @@ def _decoded_to_json_dict(decoded):
         result.update({"kind": "control_command", "name": "Enable VLAN", "mode": payload.mode})
     elif isinstance(payload, DisableVlanCommand):
         result.update({"kind": "control_command", "name": "Disable VLAN"})
+    elif isinstance(payload, SetMacAddressCommand):
+        result.update(
+            {
+                "kind": "control_command",
+                "name": "Set MAC Address",
+                "mac_address_hex": payload.mac_address.hex(),
+                "mac_address_index": payload.mac_address_index,
+                "address_type_and_operation": payload.address_type_and_operation,
+            }
+        )
+    elif isinstance(payload, EnableBroadcastFilteringCommand):
+        result.update({"kind": "control_command", "name": "Enable Broadcast Filtering", "mode": payload.mode})
+    elif isinstance(payload, DisableBroadcastFilteringCommand):
+        result.update({"kind": "control_command", "name": "Disable Broadcast Filtering"})
+    elif isinstance(payload, EnableGlobalMulticastFilteringCommand):
+        result.update({"kind": "control_command", "name": "Enable Global Multicast Filtering", "mode": payload.mode})
+    elif isinstance(payload, DisableGlobalMulticastFilteringCommand):
+        result.update({"kind": "control_command", "name": "Disable Global Multicast Filtering"})
     elif isinstance(payload, EnableChannelNetworkTxCommand):
         result.update({"kind": "control_command", "name": "Enable Channel Network TX"})
     elif isinstance(payload, DisableChannelNetworkTxCommand):
@@ -684,6 +832,17 @@ def _decoded_to_json_dict(decoded):
             {
                 "kind": "control_response",
                 "name": _VLAN_NAMES[type(payload)],
+                "response_result": {
+                    "code": payload.response_result.code,
+                    "reason": payload.response_result.reason,
+                },
+            }
+        )
+    elif isinstance(payload, _MAC_FILTER_RESPONSE_MODELS):
+        result.update(
+            {
+                "kind": "control_response",
+                "name": _MAC_FILTER_NAMES[type(payload)],
                 "response_result": {
                     "code": payload.response_result.code,
                     "reason": payload.response_result.reason,
@@ -808,6 +967,16 @@ def _decoded_to_human_text(decoded):
         lines.append("Control Command: Enable VLAN")
     elif isinstance(payload, DisableVlanCommand):
         lines.append("Control Command: Disable VLAN")
+    elif isinstance(payload, SetMacAddressCommand):
+        lines.append("Control Command: Set MAC Address")
+    elif isinstance(payload, EnableBroadcastFilteringCommand):
+        lines.append("Control Command: Enable Broadcast Filtering")
+    elif isinstance(payload, DisableBroadcastFilteringCommand):
+        lines.append("Control Command: Disable Broadcast Filtering")
+    elif isinstance(payload, EnableGlobalMulticastFilteringCommand):
+        lines.append("Control Command: Enable Global Multicast Filtering")
+    elif isinstance(payload, DisableGlobalMulticastFilteringCommand):
+        lines.append("Control Command: Disable Global Multicast Filtering")
     elif isinstance(payload, EnableChannelNetworkTxCommand):
         lines.append("Control Command: Enable Channel Network TX")
     elif isinstance(payload, DisableChannelNetworkTxCommand):
@@ -826,6 +995,8 @@ def _decoded_to_human_text(decoded):
         lines.append("Control Response: Get Link Status")
     elif isinstance(payload, _VLAN_RESPONSE_MODELS):
         lines.append("Control Response: %s" % _VLAN_NAMES[type(payload)])
+    elif isinstance(payload, _MAC_FILTER_RESPONSE_MODELS):
+        lines.append("Control Response: %s" % _MAC_FILTER_NAMES[type(payload)])
     elif isinstance(payload, GetControllerPacketStatisticsResponse):
         lines.append("Control Response: Get Controller Packet Statistics")
     elif isinstance(payload, GetNcsiStatisticsResponse):
@@ -888,6 +1059,18 @@ def _decoded_to_human_text(decoded):
         )
     elif isinstance(payload, EnableVlanCommand):
         lines.append("VLAN Mode: %d" % payload.mode)
+    elif isinstance(payload, SetMacAddressCommand):
+        lines.extend(
+            [
+                "MAC Address: %s" % payload.mac_address.hex(),
+                "MAC Address Index: %d" % payload.mac_address_index,
+                "Address Type And Operation: 0x%02x" % payload.address_type_and_operation,
+            ]
+        )
+    elif isinstance(payload, EnableBroadcastFilteringCommand):
+        lines.append("Broadcast Filtering Mode: 0x%08x" % payload.mode)
+    elif isinstance(payload, EnableGlobalMulticastFilteringCommand):
+        lines.append("Global Multicast Filtering Mode: 0x%08x" % payload.mode)
     elif isinstance(payload, AenEnableCommand):
         lines.extend(
             [
@@ -941,6 +1124,13 @@ def _decoded_to_human_text(decoded):
             ]
         )
     elif isinstance(payload, _VLAN_RESPONSE_MODELS):
+        lines.extend(
+            [
+                "Response Code: %d" % payload.response_result.code,
+                "Reason Code: %d" % payload.response_result.reason,
+            ]
+        )
+    elif isinstance(payload, _MAC_FILTER_RESPONSE_MODELS):
         lines.extend(
             [
                 "Response Code: %d" % payload.response_result.code,
@@ -1118,6 +1308,22 @@ _VLAN_RESPONSE_MODELS = (
     SetVlanFilterResponse,
     EnableVlanResponse,
     DisableVlanResponse,
+)
+
+_MAC_FILTER_NAMES = {
+    SetMacAddressResponse: "Set MAC Address",
+    EnableBroadcastFilteringResponse: "Enable Broadcast Filtering",
+    DisableBroadcastFilteringResponse: "Disable Broadcast Filtering",
+    EnableGlobalMulticastFilteringResponse: "Enable Global Multicast Filtering",
+    DisableGlobalMulticastFilteringResponse: "Disable Global Multicast Filtering",
+}
+
+_MAC_FILTER_RESPONSE_MODELS = (
+    SetMacAddressResponse,
+    EnableBroadcastFilteringResponse,
+    DisableBroadcastFilteringResponse,
+    EnableGlobalMulticastFilteringResponse,
+    DisableGlobalMulticastFilteringResponse,
 )
 
 _CONTROLLER_STATISTICS_FIELDS = (
