@@ -5,7 +5,7 @@ import sys
 import pytest
 
 from ncsi_codec import ChannelId, InstanceId, PackageId, ValidationError, decode_payload, encode_payload
-from ncsi_codec._payload_descriptors import descriptor_for_model
+from ncsi_codec._payload_descriptors import descriptor_for_model, descriptors
 from ncsi_codec.models import (
     ClearInitialStateCommand,
     ConfigurationRequiredAen,
@@ -13,12 +13,15 @@ from ncsi_codec.models import (
     EnableBroadcastFilteringCommand,
     EnableVlanCommand,
     GetMcMacAddressResponse,
+    GetLinkStatusResponse,
     GetNcsiStatisticsResponse,
     GetPackageStatusResponse,
     HostDriverStatusFlags,
     HostNetworkControllerDriverStatusChangeAen,
+    LinkStatusFlags,
     ResponseResult,
     SetLinkCommand,
+    SetMacAddressCommand,
 )
 
 
@@ -141,6 +144,51 @@ ORDINARY_MODELED_PAYLOAD_CASES = (
         ),
     },
     {
+        "model": SetMacAddressCommand,
+        "payload": SetMacAddressCommand(
+            package_id=PackageId(1),
+            channel_id=ChannelId(2),
+            instance_id=InstanceId(42),
+            mac_address=b"\x0a\x0b\x0c\x0d\x0e\x0f",
+            mac_address_index=5,
+            address_type_and_operation=1,
+        ),
+        "name": "Set MAC Address",
+        "body_shape_name": "byte-string command",
+        "kind": "control_command",
+        "cli_name": "set-mac-address",
+        "body_shape": (
+            ("mac_address", 6, False, False),
+            ("mac_address_index", 1, False, False),
+            ("address_type_and_operation", 1, False, False),
+        ),
+        "encode_parameters": ("--mac-address", "--mac-address-index", "--address-type-and-operation"),
+        "payload_fields": (
+            ("mac_address", 6, "bytes_hex"),
+            ("mac_address_index", 1, "decimal"),
+            ("address_type_and_operation", 1, "hex"),
+        ),
+        "body_hex": "0a0b0c0d0e0f0501",
+        "cli_body_args": (
+            "--mac-address", "0a:0b:0c:0d:0e:0f",
+            "--mac-address-index", "5",
+            "--address-type-and-operation", "1",
+        ),
+        "json_fields": {
+            "kind": "control_command",
+            "name": "Set MAC Address",
+            "mac_address_hex": "0a0b0c0d0e0f",
+            "mac_address_index": 5,
+            "address_type_and_operation": 1,
+        },
+        "human_lines": (
+            "Control Command: Set MAC Address",
+            "MAC Address: 0a0b0c0d0e0f",
+            "MAC Address Index: 5",
+            "Address Type And Operation: 0x01",
+        ),
+    },
+    {
         "model": DisableChannelResponse,
         "payload": DisableChannelResponse(
             package_id=PackageId(1),
@@ -203,6 +251,59 @@ ORDINARY_MODELED_PAYLOAD_CASES = (
             "Response Code: 0",
             "Reason Code: 0",
             "Hardware Arbitration Status: 0x11223344",
+        ),
+    },
+    {
+        "model": GetLinkStatusResponse,
+        "payload": GetLinkStatusResponse(
+            package_id=PackageId(1),
+            channel_id=ChannelId(2),
+            instance_id=InstanceId(42),
+            link_status=LinkStatusFlags(0x80000001),
+            other_indications=0x40000000,
+            oem_link_status=0x12345678,
+        ),
+        "name": "Get Link Status",
+        "body_shape_name": "bitfield response",
+        "kind": "control_response",
+        "cli_name": "get-link-status-response",
+        "body_shape": (
+            ("response_code", 2, False, False),
+            ("reason_code", 2, False, False),
+            ("link_status", 4, False, False),
+            ("other_indications", 4, False, False),
+            ("oem_link_status", 4, False, False),
+        ),
+        "encode_parameters": ("--link-status", "--other-indications", "--oem-link-status"),
+        "payload_fields": (
+            ("link_status", 4, "bitfield"),
+            ("other_indications", 4, "hex"),
+            ("oem_link_status", 4, "hex"),
+        ),
+        "body_hex": "00000000800000014000000012345678",
+        "cli_body_args": (
+            "--link-status", "0x80000001",
+            "--other-indications", "0x40000000",
+            "--oem-link-status", "0x12345678",
+        ),
+        "json_fields": {
+            "kind": "control_response",
+            "name": "Get Link Status",
+            "response_result": {"code": 0, "reason": 0},
+            "link_status": {
+                "raw": 0x80000001,
+                "known_flags": ["link_up"],
+                "unknown_mask": 0x80000000,
+            },
+            "other_indications": 0x40000000,
+            "oem_link_status": 0x12345678,
+        },
+        "human_lines": (
+            "Control Response: Get Link Status",
+            "Known Link Status Flags: link_up",
+            "Unknown Link Status Mask: 0x80000000",
+            "Other Indications: 0x40000000",
+            "OEM Link Status: 0x12345678",
         ),
     },
     {
@@ -445,6 +546,16 @@ BODY_VALIDATION_CONTRACT_CASES = (
 
 
 class DescriptorContractTests:
+    def test_descriptor_contract_matrix_covers_migrated_ordinary_payloads(self):
+        covered_models = {case["model"] for case in ORDINARY_MODELED_PAYLOAD_CASES}
+        migrated_models = {
+            descriptor.model
+            for descriptor in descriptors()
+            if descriptor.payload_fields
+        }
+
+        assert migrated_models <= covered_models
+
     @pytest.mark.parametrize("case", ORDINARY_MODELED_PAYLOAD_CASES, ids=_contract_id)
     def test_ordinary_modeled_payload_contract_names_payload_and_body_shape(self, case):
         descriptor = descriptor_for_model(case["model"])

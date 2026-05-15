@@ -109,11 +109,35 @@ class CompleteStandardOpcodeCoverageTests:
         for payload in examples:
             assert descriptor_for_model_or_none(type(payload)) is not None
 
+    def test_strongly_modeled_payloads_cross_descriptor_body_seam(self):
+        examples = (
+            *tuple(payload for _opcode, payload in _standard_command_examples()),
+            *tuple(payload for _opcode, payload in _standard_response_examples()),
+            *tuple(payload for payload, _name in _modeled_aen_examples()),
+        )
+
+        for payload in examples:
+            descriptor = descriptor_for_model(type(payload))
+            encoded = encode_payload(payload)
+            body_length = int.from_bytes(encoded[6:8], "big")
+            body = encoded[16:16 + body_length]
+
+            assert body == descriptor.encode_body(payload)
+            assert descriptor.decode_body(
+                payload.package_id,
+                payload.channel_id,
+                payload.instance_id,
+                body,
+            ) == payload
+
     def test_migrated_ordinary_payloads_use_payload_fields(self):
         expected = (
+            SetLinkCommand,
             EnableVlanCommand,
-            ConfigurationRequiredAen,
+            SetMacAddressCommand,
             GetLinkStatusResponse,
+            ConfigurationRequiredAen,
+            HostNetworkControllerDriverStatusChangeAen,
             GetMcMacAddressResponse,
             GetPackageStatusResponse,
         )

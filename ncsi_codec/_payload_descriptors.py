@@ -163,6 +163,13 @@ class PayloadDescriptor:
         return self._human_body_lines(self, payload)
 
 
+@dataclass(frozen=True)
+class NonOrdinaryPayloadBoundary:
+    category: str
+    model: type
+    reason: str
+
+
 def descriptor_for_model(model):
     return _DESCRIPTORS_BY_MODEL[model]
 
@@ -185,6 +192,10 @@ def descriptor_for_aen_type_or_none(aen_type):
 
 def descriptors():
     return tuple(_DESCRIPTORS)
+
+
+def non_ordinary_payload_boundaries():
+    return _NON_ORDINARY_PAYLOAD_BOUNDARIES
 
 
 def _encode_empty_body(_descriptor, _payload):
@@ -2463,3 +2474,46 @@ _AEN_DESCRIPTORS_BY_AEN_TYPE = {
     for descriptor in _DESCRIPTORS
     if descriptor.kind == "asynchronous_event_notification"
 }
+
+_NON_ORDINARY_PAYLOAD_BOUNDARIES = (
+    NonOrdinaryPayloadBoundary(
+        "OEM Extension",
+        OemControlCommand,
+        "OEM Extension bodies require an OEM Envelope and preserved Raw Body",
+    ),
+    NonOrdinaryPayloadBoundary(
+        "OEM Extension",
+        OemControlResponse,
+        "OEM Extension bodies require an OEM Envelope and preserved Raw Body",
+    ),
+    NonOrdinaryPayloadBoundary(
+        "Opaque Standard Body",
+        PldmRequestOverNcsiOverRbtCommand,
+        "Opaque Standard Body bytes are preserved without nested protocol parsing",
+    ),
+    NonOrdinaryPayloadBoundary(
+        "Opaque Standard Body",
+        PldmRequestOverNcsiOverRbtResponse,
+        "Opaque Standard Body bytes are preserved without nested protocol parsing",
+    ),
+    NonOrdinaryPayloadBoundary(
+        "Opaque Standard Body",
+        QueryPendingNcPldmRequestResponse,
+        "Opaque Standard Body bytes are preserved without nested protocol parsing",
+    ),
+    NonOrdinaryPayloadBoundary(
+        "Opaque Standard Body",
+        SendNcPldmReplyCommand,
+        "Opaque Standard Body bytes are preserved without nested protocol parsing",
+    ),
+    NonOrdinaryPayloadBoundary(
+        "multi-list response body",
+        GetParametersResponse,
+        "multi-list response bodies require cross-list count validation",
+    ),
+    NonOrdinaryPayloadBoundary(
+        "bit-level reserved rule",
+        SendNcPldmReplyResponse,
+        "bit-level reserved flag rules cannot be expressed as byte-width fields",
+    ),
+)

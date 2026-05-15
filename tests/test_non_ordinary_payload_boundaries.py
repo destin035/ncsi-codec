@@ -1,13 +1,17 @@
 import pytest
 
 from ncsi_codec import ChannelId, InstanceId, PackageId, ValidationError, decode_payload, encode_payload
-from ncsi_codec._payload_descriptors import descriptor_for_model
+from ncsi_codec._payload_descriptors import descriptors, descriptor_for_model, non_ordinary_payload_boundaries
 from ncsi_codec.models import (
     GetParametersResponse,
     IanaEnterpriseNumber,
     OemControlCommand,
+    OemControlResponse,
     PldmRequestOverNcsiOverRbtCommand,
+    PldmRequestOverNcsiOverRbtResponse,
+    QueryPendingNcPldmRequestResponse,
     ResponseResult,
+    SendNcPldmReplyCommand,
     SendNcPldmReplyResponse,
 )
 
@@ -41,6 +45,65 @@ def _boundary_id(case):
 
 
 class NonOrdinaryPayloadBoundaryTests:
+    def test_remaining_custom_descriptor_implementations_are_listed_by_boundary(self):
+        listed = {
+            (boundary.category, boundary.model, boundary.reason)
+            for boundary in non_ordinary_payload_boundaries()
+        }
+
+        assert listed == {
+            (
+                "OEM Extension",
+                OemControlCommand,
+                "OEM Extension bodies require an OEM Envelope and preserved Raw Body",
+            ),
+            (
+                "OEM Extension",
+                OemControlResponse,
+                "OEM Extension bodies require an OEM Envelope and preserved Raw Body",
+            ),
+            (
+                "Opaque Standard Body",
+                PldmRequestOverNcsiOverRbtCommand,
+                "Opaque Standard Body bytes are preserved without nested protocol parsing",
+            ),
+            (
+                "Opaque Standard Body",
+                PldmRequestOverNcsiOverRbtResponse,
+                "Opaque Standard Body bytes are preserved without nested protocol parsing",
+            ),
+            (
+                "Opaque Standard Body",
+                QueryPendingNcPldmRequestResponse,
+                "Opaque Standard Body bytes are preserved without nested protocol parsing",
+            ),
+            (
+                "Opaque Standard Body",
+                SendNcPldmReplyCommand,
+                "Opaque Standard Body bytes are preserved without nested protocol parsing",
+            ),
+            (
+                "multi-list response body",
+                GetParametersResponse,
+                "multi-list response bodies require cross-list count validation",
+            ),
+            (
+                "bit-level reserved rule",
+                SendNcPldmReplyResponse,
+                "bit-level reserved flag rules cannot be expressed as byte-width fields",
+            ),
+        }
+
+    def test_listed_custom_descriptor_implementations_stay_outside_payload_field_path(self):
+        listed_models = {boundary.model for boundary in non_ordinary_payload_boundaries()}
+        observed_custom_models = {
+            descriptor.model
+            for descriptor in descriptors()
+            if descriptor.model in listed_models and not descriptor.payload_fields
+        }
+
+        assert observed_custom_models == listed_models
+
     def test_oem_extension_keeps_envelope_and_raw_body_custom(self):
         case = NON_ORDINARY_PAYLOAD_BOUNDARIES[0]
         descriptor = descriptor_for_model(case["model"])
