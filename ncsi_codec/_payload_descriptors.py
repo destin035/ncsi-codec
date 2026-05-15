@@ -3,6 +3,26 @@ from struct import pack, unpack
 from typing import Callable, Optional, Tuple
 
 from .errors import EncodeError, ValidationError
+from ._payload_fields import (
+    BodyField,
+    EncodeParameter,
+    PayloadField,
+    bitfield_to_json as _bitfield_to_json,
+    body_fields_for_payload_fields,
+    command_payload_fields_to_json as _command_payload_fields_to_json,
+    command_to_json as _command_to_json,
+    decode_payload_field_command_body as _decode_payload_field_command_body,
+    decode_payload_field_response_body as _decode_payload_field_response_body,
+    encode_parameters_for_payload_fields,
+    encode_payload_field_command_body as _encode_payload_field_command_body,
+    encode_payload_field_response_body as _encode_payload_field_response_body,
+    format_flags as _format_flags,
+    format_hex_list as _format_hex_list,
+    payload_field_body_lines as _payload_field_body_lines,
+    payload_field_response_human_body_lines as _payload_field_response_human_body_lines,
+    payload_field_response_to_json as _payload_field_response_to_json,
+    simple_response_to_json as _simple_response_to_json,
+)
 from .models import (
     AenEnableCommand,
     AenEnableResponse,
@@ -81,52 +101,6 @@ from .models import (
     SetVlanFilterCommand,
     SetVlanFilterResponse,
 )
-
-
-@dataclass(frozen=True)
-class BodyField:
-    name: str
-    width: int
-    reserved: bool = False
-    label: Optional[str] = None
-    repeated: bool = False
-
-
-@dataclass(frozen=True)
-class EncodeParameter:
-    option: str
-    dest: str
-    value_type: str = "int"
-    wrapper: Callable = None
-    repeated: bool = False
-
-
-@dataclass(frozen=True)
-class PayloadField:
-    name: str
-    width: int
-    presentation: str = "decimal"
-    label: Optional[str] = None
-    value_type: str = "int"
-    wrapper: Callable = None
-    reserved_before: int = 0
-    constant: Optional[int] = None
-    repeated: bool = False
-    count_name: Optional[str] = None
-    reserved_after_count: int = 0
-    option_name: Optional[str] = None
-
-    @property
-    def option(self):
-        if self.option_name is not None:
-            return self.option_name
-        return "--" + self.name.replace("_", "-")
-
-    @property
-    def human_label(self):
-        if self.label is not None:
-            return self.label
-        return self.name.replace("_", " ").title()
 
 
 @dataclass(frozen=True)
@@ -423,26 +397,6 @@ def _decode_get_version_id_response_body(
     )
 
 
-def _encode_set_link_command_body(_descriptor, payload):
-    return pack("!II", payload.link_mode, payload.oem_link_mode)
-
-
-def _decode_set_link_command_body(
-    descriptor,
-    package_id,
-    channel_id,
-    instance_id,
-    body,
-    *,
-    strict=True,
-    diagnostics=None,
-):
-    if len(body) != descriptor.body_length:
-        raise ValidationError("Set Link Control Command payload must be 8 bytes")
-    link_mode, oem_link_mode = unpack("!II", body)
-    return descriptor.model(package_id, channel_id, instance_id, link_mode, oem_link_mode)
-
-
 def _encode_get_capabilities_response_body(_descriptor, payload):
     return pack(
         "!HHIIIIIBBBB2xBB",
@@ -513,158 +467,6 @@ def _decode_get_capabilities_response_body(
     )
 
 
-def _encode_payload_field_response_body(descriptor, payload):
-    response_result = getattr(payload, "response_result", ResponseResult(0, 0))
-    body = pack("!HH", response_result.code, response_result.reason)
-    return body + _encode_payload_fields(descriptor, payload)
-
-
-def _encode_payload_field_command_body(descriptor, payload):
-    return _encode_payload_fields(descriptor, payload)
-
-
-def _encode_payload_fields(descriptor, payload):
-    body = b""
-    for field in descriptor.payload_fields:
-        body += b"\x00" * field.reserved_before
-        value = field.constant if field.constant is not None else getattr(payload, field.name)
-        if field.repeated:
-            body += _encode_payload_field_count(field, value)
-            for item in value:
-                body += _encode_payload_field_value(field, item)
-        else:
-            body += _encode_payload_field_value(field, value)
-    return body
-
-
-def _decode_payload_field_command_body(
-    descriptor,
-    package_id,
-    channel_id,
-    instance_id,
-    body,
-    *,
-    strict=True,
-    diagnostics=None,
-):
-    if len(body) < descriptor.body_length:
-        raise ValidationError("%s Control Command payload must be %d bytes" % (descriptor.name, descriptor.body_length))
-    if len(body) != descriptor.body_length:
-        if strict:
-            raise ValidationError("%s Control Command payload must be %d bytes" % (descriptor.name, descriptor.body_length))
-        if diagnostics is not None:
-            diagnostics.append("invalid known body length")
-    kwargs, _offset = _decode_payload_fields(descriptor, body, 0, strict=strict, diagnostics=diagnostics)
-    return descriptor.model(package_id, channel_id, instance_id, **kwargs)
-
-
-def _encode_payload_field_count(field, values):
-    count = len(values)
-    _validate_uint(field.count_name or field.name + "_count", count, 1)
-    return count.to_bytes(1, "big") + b"\x00" * field.reserved_after_count
-
-
-def _encode_payload_field_value(field, value):
-    if field.value_type == "mac":
-        if len(value) != field.width:
-            raise EncodeError("%s entries must be exactly %d bytes" % (field.name, field.width))
-        return value
-    if field.wrapper is not None:
-        value = value.raw
-    _validate_uint(field.name, value, field.width)
-    return value.to_bytes(field.width, "big")
-
-
-def _decode_payload_field_response_body(
-    descriptor,
-    package_id,
-    channel_id,
-    instance_id,
-    body,
-    *,
-    strict=True,
-    diagnostics=None,
-):
-    if len(body) < descriptor.body_length:
-        raise ValidationError("%s Control Response payload must be %d bytes" % (descriptor.name, descriptor.body_length))
-    has_repeated_fields = any(field.repeated for field in descriptor.payload_fields)
-    if len(body) != descriptor.body_length and not has_repeated_fields:
-        if strict:
-            raise ValidationError("%s Control Response payload must be %d bytes" % (descriptor.name, descriptor.body_length))
-        if diagnostics is not None:
-            diagnostics.append("invalid known body length")
-    response_code, reason_code = unpack("!HH", body[:4])
-    offset = 4
-    kwargs = {
-        "package_id": package_id,
-        "channel_id": channel_id,
-        "instance_id": instance_id,
-        "response_result": ResponseResult(response_code, reason_code),
-    }
-    field_kwargs, _offset = _decode_payload_fields(
-        descriptor,
-        body,
-        offset,
-        strict=strict,
-        diagnostics=diagnostics,
-    )
-    kwargs.update(field_kwargs)
-    return descriptor.model(**kwargs)
-
-
-def _decode_payload_fields(descriptor, body, offset, *, strict=True, diagnostics=None):
-    kwargs = {}
-    for field in descriptor.payload_fields:
-        if body[offset : offset + field.reserved_before] != b"\x00" * field.reserved_before:
-            if strict:
-                raise ValidationError("%s reserved fields must be zero" % descriptor.name)
-            if diagnostics is not None:
-                diagnostics.append("reserved command fields" if descriptor.kind == "control_command" else "reserved response fields")
-        offset += field.reserved_before
-        if field.repeated:
-            count = body[offset]
-            offset += 1
-            if body[offset : offset + field.reserved_after_count] != b"\x00" * field.reserved_after_count:
-                if strict:
-                    raise ValidationError("%s Control Response reserved fields must be zero" % descriptor.name)
-                if diagnostics is not None:
-                    diagnostics.append("reserved response fields")
-            offset += field.reserved_after_count
-            expected_length = offset + count * field.width
-            if len(body) != expected_length:
-                if strict:
-                    raise ValidationError("%s Control Response payload length does not match list counts" % descriptor.name)
-                if diagnostics is not None:
-                    diagnostics.append("list count fields do not match body length")
-            list_bytes = body[offset:expected_length]
-            kwargs[field.name] = tuple(
-                _decode_payload_field_value(field, list_bytes[index : index + field.width])
-                for index in range(0, len(list_bytes), field.width)
-                if len(list_bytes[index : index + field.width]) == field.width
-            )
-            offset = expected_length
-        else:
-            value = _decode_payload_field_value(field, body[offset : offset + field.width])
-            if field.constant is not None and value != field.constant:
-                if strict:
-                    raise ValidationError("%s fields must match descriptor constants" % descriptor.name)
-                if diagnostics is not None:
-                    diagnostics.append("reserved AEN fields")
-            elif field.constant is None:
-                kwargs[field.name] = value
-            offset += field.width
-    return kwargs, offset
-
-
-def _decode_payload_field_value(field, value):
-    if field.value_type == "mac":
-        return value
-    decoded = int.from_bytes(value, "big")
-    if field.wrapper is not None:
-        return field.wrapper(decoded)
-    return decoded
-
-
 def _encode_get_package_uuid_response_body(_descriptor, payload):
     if len(payload.uuid) != 16:
         raise EncodeError("uuid must be exactly 16 bytes")
@@ -703,13 +505,6 @@ def _encode_link_status_change_aen_body(descriptor, payload):
         "!II",
         payload.link_status.raw,
         payload.oem_link_status,
-    )
-
-
-def _encode_host_driver_status_change_aen_body(descriptor, payload):
-    return b"\x00\x00\x00" + bytes([descriptor.aen_type]) + pack(
-        "!I",
-        payload.host_driver_status.raw,
     )
 
 
@@ -854,12 +649,6 @@ def _validate_byte(name, value):
     return value
 
 
-def _validate_uint(name, value, width):
-    if not 0 <= value < (1 << (width * 8)):
-        raise EncodeError("%s must fit in %d bytes" % (name, width))
-    return value
-
-
 def _encode_set_vlan_filter_command_body(_descriptor, payload):
     return pack(
         "!HHHBB",
@@ -941,44 +730,6 @@ def _decode_u32_command_body(
 
 def _single_value_body_field(descriptor):
     return tuple(field for field in descriptor.body_fields if not field.reserved and not field.repeated)[-1]
-
-
-def _encode_set_mac_address_command_body(_descriptor, payload):
-    if len(payload.mac_address) != 6:
-        raise EncodeError("mac_address must be exactly 6 bytes")
-    return payload.mac_address + bytes(
-        [
-            _validate_byte("mac_address_index", payload.mac_address_index),
-            _validate_byte("address_type_and_operation", payload.address_type_and_operation),
-        ]
-    )
-
-
-def _decode_set_mac_address_command_body(
-    descriptor,
-    package_id,
-    channel_id,
-    instance_id,
-    body,
-    *,
-    strict=True,
-    diagnostics=None,
-):
-    if len(body) < descriptor.body_length:
-        raise ValidationError("Set MAC Address Control Command payload must be 8 bytes")
-    if len(body) != descriptor.body_length:
-        if strict:
-            raise ValidationError("Set MAC Address Control Command payload must be 8 bytes")
-        if diagnostics is not None:
-            diagnostics.append("invalid known body length")
-    return descriptor.model(
-        package_id=package_id,
-        channel_id=channel_id,
-        instance_id=instance_id,
-        mac_address=body[:6],
-        mac_address_index=body[6],
-        address_type_and_operation=body[7],
-    )
 
 
 def _encode_opaque_standard_body(_descriptor, payload):
@@ -1221,52 +972,6 @@ def _decode_link_status_change_aen_body(
     )
 
 
-def _decode_host_driver_status_change_aen_body(
-    descriptor,
-    package_id,
-    channel_id,
-    instance_id,
-    body,
-    *,
-    strict=True,
-    diagnostics=None,
-):
-    if len(body) < descriptor.body_length:
-        raise ValidationError("Host Network Controller Driver Status Change AEN payload must be 8 bytes")
-    if len(body) != descriptor.body_length:
-        if strict:
-            raise ValidationError("Host Network Controller Driver Status Change AEN payload must be 8 bytes")
-        if diagnostics is not None:
-            diagnostics.append("invalid known body length")
-    if body[:3] != b"\x00\x00\x00" or body[3] != descriptor.aen_type:
-        if strict:
-            raise ValidationError("Host Network Controller Driver Status Change AEN reserved fields and type must match")
-        if diagnostics is not None:
-            diagnostics.append("reserved AEN fields")
-    (host_driver_status,) = unpack("!I", body[4: descriptor.body_length])
-    return HostNetworkControllerDriverStatusChangeAen(
-        package_id=package_id,
-        channel_id=channel_id,
-        instance_id=instance_id,
-        host_driver_status=HostDriverStatusFlags(host_driver_status),
-    )
-
-
-def _command_to_json(descriptor, _payload):
-    return {"kind": descriptor.kind, "name": descriptor.name}
-
-
-def _simple_response_to_json(descriptor, payload):
-    return {
-        "kind": descriptor.kind,
-        "name": descriptor.name,
-        "response_result": {
-            "code": payload.response_result.code,
-            "reason": payload.response_result.reason,
-        },
-    }
-
-
 def _empty_human_body_lines(_descriptor, _payload):
     return []
 
@@ -1312,33 +1017,6 @@ def _get_version_id_response_human_body_lines(_descriptor, payload):
         "Firmware Version: 0x%08x" % payload.firmware_version,
         "Manufacturer ID: %d" % payload.manufacturer_id,
     ]
-
-
-def _set_link_command_to_json(descriptor, payload):
-    result = _command_to_json(descriptor, payload)
-    result.update({"link_mode": payload.link_mode, "oem_link_mode": payload.oem_link_mode})
-    return result
-
-
-def _set_link_command_human_body_lines(_descriptor, payload):
-    return [
-        "Link Mode: 0x%08x" % payload.link_mode,
-        "OEM Link Mode: 0x%08x" % payload.oem_link_mode,
-    ]
-
-
-def _bitfield_to_json(value):
-    return {
-        "raw": value.raw,
-        "known_flags": list(value.known_flags),
-        "unknown_mask": value.unknown_mask,
-    }
-
-
-def _format_flags(flags):
-    if flags:
-        return ", ".join(flags)
-    return "none"
 
 
 def _aen_enable_command_to_json(descriptor, payload):
@@ -1388,67 +1066,6 @@ def _get_capabilities_response_human_body_lines(_descriptor, payload):
     ]
 
 
-def _payload_field_response_to_json(descriptor, payload):
-    result = _simple_response_to_json(descriptor, payload)
-    result.update(_payload_fields_to_json(descriptor, payload))
-    return result
-
-
-def _command_payload_fields_to_json(descriptor, payload):
-    result = _command_to_json(descriptor, payload)
-    result.update(_payload_fields_to_json(descriptor, payload))
-    return result
-
-
-def _payload_fields_to_json(descriptor, payload):
-    result = {}
-    for field in descriptor.payload_fields:
-        value = field.constant if field.constant is not None else getattr(payload, field.name)
-        if field.repeated and field.presentation == "bytes_hex":
-            result[field.name + "_hex"] = [item.hex() for item in value]
-        elif field.presentation == "bitfield":
-            result[field.name] = _bitfield_to_json(value)
-        elif field.presentation == "bytes_hex":
-            result[field.name + "_hex"] = value.hex()
-        else:
-            result[field.name] = value
-    return result
-
-
-def _payload_field_response_human_body_lines(descriptor, payload):
-    lines = [
-        "Response Code: %d" % payload.response_result.code,
-        "Reason Code: %d" % payload.response_result.reason,
-    ]
-    lines.extend(_payload_field_body_lines(descriptor, payload))
-    return lines
-
-
-def _payload_field_body_lines(descriptor, payload):
-    lines = []
-    for field in descriptor.payload_fields:
-        value = field.constant if field.constant is not None else getattr(payload, field.name)
-        if field.repeated and field.presentation == "bytes_hex":
-            lines.append("%s: %s" % (field.human_label, _format_hex_list(value)))
-        elif field.presentation == "bitfield":
-            lines.extend(_bitfield_human_body_lines(field.human_label, value))
-        elif field.presentation == "hex":
-            lines.append("%s: 0x%s" % (field.human_label, value.to_bytes(field.width, "big").hex()))
-        elif field.presentation == "bytes_hex":
-            lines.append("%s: %s" % (field.human_label, value.hex()))
-        else:
-            lines.append("%s: %d" % (field.human_label, value))
-    return lines
-
-
-def _bitfield_human_body_lines(label, value):
-    return [
-        "%s: 0x%08x" % (label, value.raw),
-        "Known %s Flags: %s" % (label, _format_flags(value.known_flags)),
-        "Unknown %s Mask: 0x%08x" % (label, value.unknown_mask),
-    ]
-
-
 def _get_package_uuid_response_to_json(descriptor, payload):
     result = _simple_response_to_json(descriptor, payload)
     result["uuid_hex"] = payload.uuid.hex()
@@ -1480,24 +1097,6 @@ def _link_status_change_aen_human_body_lines(descriptor, payload):
         "Known Link Status Flags: %s" % _format_flags(payload.link_status.known_flags),
         "Unknown Link Status Mask: 0x%08x" % payload.link_status.unknown_mask,
         "OEM Link Status: 0x%08x" % payload.oem_link_status,
-    ]
-
-
-def _host_driver_status_change_aen_to_json(descriptor, payload):
-    return {
-        "kind": descriptor.kind,
-        "name": descriptor.name,
-        "aen_type": descriptor.aen_type,
-        "host_driver_status": _bitfield_to_json(payload.host_driver_status),
-    }
-
-
-def _host_driver_status_change_aen_human_body_lines(descriptor, payload):
-    return [
-        "AEN Type: %d" % descriptor.aen_type,
-        "Host Driver Status: 0x%08x" % payload.host_driver_status.raw,
-        "Known Host Driver Status Flags: %s" % _format_flags(payload.host_driver_status.known_flags),
-        "Unknown Host Driver Status Mask: 0x%08x" % payload.host_driver_status.unknown_mask,
     ]
 
 
@@ -1539,12 +1138,6 @@ def _get_parameters_response_to_json(descriptor, payload):
         }
     )
     return result
-
-
-def _format_hex_list(values):
-    if values:
-        return ", ".join(value.hex() for value in values)
-    return "none"
 
 
 def _format_vlan_tags(values):
@@ -1613,26 +1206,6 @@ def _mode_command_human_body_lines(label):
         return ["%s: 0x%08x" % (label, getattr(payload, value_field.name))]
 
     return _human_body_lines
-
-
-def _set_mac_address_command_to_json(descriptor, payload):
-    result = _command_to_json(descriptor, payload)
-    result.update(
-        {
-            "mac_address_hex": payload.mac_address.hex(),
-            "mac_address_index": payload.mac_address_index,
-            "address_type_and_operation": payload.address_type_and_operation,
-        }
-    )
-    return result
-
-
-def _set_mac_address_command_human_body_lines(_descriptor, payload):
-    return [
-        "MAC Address: %s" % payload.mac_address.hex(),
-        "MAC Address Index: %d" % payload.mac_address_index,
-        "Address Type And Operation: 0x%02x" % payload.address_type_and_operation,
-    ]
 
 
 def _opaque_standard_body_to_json(descriptor, payload):
@@ -1906,22 +1479,9 @@ def _payload_field_response_descriptor(model, packet_type, name, cli_name, paylo
         body_fields=(
             BodyField("response_code", 2),
             BodyField("reason_code", 2),
-            *tuple(
-                body_field
-                for field in payload_fields
-                for body_field in _body_fields_for_payload_field(field)
-            ),
+            *body_fields_for_payload_fields(payload_fields),
         ),
-        encode_parameters=tuple(
-            EncodeParameter(
-                field.option,
-                field.name,
-                value_type=field.value_type,
-                wrapper=field.wrapper,
-                repeated=field.repeated,
-            )
-            for field in payload_fields
-        ),
+        encode_parameters=encode_parameters_for_payload_fields(payload_fields),
         _encode_body=_encode_payload_field_response_body,
         _decode_body=_decode_payload_field_response_body,
         _to_json=_payload_field_response_to_json,
@@ -1937,21 +1497,8 @@ def _payload_field_command_descriptor(model, packet_type, name, cli_name, payloa
         kind="control_command",
         name=name,
         cli_name=cli_name,
-        body_fields=tuple(
-            body_field
-            for field in payload_fields
-            for body_field in _body_fields_for_payload_field(field)
-        ),
-        encode_parameters=tuple(
-            EncodeParameter(
-                field.option,
-                field.name,
-                value_type=field.value_type,
-                wrapper=field.wrapper,
-                repeated=field.repeated,
-            )
-            for field in payload_fields
-        ),
+        body_fields=body_fields_for_payload_fields(payload_fields),
+        encode_parameters=encode_parameters_for_payload_fields(payload_fields),
         _encode_body=_encode_payload_field_command_body,
         _decode_body=_decode_payload_field_command_body,
         _to_json=_command_payload_fields_to_json,
@@ -1967,22 +1514,8 @@ def _payload_field_aen_descriptor(model, name, cli_name, aen_type, payload_field
         kind="asynchronous_event_notification",
         name=name,
         cli_name=cli_name,
-        body_fields=tuple(
-            body_field
-            for field in payload_fields
-            for body_field in _body_fields_for_payload_field(field)
-        ),
-        encode_parameters=tuple(
-            EncodeParameter(
-                field.option,
-                field.name,
-                value_type=field.value_type,
-                wrapper=field.wrapper,
-                repeated=field.repeated,
-            )
-            for field in payload_fields
-            if field.constant is None
-        ),
+        body_fields=body_fields_for_payload_fields(payload_fields),
+        encode_parameters=encode_parameters_for_payload_fields(payload_fields, include_constants=False),
         _encode_body=_encode_payload_field_command_body,
         _decode_body=_decode_payload_field_command_body,
         _to_json=_command_payload_fields_to_json,
@@ -1990,21 +1523,6 @@ def _payload_field_aen_descriptor(model, name, cli_name, aen_type, payload_field
         payload_fields=tuple(payload_fields),
         aen_type=aen_type,
     )
-
-
-def _body_fields_for_payload_field(field):
-    fields = []
-    if field.reserved_before:
-        fields.append(BodyField("reserved", field.reserved_before, reserved=True))
-    if not field.repeated:
-        fields.append(BodyField(field.name, field.width, label=field.human_label))
-        return tuple(fields)
-    fields.append(BodyField(field.count_name or field.name + "_count", 1))
-    if field.reserved_after_count:
-        fields.append(BodyField("reserved", field.reserved_after_count, reserved=True))
-    fields.append(BodyField(field.name, field.width, label=field.human_label, repeated=True))
-    return tuple(fields)
-
 
 GET_PARAMETERS_RESPONSE_DESCRIPTOR = PayloadDescriptor(
     model=GetParametersResponse,
@@ -2363,24 +1881,15 @@ GET_VERSION_ID_RESPONSE_DESCRIPTOR = PayloadDescriptor(
 )
 
 
-SET_LINK_COMMAND_DESCRIPTOR = PayloadDescriptor(
-    model=SetLinkCommand,
-    packet_type=PacketType.SET_LINK_COMMAND,
-    kind="control_command",
-    name="Set Link",
-    cli_name="set-link",
-    body_fields=(
-        BodyField("link_mode", 4),
-        BodyField("oem_link_mode", 4),
+SET_LINK_COMMAND_DESCRIPTOR = _payload_field_command_descriptor(
+    SetLinkCommand,
+    PacketType.SET_LINK_COMMAND,
+    "Set Link",
+    "set-link",
+    (
+        PayloadField("link_mode", 4, presentation="hex", label="Link Mode"),
+        PayloadField("oem_link_mode", 4, presentation="hex", label="OEM Link Mode"),
     ),
-    encode_parameters=(
-        EncodeParameter("--link-mode", "link_mode"),
-        EncodeParameter("--oem-link-mode", "oem_link_mode"),
-    ),
-    _encode_body=_encode_set_link_command_body,
-    _decode_body=_decode_set_link_command_body,
-    _to_json=_set_link_command_to_json,
-    _human_body_lines=_set_link_command_human_body_lines,
 )
 
 
@@ -2476,23 +1985,28 @@ CONFIGURATION_REQUIRED_AEN_DESCRIPTOR = _payload_field_aen_descriptor(
 )
 
 
-HOST_DRIVER_STATUS_CHANGE_AEN_DESCRIPTOR = PayloadDescriptor(
-    model=HostNetworkControllerDriverStatusChangeAen,
-    packet_type=0xFF,
-    kind="asynchronous_event_notification",
-    name="Host Network Controller Driver Status Change",
-    cli_name="host-driver-status-change-aen",
-    body_fields=(
-        BodyField("reserved", 3, reserved=True),
-        BodyField("aen_type", 1),
-        BodyField("host_driver_status", 4),
+HOST_DRIVER_STATUS_CHANGE_AEN_DESCRIPTOR = _payload_field_aen_descriptor(
+    HostNetworkControllerDriverStatusChangeAen,
+    "Host Network Controller Driver Status Change",
+    "host-driver-status-change-aen",
+    AenType.HOST_NETWORK_CONTROLLER_DRIVER_STATUS_CHANGE,
+    (
+        PayloadField(
+            "aen_type",
+            1,
+            label="AEN Type",
+            reserved_before=3,
+            constant=AenType.HOST_NETWORK_CONTROLLER_DRIVER_STATUS_CHANGE,
+        ),
+        PayloadField(
+            "host_driver_status",
+            4,
+            presentation="bitfield",
+            label="Host Driver Status",
+            wrapper=HostDriverStatusFlags,
+            option_name="--host-driver-status",
+        ),
     ),
-    encode_parameters=(EncodeParameter("--host-driver-status", "host_driver_status", wrapper=HostDriverStatusFlags),),
-    _encode_body=_encode_host_driver_status_change_aen_body,
-    _decode_body=_decode_host_driver_status_change_aen_body,
-    _to_json=_host_driver_status_change_aen_to_json,
-    _human_body_lines=_host_driver_status_change_aen_human_body_lines,
-    aen_type=AenType.HOST_NETWORK_CONTROLLER_DRIVER_STATUS_CHANGE,
 )
 
 
@@ -2541,26 +2055,21 @@ SET_NCSI_FLOW_CONTROL_COMMAND_DESCRIPTOR = _reserved_three_byte_command_descript
 )
 
 
-SET_MAC_ADDRESS_COMMAND_DESCRIPTOR = PayloadDescriptor(
-    model=SetMacAddressCommand,
-    packet_type=PacketType.SET_MAC_ADDRESS_COMMAND,
-    kind="control_command",
-    name="Set MAC Address",
-    cli_name="set-mac-address",
-    body_fields=(
-        BodyField("mac_address", 6),
-        BodyField("mac_address_index", 1),
-        BodyField("address_type_and_operation", 1),
+SET_MAC_ADDRESS_COMMAND_DESCRIPTOR = _payload_field_command_descriptor(
+    SetMacAddressCommand,
+    PacketType.SET_MAC_ADDRESS_COMMAND,
+    "Set MAC Address",
+    "set-mac-address",
+    (
+        PayloadField("mac_address", 6, presentation="bytes_hex", label="MAC Address", value_type="mac"),
+        PayloadField("mac_address_index", 1, label="MAC Address Index"),
+        PayloadField(
+            "address_type_and_operation",
+            1,
+            presentation="hex",
+            label="Address Type And Operation",
+        ),
     ),
-    encode_parameters=(
-        EncodeParameter("--mac-address", "mac_address", value_type="mac"),
-        EncodeParameter("--mac-address-index", "mac_address_index"),
-        EncodeParameter("--address-type-and-operation", "address_type_and_operation"),
-    ),
-    _encode_body=_encode_set_mac_address_command_body,
-    _decode_body=_decode_set_mac_address_command_body,
-    _to_json=_set_mac_address_command_to_json,
-    _human_body_lines=_set_mac_address_command_human_body_lines,
 )
 
 

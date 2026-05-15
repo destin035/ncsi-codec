@@ -1,7 +1,6 @@
 import pathlib
 import subprocess
 import sys
-import sysconfig
 import unittest
 
 import ncsi_codec
@@ -40,16 +39,40 @@ class PackagingAndDocsTests(unittest.TestCase):
         )
 
     def test_package_modules_import_without_site_packages(self):
-        site_packages = pathlib.Path(sysconfig.get_paths()["purelib"]).resolve()
-        imported_paths = []
-        for module in list(sys.modules.values()):
-            module_file = getattr(module, "__file__", None)
-            if module_file:
-                imported_paths.append(pathlib.Path(module_file).resolve())
+        script = """
+import pathlib
+import sys
+import sysconfig
 
-        third_party_imports = [path for path in imported_paths if site_packages in path.parents]
+before = set(sys.modules)
+import ncsi_codec
 
-        self.assertEqual(third_party_imports, [])
+site_packages = pathlib.Path(sysconfig.get_paths()["purelib"]).resolve()
+third_party_imports = []
+for name, module in sys.modules.items():
+    if name in before:
+        continue
+    module_file = getattr(module, "__file__", None)
+    if module_file:
+        module_path = pathlib.Path(module_file).resolve()
+        if site_packages in module_path.parents:
+            third_party_imports.append(str(module_path))
+
+if third_party_imports:
+    print("\\n".join(third_party_imports))
+    raise SystemExit(1)
+"""
+        result = subprocess.run(
+            [sys.executable, "-c", script],
+            check=False,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+
+        self.assertEqual(result.stdout, "")
+        self.assertEqual(result.stderr, "")
+        self.assertEqual(result.returncode, 0)
 
     def test_cli_does_not_expose_ethernet_subcommands(self):
         result = subprocess.run(
