@@ -1,4 +1,3 @@
-import unittest
 
 from ncsi_codec import ChannelId, InstanceId, PackageId, decode_payload, encode_payload
 from ncsi_codec.errors import ValidationError
@@ -8,9 +7,10 @@ from ncsi_codec.models import (
     RawPayload,
     ResponseResult,
 )
+import pytest
 
 
-class GetMcMacAddressTests(unittest.TestCase):
+class GetMcMacAddressTests:
     def test_get_mc_mac_address_command_encodes_and_decodes(self):
         command = GetMcMacAddressCommand(
             package_id=PackageId(1),
@@ -20,8 +20,8 @@ class GetMcMacAddressTests(unittest.TestCase):
 
         encoded = encode_payload(command)
 
-        self.assertEqual(encoded.hex(), "0001002a582200000000000000000000ffffa7b3")
-        self.assertEqual(decode_payload(encoded).payload, command)
+        assert encoded.hex() == "0001002a582200000000000000000000ffffa7b3"
+        assert decode_payload(encoded).payload == command
 
     def test_get_mc_mac_address_response_preserves_multiple_addresses(self):
         response = GetMcMacAddressResponse(
@@ -37,12 +37,10 @@ class GetMcMacAddressTests(unittest.TestCase):
 
         encoded = encode_payload(response)
 
-        self.assertEqual(
-            encoded.hex(),
-            "0001002ad82200140000000000000000"
-            "00000000020000000a0b0c0d0e0f1a1b1c1d1e1ffffead21",
-        )
-        self.assertEqual(decode_payload(encoded).payload, response)
+        assert encoded.hex() == \
+            "0001002ad82200140000000000000000" \
+            "00000000020000000a0b0c0d0e0f1a1b1c1d1e1ffffead21"
+        assert decode_payload(encoded).payload == response
 
     def test_get_mc_mac_address_response_preserves_zero_addresses(self):
         response = GetMcMacAddressResponse(
@@ -55,8 +53,8 @@ class GetMcMacAddressTests(unittest.TestCase):
 
         encoded = encode_payload(response)
 
-        self.assertEqual(encoded.hex(), "0001002ad822000800000000000000000000000000000000ffff27ab")
-        self.assertEqual(decode_payload(encoded).payload, response)
+        assert encoded.hex() == "0001002ad822000800000000000000000000000000000000ffff27ab"
+        assert decode_payload(encoded).payload == response
 
     def test_get_mc_mac_address_response_derives_count_from_addresses(self):
         response = GetMcMacAddressResponse(
@@ -69,8 +67,8 @@ class GetMcMacAddressTests(unittest.TestCase):
 
         encoded = encode_payload(response)
 
-        self.assertEqual(encoded[20], 1)
-        self.assertEqual(decode_payload(encoded).payload, response)
+        assert encoded[20] == 1
+        assert decode_payload(encoded).payload == response
 
     def test_strict_decode_rejects_invalid_get_mc_mac_address_response_length(self):
         malformed = RawPayload(
@@ -83,7 +81,7 @@ class GetMcMacAddressTests(unittest.TestCase):
             response_result=ResponseResult(code=0, reason=0),
         )
 
-        with self.assertRaises(ValidationError):
+        with pytest.raises(ValidationError):
             decode_payload(encode_payload(malformed))
 
     def test_lenient_decode_reports_get_mc_mac_address_observed_count_mismatch(self):
@@ -99,10 +97,6 @@ class GetMcMacAddressTests(unittest.TestCase):
 
         decoded = decode_payload(encode_payload(malformed), strict=False)
 
-        self.assertIsInstance(decoded.payload, GetMcMacAddressResponse)
-        self.assertEqual(decoded.diagnostics, ("list count fields do not match body length",))
-        self.assertEqual(decoded.payload.mac_addresses, (b"\x0a\x0b\x0c\x0d\x0e\x0f",))
-
-
-if __name__ == "__main__":
-    unittest.main()
+        assert isinstance(decoded.payload, GetMcMacAddressResponse)
+        assert decoded.diagnostics == ("list count fields do not match body length",)
+        assert decoded.payload.mac_addresses == (b"\x0a\x0b\x0c\x0d\x0e\x0f",)

@@ -1,4 +1,3 @@
-import unittest
 
 from ncsi_codec import ChannelId, InstanceId, PackageId, decode_payload, encode_payload
 from ncsi_codec._payload_descriptors import descriptor_for_model, descriptor_for_model_or_none
@@ -81,26 +80,24 @@ from ncsi_codec.models import (
 )
 
 
-class CompleteStandardOpcodeCoverageTests(unittest.TestCase):
+class CompleteStandardOpcodeCoverageTests:
     def test_standard_command_opcodes_decode_as_modeled_payloads(self):
         for opcode, payload in _standard_command_examples():
-            with self.subTest(opcode="0x%02x" % opcode, model=type(payload).__name__):
-                encoded = encode_payload(payload)
-                decoded = decode_payload(encoded)
+            encoded = encode_payload(payload)
+            decoded = decode_payload(encoded)
 
-                self.assertEqual(encoded[4], opcode)
-                self.assertEqual(decoded.payload, payload)
-                self.assertNotIsInstance(decoded.payload, RawPayload)
+            assert encoded[4] == opcode
+            assert decoded.payload == payload
+            assert not isinstance(decoded.payload, RawPayload)
 
     def test_standard_response_opcodes_decode_as_modeled_payloads(self):
         for opcode, payload in _standard_response_examples():
-            with self.subTest(opcode="0x%02x" % opcode, model=type(payload).__name__):
-                encoded = encode_payload(payload)
-                decoded = decode_payload(encoded)
+            encoded = encode_payload(payload)
+            decoded = decode_payload(encoded)
 
-                self.assertEqual(encoded[4], opcode)
-                self.assertEqual(decoded.payload, payload)
-                self.assertNotIsInstance(decoded.payload, RawPayload)
+            assert encoded[4] == opcode
+            assert decoded.payload == payload
+            assert not isinstance(decoded.payload, RawPayload)
 
     def test_strongly_modeled_payloads_all_have_payload_descriptors(self):
         examples = (
@@ -110,8 +107,7 @@ class CompleteStandardOpcodeCoverageTests(unittest.TestCase):
         )
 
         for payload in examples:
-            with self.subTest(model=type(payload).__name__):
-                self.assertIsNotNone(descriptor_for_model_or_none(type(payload)))
+            assert descriptor_for_model_or_none(type(payload)) is not None
 
     def test_migrated_ordinary_payloads_use_payload_fields(self):
         expected = (
@@ -123,8 +119,7 @@ class CompleteStandardOpcodeCoverageTests(unittest.TestCase):
         )
 
         for model in expected:
-            with self.subTest(model=model.__name__):
-                self.assertTrue(descriptor_for_model(model).payload_fields)
+            assert descriptor_for_model(model).payload_fields
 
     def test_unknown_future_payloads_still_decode_as_raw_body_when_wire_valid(self):
         examples = (
@@ -156,16 +151,15 @@ class CompleteStandardOpcodeCoverageTests(unittest.TestCase):
             ),
         )
         for payload in examples:
-            with self.subTest(packet_type="0x%02x" % payload.packet_type):
-                encoded = encode_payload(payload)
-                decoded = decode_payload(encoded)
+            encoded = encode_payload(payload)
+            decoded = decode_payload(encoded)
 
-                self.assertEqual(decoded.payload, payload)
-                self.assertIsInstance(decoded.payload, RawPayload)
+            assert decoded.payload == payload
+            assert isinstance(decoded.payload, RawPayload)
 
     def test_get_version_id_command_and_response_have_payload_descriptors(self):
-        self.assertEqual(descriptor_for_model(GetVersionIdCommand).name, "Get Version ID")
-        self.assertEqual(descriptor_for_model(GetVersionIdResponse).name, "Get Version ID")
+        assert descriptor_for_model(GetVersionIdCommand).name == "Get Version ID"
+        assert descriptor_for_model(GetVersionIdResponse).name == "Get Version ID"
 
     def test_lifecycle_and_simple_response_payloads_have_payload_descriptors(self):
         expected = (
@@ -194,8 +188,7 @@ class CompleteStandardOpcodeCoverageTests(unittest.TestCase):
         )
 
         for model, name in expected:
-            with self.subTest(model=model.__name__):
-                self.assertEqual(descriptor_for_model(model).name, name)
+            assert descriptor_for_model(model).name == name
 
     def test_configuration_payloads_have_payload_descriptors(self):
         expected = (
@@ -214,8 +207,7 @@ class CompleteStandardOpcodeCoverageTests(unittest.TestCase):
         )
 
         for model, name in expected:
-            with self.subTest(model=model.__name__):
-                self.assertEqual(descriptor_for_model(model).name, name)
+            assert descriptor_for_model(model).name == name
 
     def test_opaque_standard_body_payloads_have_payload_descriptors(self):
         expected = (
@@ -227,8 +219,7 @@ class CompleteStandardOpcodeCoverageTests(unittest.TestCase):
         )
 
         for model, name in expected:
-            with self.subTest(model=model.__name__):
-                self.assertEqual(descriptor_for_model(model).name, name)
+            assert descriptor_for_model(model).name == name
 
     def test_oem_payloads_have_payload_descriptors(self):
         expected = (
@@ -237,19 +228,17 @@ class CompleteStandardOpcodeCoverageTests(unittest.TestCase):
         )
 
         for model, name in expected:
-            with self.subTest(model=model.__name__):
-                self.assertEqual(descriptor_for_model(model).name, name)
+            assert descriptor_for_model(model).name == name
 
     def test_modeled_aens_have_payload_descriptors_and_unknown_aens_remain_raw(self):
         for payload, name in _modeled_aen_examples():
-            with self.subTest(model=type(payload).__name__):
-                encoded = encode_payload(payload)
-                decoded = decode_payload(encoded)
+            encoded = encode_payload(payload)
+            decoded = decode_payload(encoded)
 
-                self.assertEqual(descriptor_for_model(type(payload)).name, name)
-                self.assertEqual(encoded[4], 0xFF)
-                self.assertEqual(decoded.payload, payload)
-                self.assertNotIsInstance(decoded.payload, RawPayload)
+            assert descriptor_for_model(type(payload)).name == name
+            assert encoded[4] == 0xFF
+            assert decoded.payload == payload
+            assert not isinstance(decoded.payload, RawPayload)
 
         unknown = RawPayload(
             package_id=PackageId(1),
@@ -261,7 +250,7 @@ class CompleteStandardOpcodeCoverageTests(unittest.TestCase):
             raw_body=b"\xde\xad\xbe\xef",
         )
 
-        self.assertEqual(decode_payload(encode_payload(unknown)).payload, unknown)
+        assert decode_payload(encode_payload(unknown)).payload == unknown
 
 
 def _standard_command_examples():
@@ -472,7 +461,3 @@ _CONTROLLER_STATISTICS_FIELD_NAMES = (
     "rx_error_runt_packets",
     "rx_error_jabber_packets",
 )
-
-
-if __name__ == "__main__":
-    unittest.main()

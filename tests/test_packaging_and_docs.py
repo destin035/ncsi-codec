@@ -1,28 +1,43 @@
 import pathlib
 import subprocess
 import sys
-import unittest
 
 import ncsi_codec
 
+try:
+    import tomllib
+except ModuleNotFoundError:
+    import tomli as tomllib
 
-class PackagingAndDocsTests(unittest.TestCase):
+
+class PackagingAndDocsTests:
     def test_project_exposes_ncsi_codec_console_script(self):
         pyproject = pathlib.Path("pyproject.toml").read_text(encoding="utf-8")
 
-        self.assertIn('name = "ncsi-codec"', pyproject)
-        self.assertIn('requires-python = ">=3.9"', pyproject)
-        self.assertIn("[project.scripts]", pyproject)
-        self.assertIn('ncsi-codec = "ncsi_codec.cli:main"', pyproject)
+        assert 'name = "ncsi-codec"' in pyproject
+        assert 'requires-python = ">=3.9"' in pyproject
+        assert "[project.scripts]" in pyproject
+        assert 'ncsi-codec = "ncsi_codec.cli:main"' in pyproject
 
     def test_project_has_no_runtime_third_party_dependencies(self):
         pyproject = pathlib.Path("pyproject.toml").read_text(encoding="utf-8")
 
-        self.assertIn("dependencies = []", pyproject)
+        assert "dependencies = []" in pyproject
+
+    def test_project_uses_uv_managed_pytest_development_environment(self):
+        pyproject = tomllib.loads(pathlib.Path("pyproject.toml").read_text(encoding="utf-8"))
+
+        assert "pytest" in pyproject["dependency-groups"]["dev"]
+        assert pyproject["tool"]["pytest"]["ini_options"]["testpaths"] == ["tests"]
+        assert pyproject["tool"]["pytest"]["ini_options"]["python_classes"] == ["*Tests"]
+        assert pathlib.Path(".python-version").read_text(encoding="utf-8").strip() == "3.9"
+
+        uv_lock = pathlib.Path("uv.lock").read_text(encoding="utf-8")
+        assert 'name = "pytest"' in uv_lock
+        assert "[package.dev-dependencies]" in uv_lock
 
     def test_top_level_public_exports_stay_small(self):
-        self.assertEqual(
-            set(ncsi_codec.__all__),
+        assert set(ncsi_codec.__all__) == \
             {
                 "ChannelId",
                 "DecodedPayload",
@@ -35,8 +50,7 @@ class PackagingAndDocsTests(unittest.TestCase):
                 "WireChecksum",
                 "decode_payload",
                 "encode_payload",
-            },
-        )
+            }
 
     def test_package_modules_import_without_site_packages(self):
         script = """
@@ -70,9 +84,9 @@ if third_party_imports:
             text=True,
         )
 
-        self.assertEqual(result.stdout, "")
-        self.assertEqual(result.stderr, "")
-        self.assertEqual(result.returncode, 0)
+        assert result.stdout == ""
+        assert result.stderr == ""
+        assert result.returncode == 0
 
     def test_cli_does_not_expose_ethernet_subcommands(self):
         result = subprocess.run(
@@ -83,100 +97,107 @@ if third_party_imports:
             text=True,
         )
 
-        self.assertNotEqual(result.returncode, 0)
-        self.assertEqual(result.stdout, "")
-        self.assertIn("invalid choice", result.stderr)
-        self.assertIn("ethernet-unwrap", result.stderr)
+        assert result.returncode != 0
+        assert result.stdout == ""
+        assert "invalid choice" in result.stderr
+        assert "ethernet-unwrap" in result.stderr
 
     def test_readme_documents_current_api_and_cli_basics(self):
         readme = pathlib.Path("README.md").read_text(encoding="utf-8")
 
-        self.assertIn("Python 3.9", readme)
-        self.assertIn("standard-library-only", readme)
-        self.assertIn("decode_payload", readme)
-        self.assertIn("encode_payload", readme)
-        self.assertIn("GetVersionIdCommand", readme)
-        self.assertIn("ncsi-codec encode get-version-id", readme)
-        self.assertIn("python -m ncsi_codec", readme)
-        self.assertIn("ncsi-codec decode --hex", readme)
-        self.assertIn("Command Encode Subcommand", readme)
-        self.assertNotIn("Only the Get Version ID tracer is implemented so far", readme)
+        assert "Python 3.9" in readme
+        assert "standard-library-only" in readme
+        assert "decode_payload" in readme
+        assert "encode_payload" in readme
+        assert "GetVersionIdCommand" in readme
+        assert "ncsi-codec encode get-version-id" in readme
+        assert "python -m ncsi_codec" in readme
+        assert "ncsi-codec decode --hex" in readme
+        assert "Command Encode Subcommand" in readme
+        assert "Only the Get Version ID tracer is implemented so far" not in readme
+
+    def test_readme_documents_uv_pytest_development_entrypoint(self):
+        readme = pathlib.Path("README.md").read_text(encoding="utf-8")
+
+        assert "## Development" in readme
+        assert "uv sync" in readme
+        assert "uv run pytest" in readme
 
     def test_readme_documents_decode_modes_raw_fallback_checksum_and_oem(self):
         readme = pathlib.Path("README.md").read_text(encoding="utf-8")
 
-        self.assertIn("Strict Decode", readme)
-        self.assertIn("Lenient Decode", readme)
-        self.assertIn("Validation Diagnostics", readme)
-        self.assertIn("Raw Body", readme)
-        self.assertIn("Checksum Override", readme)
-        self.assertIn("checksum_override", readme)
-        self.assertIn("OEM Envelope", readme)
-        self.assertIn("IANA Enterprise Number", readme)
-        self.assertIn("raw vendor-specific", readme)
-        self.assertIn("OemControlCommand", readme)
+        assert "Strict Decode" in readme
+        assert "Lenient Decode" in readme
+        assert "Validation Diagnostics" in readme
+        assert "Raw Body" in readme
+        assert "Checksum Override" in readme
+        assert "checksum_override" in readme
+        assert "OEM Envelope" in readme
+        assert "IANA Enterprise Number" in readme
+        assert "raw vendor-specific" in readme
+        assert "OemControlCommand" in readme
 
     def test_readme_documents_complete_standard_command_scope_and_opaque_standard_bodies(self):
         readme = pathlib.Path("README.md").read_text(encoding="utf-8")
 
-        self.assertIn("Complete Standard Control Command Set", readme)
-        self.assertIn("Target Specification", readme)
-        self.assertIn("PLDM-over-NC-SI-over-RBT", readme)
-        self.assertIn("Opaque Standard Body", readme)
-        self.assertIn("not parsed as PLDM protocol semantics", readme)
-        self.assertIn("not Raw Body fallback", readme)
-        self.assertIn("PldmRequestOverNcsiOverRbtCommand", readme)
-        self.assertIn("query-pending-nc-pldm-request", readme)
-        self.assertNotIn("Bring-up Command Set-only", readme)
-        self.assertNotIn("Bring-up Command Set only", readme)
+        assert "Complete Standard Control Command Set" in readme
+        assert "Target Specification" in readme
+        assert "PLDM-over-NC-SI-over-RBT" in readme
+        assert "Opaque Standard Body" in readme
+        assert "not parsed as PLDM protocol semantics" in readme
+        assert "not Raw Body fallback" in readme
+        assert "PldmRequestOverNcsiOverRbtCommand" in readme
+        assert "query-pending-nc-pldm-request" in readme
+        assert "Bring-up Command Set-only" not in readme
+        assert "Bring-up Command Set only" not in readme
 
     def test_readme_documents_payload_only_transport_boundaries(self):
         readme = pathlib.Path("README.md").read_text(encoding="utf-8")
 
-        self.assertIn("NC-SI Payload", readme)
-        self.assertIn("Ethernet Frames are outside", readme)
-        self.assertIn("no Ethernet frame wrapping or unwrapping", readme)
-        self.assertIn("no transport client", readme)
-        self.assertIn("no raw socket", readme)
-        self.assertIn("no packet capture", readme)
-        self.assertIn("no session management", readme)
-        self.assertIn("no automatic Instance ID allocation", readme)
-        self.assertNotIn("Ethernet Wrap", readme)
-        self.assertNotIn("Ethernet Unwrap", readme)
-        self.assertNotIn("wrap_ethernet_frame", readme)
-        self.assertNotIn("unwrap_ethernet_frame", readme)
-        self.assertNotIn("ethernet-wrap", readme)
-        self.assertNotIn("ethernet-unwrap", readme)
+        assert "NC-SI Payload" in readme
+        assert "Ethernet Frames are outside" in readme
+        assert "no Ethernet frame wrapping or unwrapping" in readme
+        assert "no transport client" in readme
+        assert "no raw socket" in readme
+        assert "no packet capture" in readme
+        assert "no session management" in readme
+        assert "no automatic Instance ID allocation" in readme
+        assert "Ethernet Wrap" not in readme
+        assert "Ethernet Unwrap" not in readme
+        assert "wrap_ethernet_frame" not in readme
+        assert "unwrap_ethernet_frame" not in readme
+        assert "ethernet-wrap" not in readme
+        assert "ethernet-unwrap" not in readme
 
     def test_protocol_reference_documents_common_wire_model(self):
         reference = pathlib.Path("docs/ncsi-protocol-reference.md").read_text(encoding="utf-8")
         reference_lower = reference.lower()
 
-        self.assertIn("DMTF DSP0222 NC-SI 1.2.0", reference)
-        self.assertIn("normative source", reference)
-        self.assertIn("original implementation-oriented reference", reference)
-        self.assertIn("does not copy DSP0222 prose or tables verbatim", reference)
-        self.assertIn("NC-SI Payload", reference)
-        self.assertIn("Ethernet Frame", reference)
-        self.assertIn("client/session/hardware transport behavior is out of scope", reference_lower)
-        self.assertIn("network byte order", reference)
-        self.assertIn("hexadecimal", reference_lower)
-        self.assertIn("Payload Length", reference)
-        self.assertIn("Payload Body", reference)
-        self.assertIn("Wire Checksum", reference)
-        self.assertIn("ASCII byte-layout diagrams", reference)
-        self.assertIn("style commonly used in RFCs", reference)
-        self.assertIn("+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+", reference)
-        self.assertIn("|     MC ID     |      Rev      |    Reserved   |  Instance ID  |", reference)
-        self.assertIn("|  Packet Type  |    Channel    |        Payload Length         |", reference)
-        self.assertIn("~                         Payload Body                          ~", reference)
-        self.assertIn("|                         Wire Checksum                         |", reference)
+        assert "DMTF DSP0222 NC-SI 1.2.0" in reference
+        assert "normative source" in reference
+        assert "original implementation-oriented reference" in reference
+        assert "does not copy DSP0222 prose or tables verbatim" in reference
+        assert "NC-SI Payload" in reference
+        assert "Ethernet Frame" in reference
+        assert "client/session/hardware transport behavior is out of scope" in reference_lower
+        assert "network byte order" in reference
+        assert "hexadecimal" in reference_lower
+        assert "Payload Length" in reference
+        assert "Payload Body" in reference
+        assert "Wire Checksum" in reference
+        assert "ASCII byte-layout diagrams" in reference
+        assert "style commonly used in RFCs" in reference
+        assert "+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+" in reference
+        assert "|     MC ID     |      Rev      |    Reserved   |  Instance ID  |" in reference
+        assert "|  Packet Type  |    Channel    |        Payload Length         |" in reference
+        assert "~                         Payload Body                          ~" in reference
+        assert "|                         Wire Checksum                         |" in reference
 
     def test_protocol_reference_ascii_layout_blocks_are_aligned(self):
         reference = pathlib.Path("docs/ncsi-protocol-reference.md").read_text(encoding="utf-8")
         text_blocks = reference.split("```text\n")[1:]
 
-        self.assertGreaterEqual(len(text_blocks), 3)
+        assert len(text_blocks) >= 3
         for block in text_blocks:
             diagram = block.split("```", 1)[0]
             layout_lines = [
@@ -184,18 +205,16 @@ if third_party_imports:
             ]
             line_lengths = {len(line) for line in layout_lines}
 
-            self.assertEqual(line_lengths, {len(layout_lines[0])})
+            assert line_lengths == {len(layout_lines[0])}
 
     def test_protocol_reference_indexes_complete_standard_control_command_set(self):
         reference = pathlib.Path("docs/ncsi-protocol-reference.md").read_text(encoding="utf-8")
         command_index = reference.split("## Complete Standard Control Command Set Opcode Index", 1)[1]
         command_index = command_index.split("## Command Family Field Layout Placeholders", 1)[0]
 
-        self.assertIn("## Complete Standard Control Command Set Opcode Index", reference)
-        self.assertIn(
-            "| Family | Control Command | Command Opcode | Control Response Opcode | Description |",
-            reference,
-        )
+        assert "## Complete Standard Control Command Set Opcode Index" in reference
+        assert "| Family | Control Command | Command Opcode | Control Response Opcode | Description |" in \
+            reference
         expected_entries = (
             ("Lifecycle", "Clear Initial State", "0x00", "0x80"),
             ("Lifecycle", "Select Package", "0x01", "0x81"),
@@ -232,11 +251,9 @@ if third_party_imports:
             ("MC MAC Address", "Get MC MAC Address", "0x58", "0xD8"),
         )
         for family, command, command_opcode, response_opcode in expected_entries:
-            self.assertIn(
-                "| %s | `%s` | `%s` | `%s` | "
-                % (family, command, command_opcode, response_opcode),
-                reference,
-            )
+            assert "| %s | `%s` | `%s` | `%s` | " \
+                % (family, command, command_opcode, response_opcode) in \
+                reference
 
         for family in (
             "Lifecycle",
@@ -251,68 +268,68 @@ if third_party_imports:
             "PLDM-over-NC-SI-over-RBT",
             "MC MAC Address",
         ):
-            self.assertIn("### %s Messages" % family, reference)
+            assert "### %s Messages" % family in reference
 
-        self.assertIn("filled incrementally from the Target Specification", reference)
-        self.assertIn("must use ASCII byte-layout diagrams", reference)
-        self.assertNotIn("| Implementation Status |", command_index)
-        self.assertNotIn("| ncsi-codec Support |", command_index)
-        self.assertNotIn("Python API support", command_index)
-        self.assertNotIn("CLI support", command_index)
+        assert "filled incrementally from the Target Specification" in reference
+        assert "must use ASCII byte-layout diagrams" in reference
+        assert "| Implementation Status |" not in command_index
+        assert "| ncsi-codec Support |" not in command_index
+        assert "Python API support" not in command_index
+        assert "CLI support" not in command_index
 
     def test_protocol_reference_documents_aen_oem_and_opaque_standard_boundaries(self):
         reference = pathlib.Path("docs/ncsi-protocol-reference.md").read_text(encoding="utf-8")
 
-        self.assertIn("## Asynchronous Event Notification Reference", reference)
-        self.assertIn("standard AEN taxonomy", reference)
-        self.assertIn("separate from the repository's current Modeled AEN Set", reference)
-        self.assertIn("| AEN Type | Asynchronous Event Notification | Description |", reference)
+        assert "## Asynchronous Event Notification Reference" in reference
+        assert "standard AEN taxonomy" in reference
+        assert "separate from the repository's current Modeled AEN Set" in reference
+        assert "| AEN Type | Asynchronous Event Notification | Description |" in reference
         for aen_type, name in (
             ("0x00", "Link Status Change"),
             ("0x01", "Configuration Required"),
             ("0x02", "Host Network Controller Driver Status Change"),
         ):
-            self.assertIn("| `%s` | `%s` |" % (aen_type, name), reference)
-        self.assertIn("AEN payloads use packet type `0xFF`", reference)
-        self.assertIn("shared AEN payload shape", reference)
-        self.assertIn("Per-event ASCII field diagrams", reference)
-        self.assertIn("AEN field layouts are reserved for incremental completion", reference)
+            assert "| `%s` | `%s` |" % (aen_type, name) in reference
+        assert "AEN payloads use packet type `0xFF`" in reference
+        assert "shared AEN payload shape" in reference
+        assert "Per-event ASCII field diagrams" in reference
+        assert "AEN field layouts are reserved for incremental completion" in reference
 
-        self.assertIn("## OEM Extension and OEM Envelope", reference)
-        self.assertIn("OEM Extension", reference)
-        self.assertIn("OEM Envelope", reference)
-        self.assertIn("IANA Enterprise Number", reference)
-        self.assertIn("24-bit", reference)
-        self.assertIn("vendor-specific bytes remain uninterpreted", reference)
-        self.assertIn("Raw Body", reference)
+        assert "## OEM Extension and OEM Envelope" in reference
+        assert "OEM Extension" in reference
+        assert "OEM Envelope" in reference
+        assert "IANA Enterprise Number" in reference
+        assert "24-bit" in reference
+        assert "vendor-specific bytes remain uninterpreted" in reference
+        assert "Raw Body" in reference
 
-        self.assertIn("## Opaque Standard Body Messages", reference)
-        self.assertIn("PLDM-over-NC-SI-over-RBT", reference)
-        self.assertIn("standard NC-SI messages", reference)
-        self.assertIn("Opaque Standard Body", reference)
-        self.assertIn("not parsed as PLDM protocol semantics", reference)
-        self.assertIn("not Raw Body fallback", reference)
+        assert "## Opaque Standard Body Messages" in reference
+        assert "PLDM-over-NC-SI-over-RBT" in reference
+        assert "standard NC-SI messages" in reference
+        assert "Opaque Standard Body" in reference
+        assert "not parsed as PLDM protocol semantics" in reference
+        assert "not Raw Body fallback" in reference
 
     def test_protocol_reference_documents_validation_guidance_and_wire_examples(self):
         reference = pathlib.Path("docs/ncsi-protocol-reference.md").read_text(encoding="utf-8")
 
-        self.assertIn("## Protocol Validation Guidance", reference)
-        self.assertIn("checksum placement and calculation expectations", reference)
-        self.assertIn("checksum is calculated over the NC-SI common header and Payload Body", reference)
-        self.assertIn("not over an Ethernet Frame", reference)
-        self.assertIn("Payload Length must be consistent", reference)
-        self.assertIn("trailing bytes", reference)
-        self.assertIn("reserved-field handling", reference)
-        self.assertIn("illegal-value validation", reference)
-        self.assertIn("Strict Decode", reference)
-        self.assertIn("Lenient Decode", reference)
-        self.assertIn("Validation Diagnostic", reference)
-        self.assertNotIn("ValidationError", reference)
-        self.assertNotIn("DecodeError", reference)
+        assert "## Protocol Validation Guidance" in reference
+        assert "checksum placement and calculation expectations" in reference
+        assert "checksum is calculated over the NC-SI common header and Payload Body" in reference
+        assert "not over an Ethernet Frame" in reference
+        assert "Payload Length must be consistent" in reference
+        assert "trailing bytes" in reference
+        assert "reserved-field handling" in reference
+        assert "illegal-value validation" in reference
+        assert "Strict Decode" in reference
+        assert "Lenient Decode" in reference
+        assert "Validation Diagnostic" in reference
+        assert "ValidationError" not in reference
+        assert "DecodeError" not in reference
 
-        self.assertIn("## Canonical Wire Examples", reference)
-        self.assertIn("illustrative protocol examples", reference)
-        self.assertIn("not exhaustive test-vector coverage", reference)
+        assert "## Canonical Wire Examples" in reference
+        assert "illustrative protocol examples" in reference
+        assert "not exhaustive test-vector coverage" in reference
         expected_examples = (
             ("Control Command", "Get Version ID", "0001002a152200000000000000000000ffffeab3"),
             (
@@ -326,45 +343,39 @@ if third_party_imports:
             ("Malformed", "Invalid checksum", "0001002a152200000000000000000000ffffea00"),
         )
         for kind, name, payload_hex in expected_examples:
-            self.assertIn(kind, reference)
-            self.assertIn(name, reference)
-            self.assertIn(payload_hex, reference)
+            assert kind in reference
+            assert name in reference
+            assert payload_hex in reference
 
-        self.assertIn("NC-SI Payload example", reference)
-        self.assertIn("Wire Checksum", reference)
+        assert "NC-SI Payload example" in reference
+        assert "Wire Checksum" in reference
 
     def test_protocol_reference_separates_ncsi_codec_support_status_audit(self):
         reference = pathlib.Path("docs/ncsi-protocol-reference.md").read_text(encoding="utf-8")
 
-        self.assertIn("## ncsi-codec Support Status Audit", reference)
+        assert "## ncsi-codec Support Status Audit" in reference
         support_audit = reference.split("## ncsi-codec Support Status Audit", 1)[1]
         protocol_index = reference.split("## Complete Standard Control Command Set Opcode Index", 1)[1]
         protocol_index = protocol_index.split("## Command Family Field Layout Placeholders", 1)[0]
 
-        self.assertIn("does not redefine protocol semantics", support_audit)
-        self.assertIn("protocol reference first", support_audit)
-        self.assertIn(
-            "| Area | Protocol covered | Modeled | CLI encode | Decode | Tests | Gap |",
-            support_audit,
-        )
+        assert "does not redefine protocol semantics" in support_audit
+        assert "protocol reference first" in support_audit
+        assert "| Area | Protocol covered | Modeled | CLI encode | Decode | Tests | Gap |" in \
+            support_audit
         for label in ("Protocol covered", "Modeled", "CLI encode", "Decode", "Tests", "Gap"):
-            self.assertIn(label, support_audit)
+            assert label in support_audit
         for area in (
             "Complete Standard Control Command Set",
             "Standard AEN handling",
             "OEM Envelope handling",
             "PLDM-over-NC-SI-over-RBT Opaque Standard Body handling",
         ):
-            self.assertIn(area, support_audit)
-        self.assertIn("PLDM/RBT Opaque Standard Body messages", support_audit)
-        self.assertIn("Opaque Standard Body from Raw Body fallback", support_audit)
-        self.assertIn("public Python models", support_audit)
-        self.assertIn("parameterized Codec CLI encode subcommands", support_audit)
-        self.assertIn("public decode behavior", support_audit)
-        self.assertNotIn("_decode", support_audit)
-        self.assertNotIn("_encode", support_audit)
-        self.assertNotIn("| Protocol covered |", protocol_index)
-
-
-if __name__ == "__main__":
-    unittest.main()
+            assert area in support_audit
+        assert "PLDM/RBT Opaque Standard Body messages" in support_audit
+        assert "Opaque Standard Body from Raw Body fallback" in support_audit
+        assert "public Python models" in support_audit
+        assert "parameterized Codec CLI encode subcommands" in support_audit
+        assert "public decode behavior" in support_audit
+        assert "_decode" not in support_audit
+        assert "_encode" not in support_audit
+        assert "| Protocol covered |" not in protocol_index

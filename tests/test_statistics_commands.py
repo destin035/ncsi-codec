@@ -1,4 +1,3 @@
-import unittest
 
 from ncsi_codec import ChannelId, InstanceId, PackageId, decode_payload, encode_payload
 from ncsi_codec.models import (
@@ -10,7 +9,7 @@ from ncsi_codec.models import (
 )
 
 
-class StatisticsCommandsTests(unittest.TestCase):
+class StatisticsCommandsTests:
     def test_get_controller_packet_statistics_command_encodes_and_decodes(self):
         command = GetControllerPacketStatisticsCommand(
             package_id=PackageId(1),
@@ -20,8 +19,8 @@ class StatisticsCommandsTests(unittest.TestCase):
 
         encoded = encode_payload(command)
 
-        self.assertEqual(encoded.hex(), "0001002a182200000000000000000000ffffe7b3")
-        self.assertEqual(decode_payload(encoded).payload, command)
+        assert encoded.hex() == "0001002a182200000000000000000000ffffe7b3"
+        assert decode_payload(encoded).payload == command
 
     def test_get_controller_packet_statistics_response_encodes_and_decodes_counters(self):
         response = GetControllerPacketStatisticsResponse(
@@ -73,20 +72,18 @@ class StatisticsCommandsTests(unittest.TestCase):
 
         encoded = encode_payload(response)
 
-        self.assertEqual(
-            encoded.hex(),
-            "0001002a982200cc0000000000000000"
-            "0000000000000000000000010000000000000002"
-            "000000000000000300000000000000040000000000000005"
-            "000000000000000600000000000000070000000000000008"
-            "00000000000000090000000a0000000b0000000c0000000d"
-            "0000000e0000000f00000010000000110000001200000013"
-            "000000140000001500000016000000170000001800000019"
-            "0000001a0000001b0000001c0000001d0000001e0000001f"
-            "000000200000002100000022000000230000002400000025"
-            "00000000000000260000002700000028ffff63b3",
-        )
-        self.assertEqual(decode_payload(encoded).payload, response)
+        assert encoded.hex() == \
+            "0001002a982200cc0000000000000000" \
+            "0000000000000000000000010000000000000002" \
+            "000000000000000300000000000000040000000000000005" \
+            "000000000000000600000000000000070000000000000008" \
+            "00000000000000090000000a0000000b0000000c0000000d" \
+            "0000000e0000000f00000010000000110000001200000013" \
+            "000000140000001500000016000000170000001800000019" \
+            "0000001a0000001b0000001c0000001d0000001e0000001f" \
+            "000000200000002100000022000000230000002400000025" \
+            "00000000000000260000002700000028ffff63b3"
+        assert decode_payload(encoded).payload == response
 
     def test_get_ncsi_statistics_command_encodes_and_decodes(self):
         command = GetNcsiStatisticsCommand(
@@ -97,8 +94,8 @@ class StatisticsCommandsTests(unittest.TestCase):
 
         encoded = encode_payload(command)
 
-        self.assertEqual(encoded.hex(), "0001002a192200000000000000000000ffffe6b3")
-        self.assertEqual(decode_payload(encoded).payload, command)
+        assert encoded.hex() == "0001002a192200000000000000000000ffffe6b3"
+        assert decode_payload(encoded).payload == command
 
     def test_get_ncsi_statistics_response_encodes_and_decodes_counters(self):
         response = GetNcsiStatisticsResponse(
@@ -117,13 +114,11 @@ class StatisticsCommandsTests(unittest.TestCase):
 
         encoded = encode_payload(response)
 
-        self.assertEqual(
-            encoded.hex(),
-            "0001002a992200200000000000000000"
-            "0000000000000001000000020000000300000004"
-            "000000050000000600000007ffff6677",
-        )
-        self.assertEqual(decode_payload(encoded).payload, response)
+        assert encoded.hex() == \
+            "0001002a992200200000000000000000" \
+            "0000000000000001000000020000000300000004" \
+            "000000050000000600000007ffff6677"
+        assert decode_payload(encoded).payload == response
 
     def test_statistics_failed_response_decodes_as_protocol_data(self):
         decoded = decode_payload(
@@ -134,10 +129,6 @@ class StatisticsCommandsTests(unittest.TestCase):
             )
         )
 
-        self.assertIsInstance(decoded.payload, GetNcsiStatisticsResponse)
-        self.assertEqual(decoded.payload.response_result, ResponseResult(code=1, reason=2))
-        self.assertTrue(decoded.wire_checksum.valid)
-
-
-if __name__ == "__main__":
-    unittest.main()
+        assert isinstance(decoded.payload, GetNcsiStatisticsResponse)
+        assert decoded.payload.response_result == ResponseResult(code=1, reason=2)
+        assert decoded.wire_checksum.valid

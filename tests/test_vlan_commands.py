@@ -1,4 +1,3 @@
-import unittest
 
 from ncsi_codec import ChannelId, InstanceId, PackageId, ValidationError, decode_payload, encode_payload
 from ncsi_codec.models import (
@@ -11,9 +10,10 @@ from ncsi_codec.models import (
     SetVlanFilterCommand,
     SetVlanFilterResponse,
 )
+import pytest
 
 
-class VlanCommandsTests(unittest.TestCase):
+class VlanCommandsTests:
     def test_set_vlan_filter_command_encodes_and_decodes_filter_fields(self):
         command = SetVlanFilterCommand(
             package_id=PackageId(1),
@@ -26,12 +26,10 @@ class VlanCommandsTests(unittest.TestCase):
 
         encoded = encode_payload(command)
 
-        self.assertEqual(
-            encoded.hex(),
-            "0001002a0b22000800000000000000000000123400000501ffffdd76",
-        )
-        self.assertEqual(decode_payload(encoded).payload, command)
-        self.assertEqual(decode_payload(encoded, strict=False).payload, command)
+        assert encoded.hex() == \
+            "0001002a0b22000800000000000000000000123400000501ffffdd76"
+        assert decode_payload(encoded).payload == command
+        assert decode_payload(encoded, strict=False).payload == command
 
     def test_enable_and_disable_vlan_commands_encode_and_decode_through_public_api(self):
         examples = [
@@ -46,12 +44,11 @@ class VlanCommandsTests(unittest.TestCase):
         ]
 
         for command, expected_hex in examples:
-            with self.subTest(command=type(command).__name__):
-                encoded = encode_payload(command)
+            encoded = encode_payload(command)
 
-                self.assertEqual(encoded.hex(), expected_hex)
-                self.assertEqual(decode_payload(encoded).payload, command)
-                self.assertEqual(decode_payload(encoded, strict=False).payload, command)
+            assert encoded.hex() == expected_hex
+            assert decode_payload(encoded).payload == command
+            assert decode_payload(encoded, strict=False).payload == command
 
     def test_vlan_responses_encode_and_decode_response_result(self):
         examples = [
@@ -70,12 +67,11 @@ class VlanCommandsTests(unittest.TestCase):
         ]
 
         for response, expected_hex in examples:
-            with self.subTest(response=type(response).__name__):
-                encoded = encode_payload(response)
+            encoded = encode_payload(response)
 
-                self.assertEqual(encoded.hex(), expected_hex)
-                self.assertEqual(decode_payload(encoded).payload, response)
-                self.assertEqual(decode_payload(encoded, strict=False).payload, response)
+            assert encoded.hex() == expected_hex
+            assert decode_payload(encoded).payload == response
+            assert decode_payload(encoded, strict=False).payload == response
 
     def test_lenient_decode_preserves_set_vlan_filter_fields_with_reserved_field_diagnostic(self):
         malformed = encode_payload(
@@ -89,13 +85,12 @@ class VlanCommandsTests(unittest.TestCase):
             )
         )
 
-        with self.assertRaises(ValidationError):
+        with pytest.raises(ValidationError):
             decode_payload(malformed)
 
         decoded = decode_payload(malformed, strict=False)
 
-        self.assertEqual(
-            decoded.payload,
+        assert decoded.payload == \
             SetVlanFilterCommand(
                 package_id=PackageId(1),
                 channel_id=ChannelId(2),
@@ -103,10 +98,9 @@ class VlanCommandsTests(unittest.TestCase):
                 vlan_id=0x1234,
                 filter_index=5,
                 enable=1,
-            ),
-        )
-        self.assertEqual(decoded.diagnostics, ("reserved command fields",))
-        self.assertTrue(decoded.wire_checksum.valid)
+            )
+        assert decoded.diagnostics == ("reserved command fields",)
+        assert decoded.wire_checksum.valid
 
     def test_lenient_decode_preserves_vlan_fields_with_invalid_body_length_diagnostic(self):
         malformed_command = encode_payload(
@@ -120,16 +114,14 @@ class VlanCommandsTests(unittest.TestCase):
             )
         )
 
-        with self.assertRaises(ValidationError):
+        with pytest.raises(ValidationError):
             decode_payload(malformed_command)
 
         decoded_command = decode_payload(malformed_command, strict=False)
 
-        self.assertEqual(
-            decoded_command.payload,
-            EnableVlanCommand(PackageId(1), ChannelId(2), InstanceId(42), mode=3),
-        )
-        self.assertEqual(decoded_command.diagnostics, ("invalid known body length",))
+        assert decoded_command.payload == \
+            EnableVlanCommand(PackageId(1), ChannelId(2), InstanceId(42), mode=3)
+        assert decoded_command.diagnostics == ("invalid known body length",)
 
         malformed_response = encode_payload(
             RawPayload(
@@ -143,17 +135,11 @@ class VlanCommandsTests(unittest.TestCase):
             )
         )
 
-        with self.assertRaises(ValidationError):
+        with pytest.raises(ValidationError):
             decode_payload(malformed_response)
 
         decoded_response = decode_payload(malformed_response, strict=False)
 
-        self.assertEqual(
-            decoded_response.payload,
-            EnableVlanResponse(PackageId(1), ChannelId(2), InstanceId(42), ResponseResult(1, 2)),
-        )
-        self.assertEqual(decoded_response.diagnostics, ("invalid known body length",))
-
-
-if __name__ == "__main__":
-    unittest.main()
+        assert decoded_response.payload == \
+            EnableVlanResponse(PackageId(1), ChannelId(2), InstanceId(42), ResponseResult(1, 2))
+        assert decoded_response.diagnostics == ("invalid known body length",)

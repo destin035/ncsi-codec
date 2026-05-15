@@ -2,14 +2,13 @@ import json
 import subprocess
 import sys
 import tempfile
-import unittest
 from pathlib import Path
 
 
 VALID_GET_VERSION_ID = bytes.fromhex("0001002a152200000000000000000000ffffeab3")
 
 
-class CliPayloadIoTests(unittest.TestCase):
+class CliPayloadIoTests:
     def run_cli(self, *args, input_bytes=None):
         return subprocess.run(
             [sys.executable, "-m", "ncsi_codec", *args],
@@ -33,12 +32,12 @@ class CliPayloadIoTests(unittest.TestCase):
                 "--json",
             )
 
-        self.assertEqual(result.returncode, 0, result.stderr.decode())
+        assert result.returncode == 0, result.stderr.decode()
         decoded = json.loads(result.stdout.decode())
-        self.assertEqual(decoded["kind"], "control_command")
-        self.assertEqual(decoded["name"], "Get Version ID")
-        self.assertEqual(decoded["raw_hex"], VALID_GET_VERSION_ID.hex())
-        self.assertTrue(decoded["wire_checksum"]["valid"])
+        assert decoded["kind"] == "control_command"
+        assert decoded["name"] == "Get Version ID"
+        assert decoded["raw_hex"] == VALID_GET_VERSION_ID.hex()
+        assert decoded["wire_checksum"]["valid"]
 
     def test_cli_decodes_file_input_as_hex_text_when_requested(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -54,11 +53,11 @@ class CliPayloadIoTests(unittest.TestCase):
                 "--json",
             )
 
-        self.assertEqual(result.returncode, 0, result.stderr.decode())
+        assert result.returncode == 0, result.stderr.decode()
         decoded = json.loads(result.stdout.decode())
-        self.assertEqual(decoded["kind"], "control_command")
-        self.assertEqual(decoded["name"], "Get Version ID")
-        self.assertEqual(decoded["raw_hex"], VALID_GET_VERSION_ID.hex())
+        assert decoded["kind"] == "control_command"
+        assert decoded["name"] == "Get Version ID"
+        assert decoded["raw_hex"] == VALID_GET_VERSION_ID.hex()
 
     def test_cli_decodes_stdin_input_as_raw_bytes_when_requested(self):
         result = self.run_cli(
@@ -70,10 +69,10 @@ class CliPayloadIoTests(unittest.TestCase):
             input_bytes=VALID_GET_VERSION_ID,
         )
 
-        self.assertEqual(result.returncode, 0, result.stderr.decode())
+        assert result.returncode == 0, result.stderr.decode()
         decoded = json.loads(result.stdout.decode())
-        self.assertEqual(decoded["kind"], "control_command")
-        self.assertEqual(decoded["raw_hex"], VALID_GET_VERSION_ID.hex())
+        assert decoded["kind"] == "control_command"
+        assert decoded["raw_hex"] == VALID_GET_VERSION_ID.hex()
 
     def test_cli_decodes_stdin_input_as_hex_text_when_requested(self):
         result = self.run_cli(
@@ -85,10 +84,10 @@ class CliPayloadIoTests(unittest.TestCase):
             input_bytes=b"0001002a 15220000 00000000 00000000 ffffeab3\n",
         )
 
-        self.assertEqual(result.returncode, 0, result.stderr.decode())
+        assert result.returncode == 0, result.stderr.decode()
         decoded = json.loads(result.stdout.decode())
-        self.assertEqual(decoded["kind"], "control_command")
-        self.assertEqual(decoded["raw_hex"], VALID_GET_VERSION_ID.hex())
+        assert decoded["kind"] == "control_command"
+        assert decoded["raw_hex"] == VALID_GET_VERSION_ID.hex()
 
     def test_cli_encode_supports_pretty_hex_output(self):
         result = self.run_cli(
@@ -103,11 +102,9 @@ class CliPayloadIoTests(unittest.TestCase):
             "--pretty",
         )
 
-        self.assertEqual(result.returncode, 0, result.stderr.decode())
-        self.assertEqual(
-            result.stdout.decode().strip(),
-            "00 01 00 2a 15 22 00 00 00 00 00 00 00 00 00 00 ff ff ea b3",
-        )
+        assert result.returncode == 0, result.stderr.decode()
+        assert result.stdout.decode().strip() == \
+            "00 01 00 2a 15 22 00 00 00 00 00 00 00 00 00 00 ff ff ea b3"
 
     def test_cli_requires_input_format_for_file_input(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -116,9 +113,9 @@ class CliPayloadIoTests(unittest.TestCase):
 
             result = self.run_cli("decode", "--file", str(payload_path), "--json")
 
-        self.assertNotEqual(result.returncode, 0)
-        self.assertEqual(result.stdout, b"")
-        self.assertIn(b"--input-format is required with --file or --stdin", result.stderr)
+        assert result.returncode != 0
+        assert result.stdout == b""
+        assert b"--input-format is required with --file or --stdin" in result.stderr
 
     def test_cli_lenient_human_output_includes_trailing_bytes_and_diagnostics(self):
         result = self.run_cli(
@@ -128,12 +125,8 @@ class CliPayloadIoTests(unittest.TestCase):
             "--lenient",
         )
 
-        self.assertEqual(result.returncode, 0, result.stderr.decode())
+        assert result.returncode == 0, result.stderr.decode()
         output = result.stdout.decode()
-        self.assertIn("Raw Payload: " + (VALID_GET_VERSION_ID + b"\xaa\xbb").hex(), output)
-        self.assertIn("Trailing Bytes: aabb", output)
-        self.assertIn("Diagnostics: trailing bytes", output)
-
-
-if __name__ == "__main__":
-    unittest.main()
+        assert "Raw Payload: " + (VALID_GET_VERSION_ID + b"\xaa\xbb").hex() in output
+        assert "Trailing Bytes: aabb" in output
+        assert "Diagnostics: trailing bytes" in output

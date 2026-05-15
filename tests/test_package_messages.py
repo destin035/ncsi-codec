@@ -1,4 +1,3 @@
-import unittest
 
 from ncsi_codec import ChannelId, EncodeError, InstanceId, PackageId, ValidationError, decode_payload, encode_payload
 from ncsi_codec.models import (
@@ -9,9 +8,10 @@ from ncsi_codec.models import (
     RawPayload,
     ResponseResult,
 )
+import pytest
 
 
-class PackageMessagesTests(unittest.TestCase):
+class PackageMessagesTests:
     def test_get_package_status_command_encodes_and_decodes(self):
         command = GetPackageStatusCommand(
             package_id=PackageId(1),
@@ -21,9 +21,9 @@ class PackageMessagesTests(unittest.TestCase):
 
         encoded = encode_payload(command)
 
-        self.assertEqual(encoded.hex(), "0001002a1b2200000000000000000000ffffe4b3")
-        self.assertEqual(decode_payload(encoded).payload, command)
-        self.assertEqual(decode_payload(encoded, strict=False).payload, command)
+        assert encoded.hex() == "0001002a1b2200000000000000000000ffffe4b3"
+        assert decode_payload(encoded).payload == command
+        assert decode_payload(encoded, strict=False).payload == command
 
     def test_get_package_status_response_encodes_and_decodes_hardware_arbitration_status(self):
         response = GetPackageStatusResponse(
@@ -36,9 +36,9 @@ class PackageMessagesTests(unittest.TestCase):
 
         encoded = encode_payload(response)
 
-        self.assertEqual(encoded.hex(), "0001002a9b22000800000000000000000000000011223344ffff2045")
-        self.assertEqual(decode_payload(encoded).payload, response)
-        self.assertEqual(decode_payload(encoded, strict=False).payload, response)
+        assert encoded.hex() == "0001002a9b22000800000000000000000000000011223344ffff2045"
+        assert decode_payload(encoded).payload == response
+        assert decode_payload(encoded, strict=False).payload == response
 
     def test_get_package_uuid_command_encodes_and_decodes(self):
         command = GetPackageUuidCommand(
@@ -49,9 +49,9 @@ class PackageMessagesTests(unittest.TestCase):
 
         encoded = encode_payload(command)
 
-        self.assertEqual(encoded.hex(), "0001002a522200000000000000000000ffffadb3")
-        self.assertEqual(decode_payload(encoded).payload, command)
-        self.assertEqual(decode_payload(encoded, strict=False).payload, command)
+        assert encoded.hex() == "0001002a522200000000000000000000ffffadb3"
+        assert decode_payload(encoded).payload == command
+        assert decode_payload(encoded, strict=False).payload == command
 
     def test_get_package_uuid_response_encodes_and_decodes_raw_uuid_bytes(self):
         response = GetPackageUuidResponse(
@@ -64,13 +64,11 @@ class PackageMessagesTests(unittest.TestCase):
 
         encoded = encode_payload(response)
 
-        self.assertEqual(
-            encoded.hex(),
-            "0001002ad22200140000000000000000"
-            "0000000000112233445566778899aabbccddeefffffb715f",
-        )
-        self.assertEqual(decode_payload(encoded).payload, response)
-        self.assertEqual(decode_payload(encoded, strict=False).payload, response)
+        assert encoded.hex() == \
+            "0001002ad22200140000000000000000" \
+            "0000000000112233445566778899aabbccddeefffffb715f"
+        assert decode_payload(encoded).payload == response
+        assert decode_payload(encoded, strict=False).payload == response
 
     def test_strict_decode_rejects_invalid_package_message_response_lengths(self):
         examples = [
@@ -95,9 +93,8 @@ class PackageMessagesTests(unittest.TestCase):
         ]
 
         for payload in examples:
-            with self.subTest(packet_type=payload.packet_type):
-                with self.assertRaises(ValidationError):
-                    decode_payload(encode_payload(payload))
+            with pytest.raises(ValidationError):
+                decode_payload(encode_payload(payload))
 
     def test_get_package_uuid_response_rejects_non_sixteen_byte_uuid(self):
         response = GetPackageUuidResponse(
@@ -108,9 +105,5 @@ class PackageMessagesTests(unittest.TestCase):
             uuid=b"\x00" * 15,
         )
 
-        with self.assertRaises(EncodeError):
+        with pytest.raises(EncodeError):
             encode_payload(response)
-
-
-if __name__ == "__main__":
-    unittest.main()

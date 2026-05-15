@@ -1,4 +1,3 @@
-import unittest
 
 from ncsi_codec import ChannelId, InstanceId, PackageId, ValidationError, decode_payload, encode_payload
 from ncsi_codec.models import (
@@ -9,9 +8,10 @@ from ncsi_codec.models import (
     RawPayload,
     ResponseResult,
 )
+import pytest
 
 
-class DiscoveryCommandsTests(unittest.TestCase):
+class DiscoveryCommandsTests:
     def test_get_capabilities_command_encodes_and_decodes_through_public_api(self):
         command = GetCapabilitiesCommand(
             package_id=PackageId(1),
@@ -21,8 +21,8 @@ class DiscoveryCommandsTests(unittest.TestCase):
 
         encoded = encode_payload(command)
 
-        self.assertEqual(encoded.hex(), "0001002a162200000000000000000000ffffe9b3")
-        self.assertEqual(decode_payload(encoded).payload, command)
+        assert encoded.hex() == "0001002a162200000000000000000000ffffe9b3"
+        assert decode_payload(encoded).payload == command
 
     def test_get_capabilities_response_encodes_and_decodes_documented_fields(self):
         response = GetCapabilitiesResponse(
@@ -45,15 +45,13 @@ class DiscoveryCommandsTests(unittest.TestCase):
 
         encoded = encode_payload(response)
 
-        self.assertEqual(
-            encoded.hex(),
-            "0001002a962200200000000000000000"
-            "000000000000008300000011000000410000010000000009"
-            "0403020100000502ffff5caf",
-        )
+        assert encoded.hex() == \
+            "0001002a962200200000000000000000" \
+            "000000000000008300000011000000410000010000000009" \
+            "0403020100000502ffff5caf"
         decoded = decode_payload(encoded)
-        self.assertEqual(decoded.payload, response)
-        self.assertTrue(decoded.wire_checksum.valid)
+        assert decoded.payload == response
+        assert decoded.wire_checksum.valid
 
     def test_get_capabilities_failed_response_decodes_as_protocol_data(self):
         decoded = decode_payload(
@@ -64,9 +62,9 @@ class DiscoveryCommandsTests(unittest.TestCase):
             )
         )
 
-        self.assertIsInstance(decoded.payload, GetCapabilitiesResponse)
-        self.assertEqual(decoded.payload.response_result, ResponseResult(code=1, reason=2))
-        self.assertTrue(decoded.wire_checksum.valid)
+        assert isinstance(decoded.payload, GetCapabilitiesResponse)
+        assert decoded.payload.response_result == ResponseResult(code=1, reason=2)
+        assert decoded.wire_checksum.valid
 
     def test_get_parameters_command_encodes_and_decodes_through_public_api(self):
         command = GetParametersCommand(
@@ -77,8 +75,8 @@ class DiscoveryCommandsTests(unittest.TestCase):
 
         encoded = encode_payload(command)
 
-        self.assertEqual(encoded.hex(), "0001002a172200000000000000000000ffffe8b3")
-        self.assertEqual(decode_payload(encoded).payload, command)
+        assert encoded.hex() == "0001002a172200000000000000000000ffffe8b3"
+        assert decode_payload(encoded).payload == command
 
     def test_get_parameters_response_encodes_and_decodes_documented_fields(self):
         response = GetParametersResponse(
@@ -100,15 +98,13 @@ class DiscoveryCommandsTests(unittest.TestCase):
 
         encoded = encode_payload(response)
 
-        self.assertEqual(
-            encoded.hex(),
-            "0001002a972200280000000000000000"
-            "00000000010000a5010000030001000100010203"
-            "0400000105060000000000090a0b0c0d0e0f1234ffff2472",
-        )
+        assert encoded.hex() == \
+            "0001002a972200280000000000000000" \
+            "00000000010000a5010000030001000100010203" \
+            "0400000105060000000000090a0b0c0d0e0f1234ffff2472"
         decoded = decode_payload(encoded)
-        self.assertEqual(decoded.payload, response)
-        self.assertTrue(decoded.wire_checksum.valid)
+        assert decoded.payload == response
+        assert decoded.wire_checksum.valid
 
     def test_get_parameters_response_preserves_multiple_mac_addresses_and_vlan_tags(self):
         response = GetParametersResponse(
@@ -133,16 +129,14 @@ class DiscoveryCommandsTests(unittest.TestCase):
 
         encoded = encode_payload(response)
 
-        self.assertEqual(
-            encoded.hex(),
-            "0001002a972200300000000000000000"
-            "00000000020000a5020000030001000100010203"
-            "0400000105060000000000090a0b0c0d0e0f"
-            "1a1b1c1d1e1f12345678fffe779b",
-        )
+        assert encoded.hex() == \
+            "0001002a972200300000000000000000" \
+            "00000000020000a5020000030001000100010203" \
+            "0400000105060000000000090a0b0c0d0e0f" \
+            "1a1b1c1d1e1f12345678fffe779b"
         decoded = decode_payload(encoded)
-        self.assertEqual(decoded.payload, response)
-        self.assertTrue(decoded.wire_checksum.valid)
+        assert decoded.payload == response
+        assert decoded.wire_checksum.valid
 
     def test_get_parameters_response_preserves_empty_mac_address_and_vlan_tag_lists(self):
         response = GetParametersResponse(
@@ -164,15 +158,13 @@ class DiscoveryCommandsTests(unittest.TestCase):
 
         encoded = encode_payload(response)
 
-        self.assertEqual(
-            encoded.hex(),
-            "0001002a972200200000000000000000"
-            "000000000000000000000000000000000000000000000000"
-            "0000000000000000ffff6893",
-        )
+        assert encoded.hex() == \
+            "0001002a972200200000000000000000" \
+            "000000000000000000000000000000000000000000000000" \
+            "0000000000000000ffff6893"
         decoded = decode_payload(encoded)
-        self.assertEqual(decoded.payload, response)
-        self.assertTrue(decoded.wire_checksum.valid)
+        assert decoded.payload == response
+        assert decoded.wire_checksum.valid
 
     def test_get_parameters_response_derives_counts_from_lists(self):
         response = GetParametersResponse(
@@ -194,9 +186,9 @@ class DiscoveryCommandsTests(unittest.TestCase):
 
         encoded = encode_payload(response)
 
-        self.assertEqual(encoded[20], 1)
-        self.assertEqual(encoded[24], 1)
-        self.assertEqual(decode_payload(encoded).payload, response)
+        assert encoded[20] == 1
+        assert encoded[24] == 1
+        assert decode_payload(encoded).payload == response
 
     def test_get_parameters_failed_response_decodes_as_protocol_data(self):
         decoded = decode_payload(
@@ -207,9 +199,9 @@ class DiscoveryCommandsTests(unittest.TestCase):
             )
         )
 
-        self.assertIsInstance(decoded.payload, GetParametersResponse)
-        self.assertEqual(decoded.payload.response_result, ResponseResult(code=1, reason=0x7FFF))
-        self.assertTrue(decoded.wire_checksum.valid)
+        assert isinstance(decoded.payload, GetParametersResponse)
+        assert decoded.payload.response_result == ResponseResult(code=1, reason=0x7FFF)
+        assert decoded.wire_checksum.valid
 
     def test_lenient_decode_reports_get_parameters_observed_count_mismatch(self):
         malformed = encode_payload(
@@ -227,16 +219,12 @@ class DiscoveryCommandsTests(unittest.TestCase):
             )
         )
 
-        with self.assertRaises(ValidationError):
+        with pytest.raises(ValidationError):
             decode_payload(malformed)
 
         decoded = decode_payload(malformed, strict=False)
 
-        self.assertIsInstance(decoded.payload, GetParametersResponse)
-        self.assertEqual(decoded.diagnostics, ("list count fields do not match body length",))
-        self.assertEqual(decoded.payload.mac_addresses, (b"\x0a\x0b\x0c\x0d\x0e\x0f",))
-        self.assertEqual(decoded.payload.vlan_tags, ())
-
-
-if __name__ == "__main__":
-    unittest.main()
+        assert isinstance(decoded.payload, GetParametersResponse)
+        assert decoded.diagnostics == ("list count fields do not match body length",)
+        assert decoded.payload.mac_addresses == (b"\x0a\x0b\x0c\x0d\x0e\x0f",)
+        assert decoded.payload.vlan_tags == ()

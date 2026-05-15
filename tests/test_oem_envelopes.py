@@ -1,10 +1,10 @@
-import unittest
 
 from ncsi_codec import ChannelId, InstanceId, PackageId, decode_payload, encode_payload
 from ncsi_codec.models import IanaEnterpriseNumber, OemControlCommand, OemControlResponse, ResponseResult
+import pytest
 
 
-class OemEnvelopeTests(unittest.TestCase):
+class OemEnvelopeTests:
     def test_oem_control_command_encodes_and_decodes_envelope(self):
         command = OemControlCommand(
             package_id=PackageId(1),
@@ -16,10 +16,10 @@ class OemEnvelopeTests(unittest.TestCase):
 
         encoded = encode_payload(command)
 
-        self.assertEqual(encoded.hex(), "0001002a50220008000000000000000000112233deadbeeffffdefcb")
+        assert encoded.hex() == "0001002a50220008000000000000000000112233deadbeeffffdefcb"
         decoded = decode_payload(encoded)
-        self.assertEqual(decoded.payload, command)
-        self.assertTrue(decoded.wire_checksum.valid)
+        assert decoded.payload == command
+        assert decoded.wire_checksum.valid
 
     def test_oem_control_response_encodes_and_decodes_envelope(self):
         response = OemControlResponse(
@@ -33,19 +33,15 @@ class OemEnvelopeTests(unittest.TestCase):
 
         encoded = encode_payload(response)
 
-        self.assertEqual(encoded.hex(), "0001002ad022000c00000000000000000001000200112233cafebabefffd87a4")
+        assert encoded.hex() == "0001002ad022000c00000000000000000001000200112233cafebabefffd87a4"
         decoded = decode_payload(encoded)
-        self.assertEqual(decoded.payload, response)
-        self.assertTrue(decoded.wire_checksum.valid)
+        assert decoded.payload == response
+        assert decoded.wire_checksum.valid
 
     def test_iana_enterprise_number_is_24_bit(self):
-        self.assertEqual(IanaEnterpriseNumber(0xFFFFFF).value, 0xFFFFFF)
+        assert IanaEnterpriseNumber(0xFFFFFF).value == 0xFFFFFF
 
-        with self.assertRaises(ValueError):
+        with pytest.raises(ValueError):
             IanaEnterpriseNumber(-1)
-        with self.assertRaises(ValueError):
+        with pytest.raises(ValueError):
             IanaEnterpriseNumber(0x1000000)
-
-
-if __name__ == "__main__":
-    unittest.main()

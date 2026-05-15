@@ -1,4 +1,3 @@
-import unittest
 
 from ncsi_codec import ChannelId, EncodeError, InstanceId, PackageId, ValidationError, decode_payload, encode_payload
 from ncsi_codec.models import (
@@ -15,9 +14,10 @@ from ncsi_codec.models import (
     SetMacAddressCommand,
     SetMacAddressResponse,
 )
+import pytest
 
 
-class MacFilterCommandsTests(unittest.TestCase):
+class MacFilterCommandsTests:
     def test_set_mac_address_command_encodes_and_decodes_wire_fields(self):
         command = SetMacAddressCommand(
             package_id=PackageId(1),
@@ -30,12 +30,10 @@ class MacFilterCommandsTests(unittest.TestCase):
 
         encoded = encode_payload(command)
 
-        self.assertEqual(
-            encoded.hex(),
-            "0001002a0e22000800000000000000000a0b0c0d0e0f0501ffffc883",
-        )
-        self.assertEqual(decode_payload(encoded).payload, command)
-        self.assertEqual(decode_payload(encoded, strict=False).payload, command)
+        assert encoded.hex() == \
+            "0001002a0e22000800000000000000000a0b0c0d0e0f0501ffffc883"
+        assert decode_payload(encoded).payload == command
+        assert decode_payload(encoded, strict=False).payload == command
 
     def test_set_mac_address_response_encodes_and_decodes_response_result(self):
         response = SetMacAddressResponse(
@@ -47,9 +45,9 @@ class MacFilterCommandsTests(unittest.TestCase):
 
         encoded = encode_payload(response)
 
-        self.assertEqual(encoded.hex(), "0001002a8e220004000000000000000000010002ffff71ac")
-        self.assertEqual(decode_payload(encoded).payload, response)
-        self.assertEqual(decode_payload(encoded, strict=False).payload, response)
+        assert encoded.hex() == "0001002a8e220004000000000000000000010002ffff71ac"
+        assert decode_payload(encoded).payload == response
+        assert decode_payload(encoded, strict=False).payload == response
 
     def test_filter_commands_encode_and_decode_through_public_api(self):
         examples = [
@@ -72,12 +70,11 @@ class MacFilterCommandsTests(unittest.TestCase):
         ]
 
         for command, expected_hex in examples:
-            with self.subTest(command=type(command).__name__):
-                encoded = encode_payload(command)
+            encoded = encode_payload(command)
 
-                self.assertEqual(encoded.hex(), expected_hex)
-                self.assertEqual(decode_payload(encoded).payload, command)
-                self.assertEqual(decode_payload(encoded, strict=False).payload, command)
+            assert encoded.hex() == expected_hex
+            assert decode_payload(encoded).payload == command
+            assert decode_payload(encoded, strict=False).payload == command
 
     def test_filter_responses_encode_and_decode_response_result(self):
         examples = [
@@ -100,12 +97,11 @@ class MacFilterCommandsTests(unittest.TestCase):
         ]
 
         for response, expected_hex in examples:
-            with self.subTest(response=type(response).__name__):
-                encoded = encode_payload(response)
+            encoded = encode_payload(response)
 
-                self.assertEqual(encoded.hex(), expected_hex)
-                self.assertEqual(decode_payload(encoded).payload, response)
-                self.assertEqual(decode_payload(encoded, strict=False).payload, response)
+            assert encoded.hex() == expected_hex
+            assert decode_payload(encoded).payload == response
+            assert decode_payload(encoded, strict=False).payload == response
 
     def test_set_mac_address_rejects_non_six_byte_mac_address(self):
         command = SetMacAddressCommand(
@@ -117,7 +113,7 @@ class MacFilterCommandsTests(unittest.TestCase):
             address_type_and_operation=1,
         )
 
-        with self.assertRaises(EncodeError):
+        with pytest.raises(EncodeError):
             encode_payload(command)
 
     def test_lenient_decode_preserves_filter_fields_with_invalid_body_length_diagnostic(self):
@@ -132,16 +128,14 @@ class MacFilterCommandsTests(unittest.TestCase):
             )
         )
 
-        with self.assertRaises(ValidationError):
+        with pytest.raises(ValidationError):
             decode_payload(malformed_command)
 
         decoded_command = decode_payload(malformed_command, strict=False)
 
-        self.assertEqual(
-            decoded_command.payload,
-            EnableBroadcastFilteringCommand(PackageId(1), ChannelId(2), InstanceId(42), mode=0x11223344),
-        )
-        self.assertEqual(decoded_command.diagnostics, ("invalid known body length",))
+        assert decoded_command.payload == \
+            EnableBroadcastFilteringCommand(PackageId(1), ChannelId(2), InstanceId(42), mode=0x11223344)
+        assert decoded_command.diagnostics == ("invalid known body length",)
 
         malformed_response = encode_payload(
             RawPayload(
@@ -155,16 +149,14 @@ class MacFilterCommandsTests(unittest.TestCase):
             )
         )
 
-        with self.assertRaises(ValidationError):
+        with pytest.raises(ValidationError):
             decode_payload(malformed_response)
 
         decoded_response = decode_payload(malformed_response, strict=False)
 
-        self.assertEqual(
-            decoded_response.payload,
-            EnableBroadcastFilteringResponse(PackageId(1), ChannelId(2), InstanceId(42), ResponseResult(1, 2)),
-        )
-        self.assertEqual(decoded_response.diagnostics, ("invalid known body length",))
+        assert decoded_response.payload == \
+            EnableBroadcastFilteringResponse(PackageId(1), ChannelId(2), InstanceId(42), ResponseResult(1, 2))
+        assert decoded_response.diagnostics == ("invalid known body length",)
 
     def test_lenient_decode_preserves_set_mac_address_fields_with_invalid_body_length_diagnostic(self):
         malformed = encode_payload(
@@ -178,13 +170,12 @@ class MacFilterCommandsTests(unittest.TestCase):
             )
         )
 
-        with self.assertRaises(ValidationError):
+        with pytest.raises(ValidationError):
             decode_payload(malformed)
 
         decoded = decode_payload(malformed, strict=False)
 
-        self.assertEqual(
-            decoded.payload,
+        assert decoded.payload == \
             SetMacAddressCommand(
                 package_id=PackageId(1),
                 channel_id=ChannelId(2),
@@ -192,10 +183,5 @@ class MacFilterCommandsTests(unittest.TestCase):
                 mac_address=b"\x0a\x0b\x0c\x0d\x0e\x0f",
                 mac_address_index=5,
                 address_type_and_operation=1,
-            ),
-        )
-        self.assertEqual(decoded.diagnostics, ("invalid known body length",))
-
-
-if __name__ == "__main__":
-    unittest.main()
+            )
+        assert decoded.diagnostics == ("invalid known body length",)

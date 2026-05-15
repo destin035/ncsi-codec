@@ -1,10 +1,9 @@
 import json
 import subprocess
 import sys
-import unittest
 
 
-class CliTracerTests(unittest.TestCase):
+class CliTracerTests:
     def run_cli(self, *args):
         return subprocess.run(
             [sys.executable, "-m", "ncsi_codec", *args],
@@ -17,7 +16,7 @@ class CliTracerTests(unittest.TestCase):
     def test_cli_help_lists_complete_standard_encode_subcommands(self):
         result = self.run_cli("encode", "--help")
 
-        self.assertEqual(result.returncode, 0, result.stderr)
+        assert result.returncode == 0, result.stderr
         expected_subcommands = (
             "clear-initial-state",
             "clear-initial-state-response",
@@ -87,8 +86,7 @@ class CliTracerTests(unittest.TestCase):
             "get-mc-mac-address-response",
         )
         for subcommand in expected_subcommands:
-            with self.subTest(subcommand=subcommand):
-                self.assertIn(subcommand, result.stdout)
+            assert subcommand in result.stdout
 
     def test_cli_encodes_newly_exposed_standard_responses(self):
         examples = [
@@ -116,20 +114,19 @@ class CliTracerTests(unittest.TestCase):
             ),
         ]
         for command_args, expected_hex in examples:
-            with self.subTest(command=command_args[0]):
-                result = self.run_cli(
-                    "encode",
-                    *command_args,
-                    "--package-id",
-                    "1",
-                    "--channel-id",
-                    "2",
-                    "--instance-id",
-                    "42",
-                )
+            result = self.run_cli(
+                "encode",
+                *command_args,
+                "--package-id",
+                "1",
+                "--channel-id",
+                "2",
+                "--instance-id",
+                "42",
+            )
 
-                self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertEqual(result.stdout.strip(), expected_hex)
+            assert result.returncode == 0, result.stderr
+            assert result.stdout.strip() == expected_hex
 
     def test_cli_encodes_get_version_id_command_as_normalized_hex(self):
         result = self.run_cli(
@@ -143,12 +140,10 @@ class CliTracerTests(unittest.TestCase):
             "42",
         )
 
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(
-            result.stdout.strip(),
-            "0001002a152200000000000000000000ffffeab3",
-        )
-        self.assertEqual(result.stderr, "")
+        assert result.returncode == 0, result.stderr
+        assert result.stdout.strip() == \
+            "0001002a152200000000000000000000ffffeab3"
+        assert result.stderr == ""
 
     def test_cli_encode_supports_explicit_checksum_override(self):
         result = self.run_cli(
@@ -164,11 +159,9 @@ class CliTracerTests(unittest.TestCase):
             "0x12345678",
         )
 
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(
-            result.stdout.strip(),
-            "0001002a15220000000000000000000012345678",
-        )
+        assert result.returncode == 0, result.stderr
+        assert result.stdout.strip() == \
+            "0001002a15220000000000000000000012345678"
 
     def test_cli_encodes_lifecycle_commands_as_normalized_hex(self):
         examples = [
@@ -198,20 +191,19 @@ class CliTracerTests(unittest.TestCase):
             ),
         ]
         for command_args, expected_hex in examples:
-            with self.subTest(command=command_args[0]):
-                result = self.run_cli(
-                    "encode",
-                    *command_args,
-                    "--package-id",
-                    "1",
-                    "--channel-id",
-                    "2",
-                    "--instance-id",
-                    "42",
-                )
+            result = self.run_cli(
+                "encode",
+                *command_args,
+                "--package-id",
+                "1",
+                "--channel-id",
+                "2",
+                "--instance-id",
+                "42",
+            )
 
-                self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertEqual(result.stdout.strip(), expected_hex)
+            assert result.returncode == 0, result.stderr
+            assert result.stdout.strip() == expected_hex
 
     def test_cli_encodes_link_tx_and_aen_commands_as_normalized_hex(self):
         examples = [
@@ -237,20 +229,19 @@ class CliTracerTests(unittest.TestCase):
             ),
         ]
         for command_args, expected_hex in examples:
-            with self.subTest(command=command_args[0]):
-                result = self.run_cli(
-                    "encode",
-                    *command_args,
-                    "--package-id",
-                    "1",
-                    "--channel-id",
-                    "2",
-                    "--instance-id",
-                    "42",
-                )
+            result = self.run_cli(
+                "encode",
+                *command_args,
+                "--package-id",
+                "1",
+                "--channel-id",
+                "2",
+                "--instance-id",
+                "42",
+            )
 
-                self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertEqual(result.stdout.strip(), expected_hex)
+            assert result.returncode == 0, result.stderr
+            assert result.stdout.strip() == expected_hex
 
     def test_cli_encodes_vlan_commands_and_responses_as_normalized_hex(self):
         examples = [
@@ -280,20 +271,19 @@ class CliTracerTests(unittest.TestCase):
             ),
         ]
         for command_args, expected_hex in examples:
-            with self.subTest(command=command_args[0]):
-                result = self.run_cli(
-                    "encode",
-                    *command_args,
-                    "--package-id",
-                    "1",
-                    "--channel-id",
-                    "2",
-                    "--instance-id",
-                    "42",
-                )
+            result = self.run_cli(
+                "encode",
+                *command_args,
+                "--package-id",
+                "1",
+                "--channel-id",
+                "2",
+                "--instance-id",
+                "42",
+            )
 
-                self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertEqual(result.stdout.strip(), expected_hex)
+            assert result.returncode == 0, result.stderr
+            assert result.stdout.strip() == expected_hex
 
     def test_cli_encodes_mac_and_filter_commands_as_normalized_hex(self):
         examples = [
@@ -327,20 +317,19 @@ class CliTracerTests(unittest.TestCase):
             ),
         ]
         for command_args, expected_hex in examples:
-            with self.subTest(command=command_args[0]):
-                result = self.run_cli(
-                    "encode",
-                    *command_args,
-                    "--package-id",
-                    "1",
-                    "--channel-id",
-                    "2",
-                    "--instance-id",
-                    "42",
-                )
+            result = self.run_cli(
+                "encode",
+                *command_args,
+                "--package-id",
+                "1",
+                "--channel-id",
+                "2",
+                "--instance-id",
+                "42",
+            )
 
-                self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertEqual(result.stdout.strip(), expected_hex)
+            assert result.returncode == 0, result.stderr
+            assert result.stdout.strip() == expected_hex
 
     def test_cli_encodes_mac_and_filter_responses_as_normalized_hex(self):
         examples = [
@@ -366,20 +355,19 @@ class CliTracerTests(unittest.TestCase):
             ),
         ]
         for command_args, expected_hex in examples:
-            with self.subTest(command=command_args[0]):
-                result = self.run_cli(
-                    "encode",
-                    *command_args,
-                    "--package-id",
-                    "1",
-                    "--channel-id",
-                    "2",
-                    "--instance-id",
-                    "42",
-                )
+            result = self.run_cli(
+                "encode",
+                *command_args,
+                "--package-id",
+                "1",
+                "--channel-id",
+                "2",
+                "--instance-id",
+                "42",
+            )
 
-                self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertEqual(result.stdout.strip(), expected_hex)
+            assert result.returncode == 0, result.stderr
+            assert result.stdout.strip() == expected_hex
 
     def test_cli_encodes_flow_control_command_and_response_as_normalized_hex(self):
         examples = [
@@ -393,20 +381,19 @@ class CliTracerTests(unittest.TestCase):
             ),
         ]
         for command_args, expected_hex in examples:
-            with self.subTest(command=command_args[0]):
-                result = self.run_cli(
-                    "encode",
-                    *command_args,
-                    "--package-id",
-                    "1",
-                    "--channel-id",
-                    "2",
-                    "--instance-id",
-                    "42",
-                )
+            result = self.run_cli(
+                "encode",
+                *command_args,
+                "--package-id",
+                "1",
+                "--channel-id",
+                "2",
+                "--instance-id",
+                "42",
+            )
 
-                self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertEqual(result.stdout.strip(), expected_hex)
+            assert result.returncode == 0, result.stderr
+            assert result.stdout.strip() == expected_hex
 
     def test_cli_encodes_statistics_commands_as_normalized_hex(self):
         examples = [
@@ -436,20 +423,19 @@ class CliTracerTests(unittest.TestCase):
             ),
         ]
         for command, expected_hex in examples:
-            with self.subTest(command=command):
-                result = self.run_cli(
-                    "encode",
-                    command,
-                    "--package-id",
-                    "1",
-                    "--channel-id",
-                    "2",
-                    "--instance-id",
-                    "42",
-                )
+            result = self.run_cli(
+                "encode",
+                command,
+                "--package-id",
+                "1",
+                "--channel-id",
+                "2",
+                "--instance-id",
+                "42",
+            )
 
-                self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertEqual(result.stdout.strip(), expected_hex)
+            assert result.returncode == 0, result.stderr
+            assert result.stdout.strip() == expected_hex
 
     def test_cli_encodes_package_status_and_uuid_responses_as_normalized_hex(self):
         examples = [
@@ -476,20 +462,19 @@ class CliTracerTests(unittest.TestCase):
             ),
         ]
         for command_args, expected_hex in examples:
-            with self.subTest(command=command_args[0]):
-                result = self.run_cli(
-                    "encode",
-                    *command_args,
-                    "--package-id",
-                    "1",
-                    "--channel-id",
-                    "2",
-                    "--instance-id",
-                    "42",
-                )
+            result = self.run_cli(
+                "encode",
+                *command_args,
+                "--package-id",
+                "1",
+                "--channel-id",
+                "2",
+                "--instance-id",
+                "42",
+            )
 
-                self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertEqual(result.stdout.strip(), expected_hex)
+            assert result.returncode == 0, result.stderr
+            assert result.stdout.strip() == expected_hex
 
     def test_cli_encodes_pass_through_statistics_response_as_normalized_hex(self):
         result = self.run_cli(
@@ -525,13 +510,11 @@ class CliTracerTests(unittest.TestCase):
             "9",
         )
 
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(
-            result.stdout.strip(),
-            "0001002a9a2200280000000000000000"
-            "0000000000000001000000020000000300000004"
-            "0000000500000006000000070000000800000009ffff655e",
-        )
+        assert result.returncode == 0, result.stderr
+        assert result.stdout.strip() == \
+            "0001002a9a2200280000000000000000" \
+            "0000000000000001000000020000000300000004" \
+            "0000000500000006000000070000000800000009ffff655e"
 
     def test_cli_encodes_get_parameters_response_with_repeated_lists_as_normalized_hex(self):
         result = self.run_cli(
@@ -573,14 +556,12 @@ class CliTracerTests(unittest.TestCase):
             "0x5678",
         )
 
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(
-            result.stdout.strip(),
-            "0001002a972200300000000000000000"
-            "00000000020000a5020000030001000100010203"
-            "0400000105060000000000090a0b0c0d0e0f"
-            "1a1b1c1d1e1f12345678fffe779b",
-        )
+        assert result.returncode == 0, result.stderr
+        assert result.stdout.strip() == \
+            "0001002a972200300000000000000000" \
+            "00000000020000a5020000030001000100010203" \
+            "0400000105060000000000090a0b0c0d0e0f" \
+            "1a1b1c1d1e1f12345678fffe779b"
 
     def test_cli_encodes_get_mc_mac_address_response_with_repeated_addresses_as_normalized_hex(self):
         result = self.run_cli(
@@ -598,12 +579,10 @@ class CliTracerTests(unittest.TestCase):
             "1a:1b:1c:1d:1e:1f",
         )
 
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(
-            result.stdout.strip(),
-            "0001002ad82200140000000000000000"
-            "00000000020000000a0b0c0d0e0f1a1b1c1d1e1ffffead21",
-        )
+        assert result.returncode == 0, result.stderr
+        assert result.stdout.strip() == \
+            "0001002ad82200140000000000000000" \
+            "00000000020000000a0b0c0d0e0f1a1b1c1d1e1ffffead21"
 
     def test_cli_encodes_link_status_change_aen_as_normalized_hex(self):
         result = self.run_cli(
@@ -621,8 +600,8 @@ class CliTracerTests(unittest.TestCase):
             "0x11223344",
         )
 
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stdout.strip(), "0001002aff22000c0000000000000000000000008000000111223344fffe3c40")
+        assert result.returncode == 0, result.stderr
+        assert result.stdout.strip() == "0001002aff22000c0000000000000000000000008000000111223344fffe3c40"
 
     def test_cli_encodes_configuration_required_aen_as_normalized_hex(self):
         result = self.run_cli(
@@ -636,8 +615,8 @@ class CliTracerTests(unittest.TestCase):
             "42",
         )
 
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stdout.strip(), "0001002aff220004000000000000000000000001ffff00ae")
+        assert result.returncode == 0, result.stderr
+        assert result.stdout.strip() == "0001002aff220004000000000000000000000001ffff00ae"
 
     def test_cli_encodes_host_driver_status_change_aen_as_normalized_hex(self):
         result = self.run_cli(
@@ -653,8 +632,8 @@ class CliTracerTests(unittest.TestCase):
             "0x80000001",
         )
 
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stdout.strip(), "0001002aff22000800000000000000000000000280000001fffe80a8")
+        assert result.returncode == 0, result.stderr
+        assert result.stdout.strip() == "0001002aff22000800000000000000000000000280000001fffe80a8"
 
     def test_cli_encodes_oem_command_as_normalized_hex(self):
         result = self.run_cli(
@@ -672,8 +651,8 @@ class CliTracerTests(unittest.TestCase):
             "deadbeef",
         )
 
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stdout.strip(), "0001002a50220008000000000000000000112233deadbeeffffdefcb")
+        assert result.returncode == 0, result.stderr
+        assert result.stdout.strip() == "0001002a50220008000000000000000000112233deadbeeffffdefcb"
 
     def test_cli_encodes_oem_response_as_normalized_hex(self):
         result = self.run_cli(
@@ -695,8 +674,8 @@ class CliTracerTests(unittest.TestCase):
             "cafebabe",
         )
 
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stdout.strip(), "0001002ad022000c00000000000000000001000200112233cafebabefffd87a4")
+        assert result.returncode == 0, result.stderr
+        assert result.stdout.strip() == "0001002ad022000c00000000000000000001000200112233cafebabefffd87a4"
 
     def test_cli_encodes_pldm_request_over_ncsi_over_rbt_command_as_normalized_hex(self):
         result = self.run_cli(
@@ -712,8 +691,8 @@ class CliTracerTests(unittest.TestCase):
             "80010203deadbe",
         )
 
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stdout.strip(), "0001002a51220007000000000000000080010203deadbe00fffd8ffb")
+        assert result.returncode == 0, result.stderr
+        assert result.stdout.strip() == "0001002a51220007000000000000000080010203deadbe00fffd8ffb"
 
     def test_cli_encodes_pldm_rbt_messages_as_normalized_hex(self):
         examples = [
@@ -767,20 +746,19 @@ class CliTracerTests(unittest.TestCase):
             ),
         ]
         for command_args, expected_hex in examples:
-            with self.subTest(command=command_args[0]):
-                result = self.run_cli(
-                    "encode",
-                    *command_args,
-                    "--package-id",
-                    "1",
-                    "--channel-id",
-                    "2",
-                    "--instance-id",
-                    "42",
-                )
+            result = self.run_cli(
+                "encode",
+                *command_args,
+                "--package-id",
+                "1",
+                "--channel-id",
+                "2",
+                "--instance-id",
+                "42",
+            )
 
-                self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertEqual(result.stdout.strip(), expected_hex)
+            assert result.returncode == 0, result.stderr
+            assert result.stdout.strip() == expected_hex
 
     def test_cli_encodes_get_capabilities_command_as_normalized_hex(self):
         result = self.run_cli(
@@ -794,11 +772,9 @@ class CliTracerTests(unittest.TestCase):
             "42",
         )
 
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(
-            result.stdout.strip(),
-            "0001002a162200000000000000000000ffffe9b3",
-        )
+        assert result.returncode == 0, result.stderr
+        assert result.stdout.strip() == \
+            "0001002a162200000000000000000000ffffe9b3"
 
     def test_cli_encodes_get_parameters_command_as_normalized_hex(self):
         result = self.run_cli(
@@ -812,11 +788,9 @@ class CliTracerTests(unittest.TestCase):
             "42",
         )
 
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(
-            result.stdout.strip(),
-            "0001002a172200000000000000000000ffffe8b3",
-        )
+        assert result.returncode == 0, result.stderr
+        assert result.stdout.strip() == \
+            "0001002a172200000000000000000000ffffe8b3"
 
     def test_cli_encodes_raw_command(self):
         result = self.run_cli(
@@ -834,11 +808,9 @@ class CliTracerTests(unittest.TestCase):
             "de ad be ef",
         )
 
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(
-            result.stdout.strip(),
-            "0001002a302200040000000000000000deadbeeffffe3213",
-        )
+        assert result.returncode == 0, result.stderr
+        assert result.stdout.strip() == \
+            "0001002a302200040000000000000000deadbeeffffe3213"
 
     def test_cli_encodes_raw_response(self):
         result = self.run_cli(
@@ -860,11 +832,9 @@ class CliTracerTests(unittest.TestCase):
             "deadbeef",
         )
 
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(
-            result.stdout.strip(),
-            "0001002ab0220008000000000000000000010002deadbeeffffdb20c",
-        )
+        assert result.returncode == 0, result.stderr
+        assert result.stdout.strip() == \
+            "0001002ab0220008000000000000000000010002deadbeeffffdb20c"
 
     def test_cli_encodes_raw_aen(self):
         result = self.run_cli(
@@ -882,11 +852,9 @@ class CliTracerTests(unittest.TestCase):
             "aabbccdd",
         )
 
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(
-            result.stdout.strip(),
-            "0001002aff220008000000000000000000000099aabbccddfffd887a",
-        )
+        assert result.returncode == 0, result.stderr
+        assert result.stdout.strip() == \
+            "0001002aff220008000000000000000000000099aabbccddfffd887a"
 
     def test_cli_decodes_get_version_id_command_as_json(self):
         result = self.run_cli(
@@ -896,16 +864,16 @@ class CliTracerTests(unittest.TestCase):
             "--json",
         )
 
-        self.assertEqual(result.returncode, 0, result.stderr)
+        assert result.returncode == 0, result.stderr
         decoded = json.loads(result.stdout)
-        self.assertEqual(decoded["kind"], "control_command")
-        self.assertEqual(decoded["name"], "Get Version ID")
-        self.assertEqual(decoded["package_id"], 1)
-        self.assertEqual(decoded["channel_id"], 2)
-        self.assertEqual(decoded["instance_id"], 42)
-        self.assertEqual(decoded["wire_checksum"]["hex"], "ffffeab3")
-        self.assertTrue(decoded["wire_checksum"]["valid"])
-        self.assertEqual(decoded["raw_hex"], "0001002a152200000000000000000000ffffeab3")
+        assert decoded["kind"] == "control_command"
+        assert decoded["name"] == "Get Version ID"
+        assert decoded["package_id"] == 1
+        assert decoded["channel_id"] == 2
+        assert decoded["instance_id"] == 42
+        assert decoded["wire_checksum"]["hex"] == "ffffeab3"
+        assert decoded["wire_checksum"]["valid"]
+        assert decoded["raw_hex"] == "0001002a152200000000000000000000ffffeab3"
 
     def test_cli_decodes_get_version_id_command_as_human_readable_output(self):
         result = self.run_cli(
@@ -914,12 +882,12 @@ class CliTracerTests(unittest.TestCase):
             "0001002a152200000000000000000000ffffeab3",
         )
 
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("Control Command: Get Version ID", result.stdout)
-        self.assertIn("Package ID: 1", result.stdout)
-        self.assertIn("Channel ID: 2", result.stdout)
-        self.assertIn("Instance ID: 42", result.stdout)
-        self.assertIn("Wire Checksum: 0xffffeab3 (valid)", result.stdout)
+        assert result.returncode == 0, result.stderr
+        assert "Control Command: Get Version ID" in result.stdout
+        assert "Package ID: 1" in result.stdout
+        assert "Channel ID: 2" in result.stdout
+        assert "Instance ID: 42" in result.stdout
+        assert "Wire Checksum: 0xffffeab3 (valid)" in result.stdout
 
     def test_cli_decodes_pldm_rbt_command_as_json_with_opaque_standard_body(self):
         result = self.run_cli(
@@ -929,13 +897,13 @@ class CliTracerTests(unittest.TestCase):
             "--json",
         )
 
-        self.assertEqual(result.returncode, 0, result.stderr)
+        assert result.returncode == 0, result.stderr
         decoded = json.loads(result.stdout)
-        self.assertEqual(decoded["kind"], "control_command")
-        self.assertEqual(decoded["name"], "PLDM Request over NC-SI over RBT")
-        self.assertEqual(decoded["body_kind"], "opaque_standard_body")
-        self.assertEqual(decoded["opaque_body_hex"], "80010203deadbe")
-        self.assertNotEqual(decoded["kind"], "raw_payload")
+        assert decoded["kind"] == "control_command"
+        assert decoded["name"] == "PLDM Request over NC-SI over RBT"
+        assert decoded["body_kind"] == "opaque_standard_body"
+        assert decoded["opaque_body_hex"] == "80010203deadbe"
+        assert decoded["kind"] != "raw_payload"
 
     def test_cli_decodes_pldm_rbt_response_as_human_readable_output(self):
         result = self.run_cli(
@@ -944,11 +912,11 @@ class CliTracerTests(unittest.TestCase):
             "0001002ad122000c0000000000000000000000008001020300cafebafffdad1f",
         )
 
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("Control Response: PLDM Request over NC-SI over RBT", result.stdout)
-        self.assertIn("Opaque Standard Body: 8001020300cafeba", result.stdout)
-        self.assertIn("Response Code: 0", result.stdout)
-        self.assertIn("Wire Checksum: 0xfffdad1f (valid)", result.stdout)
+        assert result.returncode == 0, result.stderr
+        assert "Control Response: PLDM Request over NC-SI over RBT" in result.stdout
+        assert "Opaque Standard Body: 8001020300cafeba" in result.stdout
+        assert "Response Code: 0" in result.stdout
+        assert "Wire Checksum: 0xfffdad1f (valid)" in result.stdout
 
     def test_cli_decodes_query_pending_nc_pldm_request_command_as_json(self):
         result = self.run_cli(
@@ -958,11 +926,11 @@ class CliTracerTests(unittest.TestCase):
             "--json",
         )
 
-        self.assertEqual(result.returncode, 0, result.stderr)
+        assert result.returncode == 0, result.stderr
         decoded = json.loads(result.stdout)
-        self.assertEqual(decoded["kind"], "control_command")
-        self.assertEqual(decoded["name"], "Query Pending NC PLDM Request")
-        self.assertNotEqual(decoded["kind"], "raw_payload")
+        assert decoded["kind"] == "control_command"
+        assert decoded["name"] == "Query Pending NC PLDM Request"
+        assert decoded["kind"] != "raw_payload"
 
     def test_cli_decodes_send_nc_pldm_reply_response_as_json(self):
         result = self.run_cli(
@@ -972,13 +940,13 @@ class CliTracerTests(unittest.TestCase):
             "--json",
         )
 
-        self.assertEqual(result.returncode, 0, result.stderr)
+        assert result.returncode == 0, result.stderr
         decoded = json.loads(result.stdout)
-        self.assertEqual(decoded["kind"], "control_response")
-        self.assertEqual(decoded["name"], "Send NC PLDM Reply")
-        self.assertEqual(decoded["response_result"], {"code": 0, "reason": 0})
-        self.assertEqual(decoded["pending_request"], 1)
-        self.assertNotEqual(decoded["kind"], "raw_payload")
+        assert decoded["kind"] == "control_response"
+        assert decoded["name"] == "Send NC PLDM Reply"
+        assert decoded["response_result"] == {"code": 0, "reason": 0}
+        assert decoded["pending_request"] == 1
+        assert decoded["kind"] != "raw_payload"
 
     def test_cli_decodes_lifecycle_command_as_json(self):
         result = self.run_cli(
@@ -988,12 +956,12 @@ class CliTracerTests(unittest.TestCase):
             "--json",
         )
 
-        self.assertEqual(result.returncode, 0, result.stderr)
+        assert result.returncode == 0, result.stderr
         decoded = json.loads(result.stdout)
-        self.assertEqual(decoded["kind"], "control_command")
-        self.assertEqual(decoded["name"], "Select Package")
-        self.assertEqual(decoded["hardware_arbitration"], 1)
-        self.assertTrue(decoded["wire_checksum"]["valid"])
+        assert decoded["kind"] == "control_command"
+        assert decoded["name"] == "Select Package"
+        assert decoded["hardware_arbitration"] == 1
+        assert decoded["wire_checksum"]["valid"]
 
     def test_cli_decodes_lifecycle_response_as_json(self):
         result = self.run_cli(
@@ -1003,12 +971,12 @@ class CliTracerTests(unittest.TestCase):
             "--json",
         )
 
-        self.assertEqual(result.returncode, 0, result.stderr)
+        assert result.returncode == 0, result.stderr
         decoded = json.loads(result.stdout)
-        self.assertEqual(decoded["kind"], "control_response")
-        self.assertEqual(decoded["name"], "Disable Channel")
-        self.assertEqual(decoded["response_result"], {"code": 1, "reason": 2})
-        self.assertTrue(decoded["wire_checksum"]["valid"])
+        assert decoded["kind"] == "control_response"
+        assert decoded["name"] == "Disable Channel"
+        assert decoded["response_result"] == {"code": 1, "reason": 2}
+        assert decoded["wire_checksum"]["valid"]
 
     def test_cli_decodes_lifecycle_response_as_human_readable_output(self):
         result = self.run_cli(
@@ -1017,11 +985,11 @@ class CliTracerTests(unittest.TestCase):
             "0001002a84220004000000000000000000010002ffff7bac",
         )
 
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("Control Response: Disable Channel", result.stdout)
-        self.assertIn("Response Code: 1", result.stdout)
-        self.assertIn("Reason Code: 2", result.stdout)
-        self.assertIn("Wire Checksum: 0xffff7bac (valid)", result.stdout)
+        assert result.returncode == 0, result.stderr
+        assert "Control Response: Disable Channel" in result.stdout
+        assert "Response Code: 1" in result.stdout
+        assert "Reason Code: 2" in result.stdout
+        assert "Wire Checksum: 0xffff7bac (valid)" in result.stdout
 
     def test_cli_decodes_get_link_status_response_with_bitfields_as_json(self):
         result = self.run_cli(
@@ -1032,18 +1000,18 @@ class CliTracerTests(unittest.TestCase):
             "--json",
         )
 
-        self.assertEqual(result.returncode, 0, result.stderr)
+        assert result.returncode == 0, result.stderr
         decoded = json.loads(result.stdout)
-        self.assertEqual(decoded["kind"], "control_response")
-        self.assertEqual(decoded["name"], "Get Link Status")
-        self.assertEqual(decoded["link_status"], {
+        assert decoded["kind"] == "control_response"
+        assert decoded["name"] == "Get Link Status"
+        assert decoded["link_status"] == {
             "raw": 0x80000001,
             "known_flags": ["link_up"],
             "unknown_mask": 0x80000000,
-        })
-        self.assertEqual(decoded["other_indications"], 0x40000000)
-        self.assertEqual(decoded["oem_link_status"], 0x12345678)
-        self.assertTrue(decoded["wire_checksum"]["valid"])
+        }
+        assert decoded["other_indications"] == 0x40000000
+        assert decoded["oem_link_status"] == 0x12345678
+        assert decoded["wire_checksum"]["valid"]
 
     def test_cli_decodes_aen_enable_command_with_bitfields_as_json(self):
         result = self.run_cli(
@@ -1053,16 +1021,16 @@ class CliTracerTests(unittest.TestCase):
             "--json",
         )
 
-        self.assertEqual(result.returncode, 0, result.stderr)
+        assert result.returncode == 0, result.stderr
         decoded = json.loads(result.stdout)
-        self.assertEqual(decoded["kind"], "control_command")
-        self.assertEqual(decoded["name"], "AEN Enable")
-        self.assertEqual(decoded["mc_id"], 5)
-        self.assertEqual(decoded["mode"], {
+        assert decoded["kind"] == "control_command"
+        assert decoded["name"] == "AEN Enable"
+        assert decoded["mc_id"] == 5
+        assert decoded["mode"] == {
             "raw": 0x80000007,
             "known_flags": ["link_status_change", "configuration_required", "host_driver_status_change"],
             "unknown_mask": 0x80000000,
-        })
+        }
 
     def test_cli_decodes_set_vlan_filter_command_as_json(self):
         result = self.run_cli(
@@ -1072,14 +1040,14 @@ class CliTracerTests(unittest.TestCase):
             "--json",
         )
 
-        self.assertEqual(result.returncode, 0, result.stderr)
+        assert result.returncode == 0, result.stderr
         decoded = json.loads(result.stdout)
-        self.assertEqual(decoded["kind"], "control_command")
-        self.assertEqual(decoded["name"], "Set VLAN Filter")
-        self.assertEqual(decoded["vlan_id"], 0x1234)
-        self.assertEqual(decoded["filter_index"], 5)
-        self.assertEqual(decoded["enable"], 1)
-        self.assertTrue(decoded["wire_checksum"]["valid"])
+        assert decoded["kind"] == "control_command"
+        assert decoded["name"] == "Set VLAN Filter"
+        assert decoded["vlan_id"] == 0x1234
+        assert decoded["filter_index"] == 5
+        assert decoded["enable"] == 1
+        assert decoded["wire_checksum"]["valid"]
 
     def test_cli_decodes_set_mac_address_command_as_json(self):
         result = self.run_cli(
@@ -1089,14 +1057,14 @@ class CliTracerTests(unittest.TestCase):
             "--json",
         )
 
-        self.assertEqual(result.returncode, 0, result.stderr)
+        assert result.returncode == 0, result.stderr
         decoded = json.loads(result.stdout)
-        self.assertEqual(decoded["kind"], "control_command")
-        self.assertEqual(decoded["name"], "Set MAC Address")
-        self.assertEqual(decoded["mac_address_hex"], "0a0b0c0d0e0f")
-        self.assertEqual(decoded["mac_address_index"], 5)
-        self.assertEqual(decoded["address_type_and_operation"], 1)
-        self.assertTrue(decoded["wire_checksum"]["valid"])
+        assert decoded["kind"] == "control_command"
+        assert decoded["name"] == "Set MAC Address"
+        assert decoded["mac_address_hex"] == "0a0b0c0d0e0f"
+        assert decoded["mac_address_index"] == 5
+        assert decoded["address_type_and_operation"] == 1
+        assert decoded["wire_checksum"]["valid"]
 
     def test_cli_decodes_enable_broadcast_filtering_as_human_readable_output(self):
         result = self.run_cli(
@@ -1105,10 +1073,10 @@ class CliTracerTests(unittest.TestCase):
             "0001002a10220004000000000000000011223344ffffab49",
         )
 
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("Control Command: Enable Broadcast Filtering", result.stdout)
-        self.assertIn("Broadcast Filtering Mode: 0x11223344", result.stdout)
-        self.assertIn("Wire Checksum: 0xffffab49 (valid)", result.stdout)
+        assert result.returncode == 0, result.stderr
+        assert "Control Command: Enable Broadcast Filtering" in result.stdout
+        assert "Broadcast Filtering Mode: 0x11223344" in result.stdout
+        assert "Wire Checksum: 0xffffab49 (valid)" in result.stdout
 
     def test_cli_decodes_filter_response_as_json(self):
         result = self.run_cli(
@@ -1118,12 +1086,12 @@ class CliTracerTests(unittest.TestCase):
             "--json",
         )
 
-        self.assertEqual(result.returncode, 0, result.stderr)
+        assert result.returncode == 0, result.stderr
         decoded = json.loads(result.stdout)
-        self.assertEqual(decoded["kind"], "control_response")
-        self.assertEqual(decoded["name"], "Enable Global Multicast Filtering")
-        self.assertEqual(decoded["response_result"], {"code": 1, "reason": 2})
-        self.assertTrue(decoded["wire_checksum"]["valid"])
+        assert decoded["kind"] == "control_response"
+        assert decoded["name"] == "Enable Global Multicast Filtering"
+        assert decoded["response_result"] == {"code": 1, "reason": 2}
+        assert decoded["wire_checksum"]["valid"]
 
     def test_cli_decodes_flow_control_command_as_json(self):
         result = self.run_cli(
@@ -1133,12 +1101,12 @@ class CliTracerTests(unittest.TestCase):
             "--json",
         )
 
-        self.assertEqual(result.returncode, 0, result.stderr)
+        assert result.returncode == 0, result.stderr
         decoded = json.loads(result.stdout)
-        self.assertEqual(decoded["kind"], "control_command")
-        self.assertEqual(decoded["name"], "Set NC-SI Flow Control")
-        self.assertEqual(decoded["mode"], 3)
-        self.assertTrue(decoded["wire_checksum"]["valid"])
+        assert decoded["kind"] == "control_command"
+        assert decoded["name"] == "Set NC-SI Flow Control"
+        assert decoded["mode"] == 3
+        assert decoded["wire_checksum"]["valid"]
 
     def test_cli_decodes_flow_control_command_as_human_readable_output(self):
         result = self.run_cli(
@@ -1147,10 +1115,10 @@ class CliTracerTests(unittest.TestCase):
             "0001002a14220004000000000000000000000003ffffebac",
         )
 
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("Control Command: Set NC-SI Flow Control", result.stdout)
-        self.assertIn("Flow Control Mode: 3", result.stdout)
-        self.assertIn("Wire Checksum: 0xffffebac (valid)", result.stdout)
+        assert result.returncode == 0, result.stderr
+        assert "Control Command: Set NC-SI Flow Control" in result.stdout
+        assert "Flow Control Mode: 3" in result.stdout
+        assert "Wire Checksum: 0xffffebac (valid)" in result.stdout
 
     def test_cli_decodes_flow_control_response_as_human_readable_output(self):
         result = self.run_cli(
@@ -1159,11 +1127,11 @@ class CliTracerTests(unittest.TestCase):
             "0001002a94220004000000000000000000010002ffff6bac",
         )
 
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("Control Response: Set NC-SI Flow Control", result.stdout)
-        self.assertIn("Response Code: 1", result.stdout)
-        self.assertIn("Reason Code: 2", result.stdout)
-        self.assertIn("Wire Checksum: 0xffff6bac (valid)", result.stdout)
+        assert result.returncode == 0, result.stderr
+        assert "Control Response: Set NC-SI Flow Control" in result.stdout
+        assert "Response Code: 1" in result.stdout
+        assert "Reason Code: 2" in result.stdout
+        assert "Wire Checksum: 0xffff6bac (valid)" in result.stdout
 
     def test_cli_decodes_enable_vlan_response_as_human_readable_output(self):
         result = self.run_cli(
@@ -1172,11 +1140,11 @@ class CliTracerTests(unittest.TestCase):
             "0001002a8c220004000000000000000000010002ffff73ac",
         )
 
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("Control Response: Enable VLAN", result.stdout)
-        self.assertIn("Response Code: 1", result.stdout)
-        self.assertIn("Reason Code: 2", result.stdout)
-        self.assertIn("Wire Checksum: 0xffff73ac (valid)", result.stdout)
+        assert result.returncode == 0, result.stderr
+        assert "Control Response: Enable VLAN" in result.stdout
+        assert "Response Code: 1" in result.stdout
+        assert "Reason Code: 2" in result.stdout
+        assert "Wire Checksum: 0xffff73ac (valid)" in result.stdout
 
     def test_cli_decodes_get_link_status_response_as_human_readable_output(self):
         result = self.run_cli(
@@ -1186,12 +1154,12 @@ class CliTracerTests(unittest.TestCase):
             "00000000800000014000000012345678fffe4cf6",
         )
 
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("Control Response: Get Link Status", result.stdout)
-        self.assertIn("Link Status: 0x80000001", result.stdout)
-        self.assertIn("Known Link Status Flags: link_up", result.stdout)
-        self.assertIn("Unknown Link Status Mask: 0x80000000", result.stdout)
-        self.assertIn("Wire Checksum: 0xfffe4cf6 (valid)", result.stdout)
+        assert result.returncode == 0, result.stderr
+        assert "Control Response: Get Link Status" in result.stdout
+        assert "Link Status: 0x80000001" in result.stdout
+        assert "Known Link Status Flags: link_up" in result.stdout
+        assert "Unknown Link Status Mask: 0x80000000" in result.stdout
+        assert "Wire Checksum: 0xfffe4cf6 (valid)" in result.stdout
 
     def test_cli_decodes_get_ncsi_statistics_response_as_json(self):
         result = self.run_cli(
@@ -1203,15 +1171,15 @@ class CliTracerTests(unittest.TestCase):
             "--json",
         )
 
-        self.assertEqual(result.returncode, 0, result.stderr)
+        assert result.returncode == 0, result.stderr
         decoded = json.loads(result.stdout)
-        self.assertEqual(decoded["kind"], "control_response")
-        self.assertEqual(decoded["name"], "Get NC-SI Statistics")
-        self.assertEqual(decoded["response_result"], {"code": 0, "reason": 0})
-        self.assertEqual(decoded["rx_commands"], 1)
-        self.assertEqual(decoded["dropped_commands"], 2)
-        self.assertEqual(decoded["tx_aen_packets"], 7)
-        self.assertTrue(decoded["wire_checksum"]["valid"])
+        assert decoded["kind"] == "control_response"
+        assert decoded["name"] == "Get NC-SI Statistics"
+        assert decoded["response_result"] == {"code": 0, "reason": 0}
+        assert decoded["rx_commands"] == 1
+        assert decoded["dropped_commands"] == 2
+        assert decoded["tx_aen_packets"] == 7
+        assert decoded["wire_checksum"]["valid"]
 
     def test_cli_decodes_get_ncsi_pass_through_statistics_response_as_json(self):
         result = self.run_cli(
@@ -1223,21 +1191,21 @@ class CliTracerTests(unittest.TestCase):
             "--json",
         )
 
-        self.assertEqual(result.returncode, 0, result.stderr)
+        assert result.returncode == 0, result.stderr
         decoded = json.loads(result.stdout)
-        self.assertEqual(decoded["kind"], "control_response")
-        self.assertEqual(decoded["name"], "Get NC-SI Pass-through Statistics")
-        self.assertEqual(decoded["response_result"], {"code": 0, "reason": 0})
-        self.assertEqual(decoded["tx_packets"], 1)
-        self.assertEqual(decoded["tx_dropped_packets"], 2)
-        self.assertEqual(decoded["tx_channel_errors"], 3)
-        self.assertEqual(decoded["tx_undersize_errors"], 4)
-        self.assertEqual(decoded["rx_packets"], 5)
-        self.assertEqual(decoded["rx_dropped_packets"], 6)
-        self.assertEqual(decoded["rx_channel_errors"], 7)
-        self.assertEqual(decoded["rx_undersize_errors"], 8)
-        self.assertEqual(decoded["rx_oversize_errors"], 9)
-        self.assertTrue(decoded["wire_checksum"]["valid"])
+        assert decoded["kind"] == "control_response"
+        assert decoded["name"] == "Get NC-SI Pass-through Statistics"
+        assert decoded["response_result"] == {"code": 0, "reason": 0}
+        assert decoded["tx_packets"] == 1
+        assert decoded["tx_dropped_packets"] == 2
+        assert decoded["tx_channel_errors"] == 3
+        assert decoded["tx_undersize_errors"] == 4
+        assert decoded["rx_packets"] == 5
+        assert decoded["rx_dropped_packets"] == 6
+        assert decoded["rx_channel_errors"] == 7
+        assert decoded["rx_undersize_errors"] == 8
+        assert decoded["rx_oversize_errors"] == 9
+        assert decoded["wire_checksum"]["valid"]
 
     def test_cli_decodes_get_ncsi_pass_through_statistics_response_as_human_readable_output(self):
         result = self.run_cli(
@@ -1248,12 +1216,12 @@ class CliTracerTests(unittest.TestCase):
             "0000000500000006000000070000000800000009ffff655e",
         )
 
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("Control Response: Get NC-SI Pass-through Statistics", result.stdout)
-        self.assertIn("TX Packets: 1", result.stdout)
-        self.assertIn("TX Dropped Packets: 2", result.stdout)
-        self.assertIn("RX Oversize Errors: 9", result.stdout)
-        self.assertIn("Wire Checksum: 0xffff655e (valid)", result.stdout)
+        assert result.returncode == 0, result.stderr
+        assert "Control Response: Get NC-SI Pass-through Statistics" in result.stdout
+        assert "TX Packets: 1" in result.stdout
+        assert "TX Dropped Packets: 2" in result.stdout
+        assert "RX Oversize Errors: 9" in result.stdout
+        assert "Wire Checksum: 0xffff655e (valid)" in result.stdout
 
     def test_cli_decodes_get_package_status_response_as_json(self):
         result = self.run_cli(
@@ -1263,13 +1231,13 @@ class CliTracerTests(unittest.TestCase):
             "--json",
         )
 
-        self.assertEqual(result.returncode, 0, result.stderr)
+        assert result.returncode == 0, result.stderr
         decoded = json.loads(result.stdout)
-        self.assertEqual(decoded["kind"], "control_response")
-        self.assertEqual(decoded["name"], "Get Package Status")
-        self.assertEqual(decoded["response_result"], {"code": 0, "reason": 0})
-        self.assertEqual(decoded["hardware_arbitration_status"], 0x11223344)
-        self.assertTrue(decoded["wire_checksum"]["valid"])
+        assert decoded["kind"] == "control_response"
+        assert decoded["name"] == "Get Package Status"
+        assert decoded["response_result"] == {"code": 0, "reason": 0}
+        assert decoded["hardware_arbitration_status"] == 0x11223344
+        assert decoded["wire_checksum"]["valid"]
 
     def test_cli_decodes_get_package_uuid_response_as_human_readable_output(self):
         result = self.run_cli(
@@ -1279,10 +1247,10 @@ class CliTracerTests(unittest.TestCase):
             "0000000000112233445566778899aabbccddeefffffb715f",
         )
 
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("Control Response: Get Package UUID", result.stdout)
-        self.assertIn("UUID: 00112233445566778899aabbccddeeff", result.stdout)
-        self.assertIn("Wire Checksum: 0xfffb715f (valid)", result.stdout)
+        assert result.returncode == 0, result.stderr
+        assert "Control Response: Get Package UUID" in result.stdout
+        assert "UUID: 00112233445566778899aabbccddeeff" in result.stdout
+        assert "Wire Checksum: 0xfffb715f (valid)" in result.stdout
 
     def test_cli_decodes_get_controller_packet_statistics_response_as_human_readable_output(self):
         result = self.run_cli(
@@ -1300,12 +1268,12 @@ class CliTracerTests(unittest.TestCase):
             "00000000000000260000002700000028ffff63b3",
         )
 
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("Control Response: Get Controller Packet Statistics", result.stdout)
-        self.assertIn("RX Bytes: 2", result.stdout)
-        self.assertIn("TX Broadcast Packets: 9", result.stdout)
-        self.assertIn("RX Valid Bytes: 38", result.stdout)
-        self.assertIn("Wire Checksum: 0xffff63b3 (valid)", result.stdout)
+        assert result.returncode == 0, result.stderr
+        assert "Control Response: Get Controller Packet Statistics" in result.stdout
+        assert "RX Bytes: 2" in result.stdout
+        assert "TX Broadcast Packets: 9" in result.stdout
+        assert "RX Valid Bytes: 38" in result.stdout
+        assert "Wire Checksum: 0xffff63b3 (valid)" in result.stdout
 
     def test_cli_strict_decode_reports_protocol_errors_on_stderr(self):
         result = self.run_cli(
@@ -1314,9 +1282,9 @@ class CliTracerTests(unittest.TestCase):
             "0001002a152200000000000000000000ffffea00",
         )
 
-        self.assertEqual(result.returncode, 1)
-        self.assertEqual(result.stdout, "")
-        self.assertIn("checksum", result.stderr)
+        assert result.returncode == 1
+        assert result.stdout == ""
+        assert "checksum" in result.stderr
 
     def test_cli_lenient_decode_returns_diagnostics(self):
         result = self.run_cli(
@@ -1327,10 +1295,10 @@ class CliTracerTests(unittest.TestCase):
             "--json",
         )
 
-        self.assertEqual(result.returncode, 0, result.stderr)
+        assert result.returncode == 0, result.stderr
         decoded = json.loads(result.stdout)
-        self.assertEqual(decoded["diagnostics"], ["invalid checksum"])
-        self.assertFalse(decoded["wire_checksum"]["valid"])
+        assert decoded["diagnostics"] == ["invalid checksum"]
+        assert not decoded["wire_checksum"]["valid"]
 
     def test_cli_lenient_decode_can_render_raw_known_body(self):
         malformed = (
@@ -1341,15 +1309,13 @@ class CliTracerTests(unittest.TestCase):
 
         result = self.run_cli("decode", "--hex", malformed, "--lenient", "--json")
 
-        self.assertEqual(result.returncode, 0, result.stderr)
+        assert result.returncode == 0, result.stderr
         decoded = json.loads(result.stdout)
-        self.assertEqual(decoded["kind"], "raw_payload")
-        self.assertEqual(decoded["name"], "Get Version ID")
-        self.assertEqual(decoded["diagnostics"], ["invalid checksum", "invalid known body length"])
-        self.assertEqual(
-            decoded["raw_body_hex"],
-            "00000000010203000000000066772d312e3000000000000001020304123456789abcdef0",
-        )
+        assert decoded["kind"] == "raw_payload"
+        assert decoded["name"] == "Get Version ID"
+        assert decoded["diagnostics"] == ["invalid checksum", "invalid known body length"]
+        assert decoded["raw_body_hex"] == \
+            "00000000010203000000000066772d312e3000000000000001020304123456789abcdef0"
 
     def test_cli_decodes_get_capabilities_response_as_json(self):
         result = self.run_cli(
@@ -1361,19 +1327,19 @@ class CliTracerTests(unittest.TestCase):
             "--json",
         )
 
-        self.assertEqual(result.returncode, 0, result.stderr)
+        assert result.returncode == 0, result.stderr
         decoded = json.loads(result.stdout)
-        self.assertEqual(decoded["kind"], "control_response")
-        self.assertEqual(decoded["name"], "Get Capabilities")
-        self.assertEqual(decoded["response_result"], {"code": 0, "reason": 0})
-        self.assertEqual(decoded["capabilities"], 0x83)
-        self.assertEqual(decoded["broadcast_filter_capabilities"], 0x11)
-        self.assertEqual(decoded["multicast_filter_capabilities"], 0x41)
-        self.assertEqual(decoded["buffering_capabilities"], 0x100)
-        self.assertEqual(decoded["aen_control_support"], 0x9)
-        self.assertEqual(decoded["vlan_mode"], 5)
-        self.assertEqual(decoded["channel_count"], 2)
-        self.assertTrue(decoded["wire_checksum"]["valid"])
+        assert decoded["kind"] == "control_response"
+        assert decoded["name"] == "Get Capabilities"
+        assert decoded["response_result"] == {"code": 0, "reason": 0}
+        assert decoded["capabilities"] == 0x83
+        assert decoded["broadcast_filter_capabilities"] == 0x11
+        assert decoded["multicast_filter_capabilities"] == 0x41
+        assert decoded["buffering_capabilities"] == 0x100
+        assert decoded["aen_control_support"] == 0x9
+        assert decoded["vlan_mode"] == 5
+        assert decoded["channel_count"] == 2
+        assert decoded["wire_checksum"]["valid"]
 
     def test_cli_decodes_get_parameters_response_as_json(self):
         result = self.run_cli(
@@ -1386,24 +1352,24 @@ class CliTracerTests(unittest.TestCase):
             "--json",
         )
 
-        self.assertEqual(result.returncode, 0, result.stderr)
+        assert result.returncode == 0, result.stderr
         decoded = json.loads(result.stdout)
-        self.assertEqual(decoded["kind"], "control_response")
-        self.assertEqual(decoded["name"], "Get Parameters")
-        self.assertEqual(decoded["response_result"], {"code": 0, "reason": 0})
-        self.assertEqual(decoded["mac_address_count"], 2)
-        self.assertEqual(decoded["mac_address_enable_flags"], 0xA5)
-        self.assertEqual(decoded["vlan_tag_count"], 2)
-        self.assertEqual(decoded["vlan_tag_enable_flags"], 0x0003)
-        self.assertEqual(decoded["link_mode"], 0x00010001)
-        self.assertEqual(decoded["broadcast_filter_mode"], 0x00010203)
-        self.assertEqual(decoded["valid_modes"], 0x04000001)
-        self.assertEqual(decoded["vlan_mode"], 5)
-        self.assertEqual(decoded["flow_control_mode"], 6)
-        self.assertEqual(decoded["aen_control_mode"], 0x00000009)
-        self.assertEqual(decoded["mac_addresses_hex"], ["0a0b0c0d0e0f", "1a1b1c1d1e1f"])
-        self.assertEqual(decoded["vlan_tags"], [0x1234, 0x5678])
-        self.assertTrue(decoded["wire_checksum"]["valid"])
+        assert decoded["kind"] == "control_response"
+        assert decoded["name"] == "Get Parameters"
+        assert decoded["response_result"] == {"code": 0, "reason": 0}
+        assert decoded["mac_address_count"] == 2
+        assert decoded["mac_address_enable_flags"] == 0xA5
+        assert decoded["vlan_tag_count"] == 2
+        assert decoded["vlan_tag_enable_flags"] == 0x0003
+        assert decoded["link_mode"] == 0x00010001
+        assert decoded["broadcast_filter_mode"] == 0x00010203
+        assert decoded["valid_modes"] == 0x04000001
+        assert decoded["vlan_mode"] == 5
+        assert decoded["flow_control_mode"] == 6
+        assert decoded["aen_control_mode"] == 0x00000009
+        assert decoded["mac_addresses_hex"] == ["0a0b0c0d0e0f", "1a1b1c1d1e1f"]
+        assert decoded["vlan_tags"] == [0x1234, 0x5678]
+        assert decoded["wire_checksum"]["valid"]
 
     def test_cli_decodes_get_parameters_response_as_human_readable_output(self):
         result = self.run_cli(
@@ -1415,14 +1381,14 @@ class CliTracerTests(unittest.TestCase):
             "1a1b1c1d1e1f12345678fffe779b",
         )
 
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("Control Response: Get Parameters", result.stdout)
-        self.assertIn("Response Code: 0", result.stdout)
-        self.assertIn("MAC Address Count: 2", result.stdout)
-        self.assertIn("MAC Address Enable Flags: 0xa5", result.stdout)
-        self.assertIn("MAC Addresses: 0a0b0c0d0e0f, 1a1b1c1d1e1f", result.stdout)
-        self.assertIn("VLAN Tags: 0x1234, 0x5678", result.stdout)
-        self.assertIn("Wire Checksum: 0xfffe779b (valid)", result.stdout)
+        assert result.returncode == 0, result.stderr
+        assert "Control Response: Get Parameters" in result.stdout
+        assert "Response Code: 0" in result.stdout
+        assert "MAC Address Count: 2" in result.stdout
+        assert "MAC Address Enable Flags: 0xa5" in result.stdout
+        assert "MAC Addresses: 0a0b0c0d0e0f, 1a1b1c1d1e1f" in result.stdout
+        assert "VLAN Tags: 0x1234, 0x5678" in result.stdout
+        assert "Wire Checksum: 0xfffe779b (valid)" in result.stdout
 
     def test_cli_decodes_get_mc_mac_address_response_as_json(self):
         result = self.run_cli(
@@ -1433,13 +1399,13 @@ class CliTracerTests(unittest.TestCase):
             "--json",
         )
 
-        self.assertEqual(result.returncode, 0, result.stderr)
+        assert result.returncode == 0, result.stderr
         decoded = json.loads(result.stdout)
-        self.assertEqual(decoded["kind"], "control_response")
-        self.assertEqual(decoded["name"], "Get MC MAC Address")
-        self.assertEqual(decoded["response_result"], {"code": 0, "reason": 0})
-        self.assertEqual(decoded["mac_addresses_hex"], ["0a0b0c0d0e0f", "1a1b1c1d1e1f"])
-        self.assertTrue(decoded["wire_checksum"]["valid"])
+        assert decoded["kind"] == "control_response"
+        assert decoded["name"] == "Get MC MAC Address"
+        assert decoded["response_result"] == {"code": 0, "reason": 0}
+        assert decoded["mac_addresses_hex"] == ["0a0b0c0d0e0f", "1a1b1c1d1e1f"]
+        assert decoded["wire_checksum"]["valid"]
 
     def test_cli_decodes_get_mc_mac_address_response_as_human_readable_output(self):
         result = self.run_cli(
@@ -1449,10 +1415,10 @@ class CliTracerTests(unittest.TestCase):
             "00000000020000000a0b0c0d0e0f1a1b1c1d1e1ffffead21",
         )
 
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("Control Response: Get MC MAC Address", result.stdout)
-        self.assertIn("MAC Addresses: 0a0b0c0d0e0f, 1a1b1c1d1e1f", result.stdout)
-        self.assertIn("Wire Checksum: 0xfffead21 (valid)", result.stdout)
+        assert result.returncode == 0, result.stderr
+        assert "Control Response: Get MC MAC Address" in result.stdout
+        assert "MAC Addresses: 0a0b0c0d0e0f, 1a1b1c1d1e1f" in result.stdout
+        assert "Wire Checksum: 0xfffead21 (valid)" in result.stdout
 
     def test_cli_decodes_unknown_command_as_raw_payload_json(self):
         result = self.run_cli(
@@ -1462,12 +1428,12 @@ class CliTracerTests(unittest.TestCase):
             "--json",
         )
 
-        self.assertEqual(result.returncode, 0, result.stderr)
+        assert result.returncode == 0, result.stderr
         decoded = json.loads(result.stdout)
-        self.assertEqual(decoded["kind"], "raw_payload")
-        self.assertEqual(decoded["name"], "Unknown Control Command")
-        self.assertEqual(decoded["packet_type"], 0x30)
-        self.assertEqual(decoded["raw_body_hex"], "deadbeef")
+        assert decoded["kind"] == "raw_payload"
+        assert decoded["name"] == "Unknown Control Command"
+        assert decoded["packet_type"] == 0x30
+        assert decoded["raw_body_hex"] == "deadbeef"
 
     def test_cli_decodes_unknown_response_as_raw_payload_json(self):
         result = self.run_cli(
@@ -1477,13 +1443,13 @@ class CliTracerTests(unittest.TestCase):
             "--json",
         )
 
-        self.assertEqual(result.returncode, 0, result.stderr)
+        assert result.returncode == 0, result.stderr
         decoded = json.loads(result.stdout)
-        self.assertEqual(decoded["kind"], "raw_payload")
-        self.assertEqual(decoded["name"], "Unknown Control Response")
-        self.assertEqual(decoded["packet_type"], 0xB0)
-        self.assertEqual(decoded["response_result"], {"code": 1, "reason": 2})
-        self.assertEqual(decoded["raw_body_hex"], "deadbeef")
+        assert decoded["kind"] == "raw_payload"
+        assert decoded["name"] == "Unknown Control Response"
+        assert decoded["packet_type"] == 0xB0
+        assert decoded["response_result"] == {"code": 1, "reason": 2}
+        assert decoded["raw_body_hex"] == "deadbeef"
 
     def test_cli_decodes_unknown_aen_as_raw_payload_json(self):
         result = self.run_cli(
@@ -1493,13 +1459,13 @@ class CliTracerTests(unittest.TestCase):
             "--json",
         )
 
-        self.assertEqual(result.returncode, 0, result.stderr)
+        assert result.returncode == 0, result.stderr
         decoded = json.loads(result.stdout)
-        self.assertEqual(decoded["kind"], "raw_payload")
-        self.assertEqual(decoded["name"], "Unknown AEN")
-        self.assertEqual(decoded["packet_type"], 0xFF)
-        self.assertEqual(decoded["aen_type"], 0x99)
-        self.assertEqual(decoded["raw_body_hex"], "aabbccdd")
+        assert decoded["kind"] == "raw_payload"
+        assert decoded["name"] == "Unknown AEN"
+        assert decoded["packet_type"] == 0xFF
+        assert decoded["aen_type"] == 0x99
+        assert decoded["raw_body_hex"] == "aabbccdd"
 
     def test_cli_decodes_link_status_change_aen_as_json(self):
         result = self.run_cli(
@@ -1509,14 +1475,14 @@ class CliTracerTests(unittest.TestCase):
             "--json",
         )
 
-        self.assertEqual(result.returncode, 0, result.stderr)
+        assert result.returncode == 0, result.stderr
         decoded = json.loads(result.stdout)
-        self.assertEqual(decoded["kind"], "asynchronous_event_notification")
-        self.assertEqual(decoded["name"], "Link Status Change")
-        self.assertEqual(decoded["aen_type"], 0)
-        self.assertEqual(decoded["link_status"], {"raw": 0x80000001, "known_flags": ["link_up"], "unknown_mask": 0x80000000})
-        self.assertEqual(decoded["oem_link_status"], 0x11223344)
-        self.assertTrue(decoded["wire_checksum"]["valid"])
+        assert decoded["kind"] == "asynchronous_event_notification"
+        assert decoded["name"] == "Link Status Change"
+        assert decoded["aen_type"] == 0
+        assert decoded["link_status"] == {"raw": 0x80000001, "known_flags": ["link_up"], "unknown_mask": 0x80000000}
+        assert decoded["oem_link_status"] == 0x11223344
+        assert decoded["wire_checksum"]["valid"]
 
     def test_cli_decodes_configuration_required_aen_as_json(self):
         result = self.run_cli(
@@ -1526,12 +1492,12 @@ class CliTracerTests(unittest.TestCase):
             "--json",
         )
 
-        self.assertEqual(result.returncode, 0, result.stderr)
+        assert result.returncode == 0, result.stderr
         decoded = json.loads(result.stdout)
-        self.assertEqual(decoded["kind"], "asynchronous_event_notification")
-        self.assertEqual(decoded["name"], "Configuration Required")
-        self.assertEqual(decoded["aen_type"], 1)
-        self.assertTrue(decoded["wire_checksum"]["valid"])
+        assert decoded["kind"] == "asynchronous_event_notification"
+        assert decoded["name"] == "Configuration Required"
+        assert decoded["aen_type"] == 1
+        assert decoded["wire_checksum"]["valid"]
 
     def test_cli_decodes_host_driver_status_change_aen_as_human_readable_output(self):
         result = self.run_cli(
@@ -1540,13 +1506,13 @@ class CliTracerTests(unittest.TestCase):
             "0001002aff22000800000000000000000000000280000001fffe80a8",
         )
 
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("Asynchronous Event Notification: Host Network Controller Driver Status Change", result.stdout)
-        self.assertIn("AEN Type: 2", result.stdout)
-        self.assertIn("Host Driver Status: 0x80000001", result.stdout)
-        self.assertIn("Known Host Driver Status Flags: host_driver_ready", result.stdout)
-        self.assertIn("Unknown Host Driver Status Mask: 0x80000000", result.stdout)
-        self.assertIn("Wire Checksum: 0xfffe80a8 (valid)", result.stdout)
+        assert result.returncode == 0, result.stderr
+        assert "Asynchronous Event Notification: Host Network Controller Driver Status Change" in result.stdout
+        assert "AEN Type: 2" in result.stdout
+        assert "Host Driver Status: 0x80000001" in result.stdout
+        assert "Known Host Driver Status Flags: host_driver_ready" in result.stdout
+        assert "Unknown Host Driver Status Mask: 0x80000000" in result.stdout
+        assert "Wire Checksum: 0xfffe80a8 (valid)" in result.stdout
 
     def test_cli_decodes_oem_command_as_json(self):
         result = self.run_cli(
@@ -1556,14 +1522,14 @@ class CliTracerTests(unittest.TestCase):
             "--json",
         )
 
-        self.assertEqual(result.returncode, 0, result.stderr)
+        assert result.returncode == 0, result.stderr
         decoded = json.loads(result.stdout)
-        self.assertEqual(decoded["kind"], "control_command")
-        self.assertEqual(decoded["name"], "OEM")
-        self.assertEqual(decoded["body_kind"], "oem_envelope")
-        self.assertEqual(decoded["iana_enterprise_number"], {"value": 0x112233, "hex": "0x112233"})
-        self.assertEqual(decoded["raw_body_hex"], "deadbeef")
-        self.assertTrue(decoded["wire_checksum"]["valid"])
+        assert decoded["kind"] == "control_command"
+        assert decoded["name"] == "OEM"
+        assert decoded["body_kind"] == "oem_envelope"
+        assert decoded["iana_enterprise_number"] == {"value": 0x112233, "hex": "0x112233"}
+        assert decoded["raw_body_hex"] == "deadbeef"
+        assert decoded["wire_checksum"]["valid"]
 
     def test_cli_decodes_oem_response_as_json(self):
         result = self.run_cli(
@@ -1573,15 +1539,15 @@ class CliTracerTests(unittest.TestCase):
             "--json",
         )
 
-        self.assertEqual(result.returncode, 0, result.stderr)
+        assert result.returncode == 0, result.stderr
         decoded = json.loads(result.stdout)
-        self.assertEqual(decoded["kind"], "control_response")
-        self.assertEqual(decoded["name"], "OEM")
-        self.assertEqual(decoded["body_kind"], "oem_envelope")
-        self.assertEqual(decoded["response_result"], {"code": 1, "reason": 2})
-        self.assertEqual(decoded["iana_enterprise_number"], {"value": 0x112233, "hex": "0x112233"})
-        self.assertEqual(decoded["raw_body_hex"], "cafebabe")
-        self.assertTrue(decoded["wire_checksum"]["valid"])
+        assert decoded["kind"] == "control_response"
+        assert decoded["name"] == "OEM"
+        assert decoded["body_kind"] == "oem_envelope"
+        assert decoded["response_result"] == {"code": 1, "reason": 2}
+        assert decoded["iana_enterprise_number"] == {"value": 0x112233, "hex": "0x112233"}
+        assert decoded["raw_body_hex"] == "cafebabe"
+        assert decoded["wire_checksum"]["valid"]
 
     def test_cli_decodes_oem_command_as_human_readable_output(self):
         result = self.run_cli(
@@ -1590,12 +1556,8 @@ class CliTracerTests(unittest.TestCase):
             "0001002a50220008000000000000000000112233deadbeeffffdefcb",
         )
 
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("Control Command: OEM", result.stdout)
-        self.assertIn("IANA Enterprise Number: 1122867 (0x112233)", result.stdout)
-        self.assertIn("Raw Body: deadbeef", result.stdout)
-        self.assertIn("Wire Checksum: 0xfffdefcb (valid)", result.stdout)
-
-
-if __name__ == "__main__":
-    unittest.main()
+        assert result.returncode == 0, result.stderr
+        assert "Control Command: OEM" in result.stdout
+        assert "IANA Enterprise Number: 1122867 (0x112233)" in result.stdout
+        assert "Raw Body: deadbeef" in result.stdout
+        assert "Wire Checksum: 0xfffdefcb (valid)" in result.stdout

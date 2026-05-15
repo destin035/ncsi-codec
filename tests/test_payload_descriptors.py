@@ -1,6 +1,5 @@
 import subprocess
 import sys
-import unittest
 
 from ncsi_codec import ChannelId, InstanceId, PackageId, ValidationError, decode_payload, encode_payload
 from ncsi_codec._payload_descriptors import descriptor_for_model
@@ -48,9 +47,10 @@ from ncsi_codec.models import (
     SetMacAddressCommand,
     SetNcsiFlowControlCommand,
 )
+import pytest
 
 
-class PayloadDescriptorTests(unittest.TestCase):
+class PayloadDescriptorTests:
     def test_lifecycle_empty_command_descriptors_own_empty_body_behavior(self):
         examples = (
             (ClearInitialStateCommand, "Clear Initial State", "clear-initial-state"),
@@ -59,27 +59,24 @@ class PayloadDescriptorTests(unittest.TestCase):
         )
 
         for model, name, cli_name in examples:
-            with self.subTest(model=model.__name__):
-                descriptor = descriptor_for_model(model)
-                command = model(PackageId(1), ChannelId(2), InstanceId(42))
+            descriptor = descriptor_for_model(model)
+            command = model(PackageId(1), ChannelId(2), InstanceId(42))
 
-                self.assertEqual(descriptor.name, name)
-                self.assertEqual(descriptor.cli_name, cli_name)
-                self.assertEqual(descriptor.body_length, 0)
-                self.assertEqual(descriptor.body_fields, ())
-                self.assertEqual(descriptor.encode_parameters, ())
-                self.assertEqual(descriptor.encode_body(command), b"")
-                self.assertEqual(
-                    descriptor.decode_body(command.package_id, command.channel_id, command.instance_id, b""),
-                    command,
+            assert descriptor.name == name
+            assert descriptor.cli_name == cli_name
+            assert descriptor.body_length == 0
+            assert descriptor.body_fields == ()
+            assert descriptor.encode_parameters == ()
+            assert descriptor.encode_body(command) == b""
+            assert descriptor.decode_body(command.package_id, command.channel_id, command.instance_id, b"") == \
+                command
+            with pytest.raises(ValidationError):
+                descriptor.decode_body(
+                    command.package_id,
+                    command.channel_id,
+                    command.instance_id,
+                    b"\x00",
                 )
-                with self.assertRaises(ValidationError):
-                    descriptor.decode_body(
-                        command.package_id,
-                        command.channel_id,
-                        command.instance_id,
-                        b"\x00",
-                    )
 
     def test_simple_response_descriptors_own_response_result_body_behavior(self):
         descriptor = descriptor_for_model(DisableChannelResponse)
@@ -90,36 +87,28 @@ class PayloadDescriptorTests(unittest.TestCase):
             response_result=ResponseResult(code=1, reason=2),
         )
 
-        self.assertEqual(descriptor.name, "Disable Channel")
-        self.assertEqual(descriptor.cli_name, "disable-channel-response")
-        self.assertEqual(descriptor.body_length, 4)
-        self.assertEqual(
-            tuple((field.name, field.width, field.reserved) for field in descriptor.body_fields),
-            (("response_code", 2, False), ("reason_code", 2, False)),
-        )
-        self.assertEqual(
-            tuple(parameter.option for parameter in descriptor.encode_parameters),
-            ("--response-code", "--reason-code"),
-        )
-        self.assertEqual(descriptor.encode_body(response), b"\x00\x01\x00\x02")
-        self.assertEqual(
-            descriptor.decode_body(response.package_id, response.channel_id, response.instance_id, b"\x00\x01\x00\x02"),
-            response,
-        )
+        assert descriptor.name == "Disable Channel"
+        assert descriptor.cli_name == "disable-channel-response"
+        assert descriptor.body_length == 4
+        assert tuple((field.name, field.width, field.reserved) for field in descriptor.body_fields) == \
+            (("response_code", 2, False), ("reason_code", 2, False))
+        assert tuple(parameter.option for parameter in descriptor.encode_parameters) == \
+            ("--response-code", "--reason-code")
+        assert descriptor.encode_body(response) == b"\x00\x01\x00\x02"
+        assert descriptor.decode_body(response.package_id, response.channel_id, response.instance_id, b"\x00\x01\x00\x02") == \
+            response
 
         diagnostics = []
-        self.assertEqual(
-            descriptor.decode_body(
+        assert descriptor.decode_body(
                 response.package_id,
                 response.channel_id,
                 response.instance_id,
                 b"\x00\x01\x00\x02\xff",
                 strict=False,
                 diagnostics=diagnostics,
-            ),
-            response,
-        )
-        self.assertEqual(diagnostics, ["invalid known body length"])
+            ) == \
+            response
+        assert diagnostics == ["invalid known body length"]
 
     def test_codecs_use_migrated_descriptor_lenient_body_diagnostics(self):
         malformed_command = encode_payload(
@@ -144,35 +133,34 @@ class PayloadDescriptorTests(unittest.TestCase):
             )
         )
 
-        with self.assertRaises(ValidationError):
+        with pytest.raises(ValidationError):
             decode_payload(malformed_command)
-        with self.assertRaises(ValidationError):
+        with pytest.raises(ValidationError):
             decode_payload(malformed_response)
 
         decoded_command = decode_payload(malformed_command, strict=False)
         decoded_response = decode_payload(malformed_response, strict=False)
 
-        self.assertIsInstance(decoded_command.payload, ClearInitialStateCommand)
-        self.assertEqual(decoded_command.diagnostics, ("invalid known body length",))
-        self.assertIsInstance(decoded_response.payload, DisableChannelResponse)
-        self.assertEqual(decoded_response.payload.response_result, ResponseResult(code=1, reason=2))
-        self.assertEqual(decoded_response.diagnostics, ("invalid known body length",))
+        assert isinstance(decoded_command.payload, ClearInitialStateCommand)
+        assert decoded_command.diagnostics == ("invalid known body length",)
+        assert isinstance(decoded_response.payload, DisableChannelResponse)
+        assert decoded_response.payload.response_result == ResponseResult(code=1, reason=2)
+        assert decoded_response.diagnostics == ("invalid known body length",)
 
     def test_get_version_id_descriptors_expose_wire_body_and_cli_metadata(self):
         command = descriptor_for_model(GetVersionIdCommand)
         response = descriptor_for_model(GetVersionIdResponse)
 
-        self.assertEqual(command.name, "Get Version ID")
-        self.assertEqual(command.cli_name, "get-version-id")
-        self.assertEqual(command.body_length, 0)
-        self.assertEqual(command.body_fields, ())
-        self.assertEqual(command.encode_parameters, ())
+        assert command.name == "Get Version ID"
+        assert command.cli_name == "get-version-id"
+        assert command.body_length == 0
+        assert command.body_fields == ()
+        assert command.encode_parameters == ()
 
-        self.assertEqual(response.name, "Get Version ID")
-        self.assertEqual(response.cli_name, "get-version-id-response")
-        self.assertEqual(response.body_length, 40)
-        self.assertEqual(
-            tuple((field.name, field.width, field.reserved) for field in response.body_fields),
+        assert response.name == "Get Version ID"
+        assert response.cli_name == "get-version-id-response"
+        assert response.body_length == 40
+        assert tuple((field.name, field.width, field.reserved) for field in response.body_fields) == \
             (
                 ("response_code", 2, False),
                 ("reason_code", 2, False),
@@ -189,10 +177,8 @@ class PayloadDescriptorTests(unittest.TestCase):
                 ("pci_subsystem_vendor_id", 2, False),
                 ("pci_subsystem_id", 2, False),
                 ("manufacturer_id", 4, False),
-            ),
-        )
-        self.assertEqual(
-            tuple(parameter.option for parameter in response.encode_parameters),
+            )
+        assert tuple(parameter.option for parameter in response.encode_parameters) == \
             (
                 "--response-code",
                 "--reason-code",
@@ -208,8 +194,7 @@ class PayloadDescriptorTests(unittest.TestCase):
                 "--pci-subsystem-vendor-id",
                 "--pci-subsystem-id",
                 "--manufacturer-id",
-            ),
-        )
+            )
 
     def test_get_version_id_response_descriptor_owns_body_validation_and_round_trip(self):
         descriptor = descriptor_for_model(GetVersionIdResponse)
@@ -217,16 +202,14 @@ class PayloadDescriptorTests(unittest.TestCase):
 
         body = descriptor.encode_body(response)
 
-        self.assertEqual(
-            body.hex(),
-            "00000000010203000000000066772d312e30000000000000"
-            "01020304123456789abcdef000000157",
-        )
-        self.assertEqual(descriptor.decode_body(response.package_id, response.channel_id, response.instance_id, body), response)
+        assert body.hex() == \
+            "00000000010203000000000066772d312e30000000000000" \
+            "01020304123456789abcdef000000157"
+        assert descriptor.decode_body(response.package_id, response.channel_id, response.instance_id, body) == response
 
-        with self.assertRaises(ValidationError):
+        with pytest.raises(ValidationError):
             descriptor.decode_body(response.package_id, response.channel_id, response.instance_id, body[:-4])
-        with self.assertRaises(ValidationError):
+        with pytest.raises(ValidationError):
             descriptor.decode_body(
                 response.package_id,
                 response.channel_id,
@@ -240,13 +223,13 @@ class PayloadDescriptorTests(unittest.TestCase):
         malformed[24:27] = b"\x00\x00\x01"
         malformed[-4:] = b"\xff\xfc\xbc\xfb"
 
-        with self.assertRaises(ValidationError):
+        with pytest.raises(ValidationError):
             decode_payload(bytes(malformed))
 
         decoded = decode_payload(bytes(malformed), strict=False)
 
-        self.assertEqual(decoded.payload, response)
-        self.assertEqual(decoded.diagnostics, ("invalid checksum", "reserved response fields"))
+        assert decoded.payload == response
+        assert decoded.diagnostics == ("invalid checksum", "reserved response fields")
 
     def test_cli_uses_descriptor_metadata_for_get_version_id_response_encode_and_decode(self):
         encoded = _run_cli(
@@ -288,23 +271,21 @@ class PayloadDescriptorTests(unittest.TestCase):
             "0x000157",
         )
 
-        self.assertEqual(encoded.returncode, 0, encoded.stderr)
-        self.assertEqual(
-            encoded.stdout.strip(),
-            "0001002a952200280000000000000000"
-            "00000000010203000000000066772d312e30000000000000"
-            "01020304123456789abcdef000000157fffcbcfc",
-        )
+        assert encoded.returncode == 0, encoded.stderr
+        assert encoded.stdout.strip() == \
+            "0001002a952200280000000000000000" \
+            "00000000010203000000000066772d312e30000000000000" \
+            "01020304123456789abcdef000000157fffcbcfc"
 
         decoded_json = _run_cli("decode", "--hex", encoded.stdout.strip(), "--json")
-        self.assertEqual(decoded_json.returncode, 0, decoded_json.stderr)
-        self.assertIn('"name": "Get Version ID"', decoded_json.stdout)
-        self.assertIn('"firmware_name_hex": "66772d312e30"', decoded_json.stdout)
+        assert decoded_json.returncode == 0, decoded_json.stderr
+        assert '"name": "Get Version ID"' in decoded_json.stdout
+        assert '"firmware_name_hex": "66772d312e30"' in decoded_json.stdout
 
         decoded_human = _run_cli("decode", "--hex", encoded.stdout.strip())
-        self.assertEqual(decoded_human.returncode, 0, decoded_human.stderr)
-        self.assertIn("Control Response: Get Version ID", decoded_human.stdout)
-        self.assertIn("Firmware Name: fw-1.0", decoded_human.stdout)
+        assert decoded_human.returncode == 0, decoded_human.stderr
+        assert "Control Response: Get Version ID" in decoded_human.stdout
+        assert "Firmware Name: fw-1.0" in decoded_human.stdout
 
     def test_set_link_command_descriptor_owns_fixed_body_and_cli_metadata(self):
         descriptor = descriptor_for_model(SetLinkCommand)
@@ -316,22 +297,16 @@ class PayloadDescriptorTests(unittest.TestCase):
             oem_link_mode=2,
         )
 
-        self.assertEqual(descriptor.name, "Set Link")
-        self.assertEqual(descriptor.cli_name, "set-link")
-        self.assertEqual(descriptor.body_length, 8)
-        self.assertEqual(
-            tuple((field.name, field.width, field.reserved) for field in descriptor.body_fields),
-            (("link_mode", 4, False), ("oem_link_mode", 4, False)),
-        )
-        self.assertEqual(
-            tuple(parameter.option for parameter in descriptor.encode_parameters),
-            ("--link-mode", "--oem-link-mode"),
-        )
-        self.assertEqual(descriptor.encode_body(command), b"\x00\x00\x00\x01\x00\x00\x00\x02")
-        self.assertEqual(
-            descriptor.decode_body(command.package_id, command.channel_id, command.instance_id, descriptor.encode_body(command)),
-            command,
-        )
+        assert descriptor.name == "Set Link"
+        assert descriptor.cli_name == "set-link"
+        assert descriptor.body_length == 8
+        assert tuple((field.name, field.width, field.reserved) for field in descriptor.body_fields) == \
+            (("link_mode", 4, False), ("oem_link_mode", 4, False))
+        assert tuple(parameter.option for parameter in descriptor.encode_parameters) == \
+            ("--link-mode", "--oem-link-mode")
+        assert descriptor.encode_body(command) == b"\x00\x00\x00\x01\x00\x00\x00\x02"
+        assert descriptor.decode_body(command.package_id, command.channel_id, command.instance_id, descriptor.encode_body(command)) == \
+            command
 
     def test_configuration_empty_command_descriptors_own_empty_body_behavior(self):
         examples = (
@@ -346,20 +321,17 @@ class PayloadDescriptorTests(unittest.TestCase):
         )
 
         for model, name, cli_name in examples:
-            with self.subTest(model=model.__name__):
-                descriptor = descriptor_for_model(model)
-                command = model(PackageId(1), ChannelId(2), InstanceId(42))
+            descriptor = descriptor_for_model(model)
+            command = model(PackageId(1), ChannelId(2), InstanceId(42))
 
-                self.assertEqual(descriptor.name, name)
-                self.assertEqual(descriptor.cli_name, cli_name)
-                self.assertEqual(descriptor.body_length, 0)
-                self.assertEqual(descriptor.body_fields, ())
-                self.assertEqual(descriptor.encode_parameters, ())
-                self.assertEqual(descriptor.encode_body(command), b"")
-                self.assertEqual(
-                    descriptor.decode_body(command.package_id, command.channel_id, command.instance_id, b""),
-                    command,
-                )
+            assert descriptor.name == name
+            assert descriptor.cli_name == cli_name
+            assert descriptor.body_length == 0
+            assert descriptor.body_fields == ()
+            assert descriptor.encode_parameters == ()
+            assert descriptor.encode_body(command) == b""
+            assert descriptor.decode_body(command.package_id, command.channel_id, command.instance_id, b"") == \
+                command
 
     def test_get_link_status_response_descriptor_preserves_semantic_bitfield_presentation(self):
         descriptor = descriptor_for_model(GetLinkStatusResponse)
@@ -373,41 +345,31 @@ class PayloadDescriptorTests(unittest.TestCase):
             oem_link_status=0x12345678,
         )
 
-        self.assertEqual(descriptor.name, "Get Link Status")
-        self.assertEqual(descriptor.cli_name, "get-link-status-response")
-        self.assertEqual(descriptor.body_length, 16)
-        self.assertEqual(
-            tuple((field.name, field.width, field.reserved) for field in descriptor.body_fields),
+        assert descriptor.name == "Get Link Status"
+        assert descriptor.cli_name == "get-link-status-response"
+        assert descriptor.body_length == 16
+        assert tuple((field.name, field.width, field.reserved) for field in descriptor.body_fields) == \
             (
                 ("response_code", 2, False),
                 ("reason_code", 2, False),
                 ("link_status", 4, False),
                 ("other_indications", 4, False),
                 ("oem_link_status", 4, False),
-            ),
-        )
-        self.assertEqual(
-            tuple(parameter.option for parameter in descriptor.encode_parameters),
-            ("--link-status", "--other-indications", "--oem-link-status"),
-        )
-        self.assertEqual(descriptor.encode_body(response).hex(), "00000000800000014000000012345678")
-        self.assertEqual(
-            descriptor.decode_body(response.package_id, response.channel_id, response.instance_id, descriptor.encode_body(response)),
-            response,
-        )
-        self.assertEqual(
-            descriptor.to_json(response)["link_status"],
-            {"raw": 0x80000001, "known_flags": ["link_up"], "unknown_mask": 0x80000000},
-        )
-        self.assertIn("Known Link Status Flags: link_up", descriptor.human_body_lines(response))
-        self.assertEqual(
-            tuple((field.name, field.presentation) for field in descriptor.payload_fields),
+            )
+        assert tuple(parameter.option for parameter in descriptor.encode_parameters) == \
+            ("--link-status", "--other-indications", "--oem-link-status")
+        assert descriptor.encode_body(response).hex() == "00000000800000014000000012345678"
+        assert descriptor.decode_body(response.package_id, response.channel_id, response.instance_id, descriptor.encode_body(response)) == \
+            response
+        assert descriptor.to_json(response)["link_status"] == \
+            {"raw": 0x80000001, "known_flags": ["link_up"], "unknown_mask": 0x80000000}
+        assert "Known Link Status Flags: link_up" in descriptor.human_body_lines(response)
+        assert tuple((field.name, field.presentation) for field in descriptor.payload_fields) == \
             (
                 ("link_status", "bitfield"),
                 ("other_indications", "hex"),
                 ("oem_link_status", "hex"),
-            ),
-        )
+            )
 
     def test_payload_field_bitfield_presentation_drives_cli_decode_output(self):
         encoded = _run_cli(
@@ -427,20 +389,18 @@ class PayloadDescriptorTests(unittest.TestCase):
             "0x12345678",
         )
 
-        self.assertEqual(encoded.returncode, 0, encoded.stderr)
-        self.assertEqual(
-            encoded.stdout.strip(),
-            "0001002a8a220010000000000000000000000000800000014000000012345678fffe4cf6",
-        )
+        assert encoded.returncode == 0, encoded.stderr
+        assert encoded.stdout.strip() == \
+            "0001002a8a220010000000000000000000000000800000014000000012345678fffe4cf6"
 
         decoded_json = _run_cli("decode", "--hex", encoded.stdout.strip(), "--json")
-        self.assertEqual(decoded_json.returncode, 0, decoded_json.stderr)
-        self.assertIn('"link_status": {"known_flags": ["link_up"], "raw": 2147483649, "unknown_mask": 2147483648}', decoded_json.stdout)
+        assert decoded_json.returncode == 0, decoded_json.stderr
+        assert '"link_status": {"known_flags": ["link_up"], "raw": 2147483649, "unknown_mask": 2147483648}' in decoded_json.stdout
 
         decoded_human = _run_cli("decode", "--hex", encoded.stdout.strip())
-        self.assertEqual(decoded_human.returncode, 0, decoded_human.stderr)
-        self.assertIn("Known Link Status Flags: link_up", decoded_human.stdout)
-        self.assertIn("Unknown Link Status Mask: 0x80000000", decoded_human.stdout)
+        assert decoded_human.returncode == 0, decoded_human.stderr
+        assert "Known Link Status Flags: link_up" in decoded_human.stdout
+        assert "Unknown Link Status Mask: 0x80000000" in decoded_human.stdout
 
     def test_link_status_change_aen_descriptor_preserves_semantic_bitfield_presentation(self):
         descriptor = descriptor_for_model(LinkStatusChangeAen)
@@ -452,32 +412,24 @@ class PayloadDescriptorTests(unittest.TestCase):
             oem_link_status=0x11223344,
         )
 
-        self.assertEqual(descriptor.name, "Link Status Change")
-        self.assertEqual(descriptor.cli_name, "link-status-change-aen")
-        self.assertEqual(descriptor.body_length, 12)
-        self.assertEqual(
-            tuple((field.name, field.width, field.reserved) for field in descriptor.body_fields),
+        assert descriptor.name == "Link Status Change"
+        assert descriptor.cli_name == "link-status-change-aen"
+        assert descriptor.body_length == 12
+        assert tuple((field.name, field.width, field.reserved) for field in descriptor.body_fields) == \
             (
                 ("reserved", 3, True),
                 ("aen_type", 1, False),
                 ("link_status", 4, False),
                 ("oem_link_status", 4, False),
-            ),
-        )
-        self.assertEqual(
-            tuple(parameter.option for parameter in descriptor.encode_parameters),
-            ("--link-status", "--oem-link-status"),
-        )
-        self.assertEqual(descriptor.encode_body(aen).hex(), "000000008000000111223344")
-        self.assertEqual(
-            descriptor.decode_body(aen.package_id, aen.channel_id, aen.instance_id, descriptor.encode_body(aen)),
-            aen,
-        )
-        self.assertEqual(
-            descriptor.to_json(aen)["link_status"],
-            {"raw": 0x80000001, "known_flags": ["link_up"], "unknown_mask": 0x80000000},
-        )
-        self.assertIn("Known Link Status Flags: link_up", descriptor.human_body_lines(aen))
+            )
+        assert tuple(parameter.option for parameter in descriptor.encode_parameters) == \
+            ("--link-status", "--oem-link-status")
+        assert descriptor.encode_body(aen).hex() == "000000008000000111223344"
+        assert descriptor.decode_body(aen.package_id, aen.channel_id, aen.instance_id, descriptor.encode_body(aen)) == \
+            aen
+        assert descriptor.to_json(aen)["link_status"] == \
+            {"raw": 0x80000001, "known_flags": ["link_up"], "unknown_mask": 0x80000000}
+        assert "Known Link Status Flags: link_up" in descriptor.human_body_lines(aen)
 
     def test_configuration_required_aen_descriptor_owns_empty_event_body(self):
         descriptor = descriptor_for_model(ConfigurationRequiredAen)
@@ -487,21 +439,17 @@ class PayloadDescriptorTests(unittest.TestCase):
             instance_id=InstanceId(42),
         )
 
-        self.assertEqual(descriptor.name, "Configuration Required")
-        self.assertEqual(descriptor.cli_name, "configuration-required-aen")
-        self.assertEqual(descriptor.body_length, 4)
-        self.assertEqual(
-            tuple((field.name, field.width, field.reserved) for field in descriptor.body_fields),
-            (("reserved", 3, True), ("aen_type", 1, False)),
-        )
-        self.assertEqual(descriptor.encode_parameters, ())
-        self.assertEqual(descriptor.encode_body(aen).hex(), "00000001")
-        self.assertEqual(
-            descriptor.decode_body(aen.package_id, aen.channel_id, aen.instance_id, descriptor.encode_body(aen)),
-            aen,
-        )
-        self.assertEqual(descriptor.to_json(aen)["aen_type"], 1)
-        self.assertIn("AEN Type: 1", descriptor.human_body_lines(aen))
+        assert descriptor.name == "Configuration Required"
+        assert descriptor.cli_name == "configuration-required-aen"
+        assert descriptor.body_length == 4
+        assert tuple((field.name, field.width, field.reserved) for field in descriptor.body_fields) == \
+            (("reserved", 3, True), ("aen_type", 1, False))
+        assert descriptor.encode_parameters == ()
+        assert descriptor.encode_body(aen).hex() == "00000001"
+        assert descriptor.decode_body(aen.package_id, aen.channel_id, aen.instance_id, descriptor.encode_body(aen)) == \
+            aen
+        assert descriptor.to_json(aen)["aen_type"] == 1
+        assert "AEN Type: 1" in descriptor.human_body_lines(aen)
 
     def test_host_driver_status_change_aen_descriptor_preserves_semantic_bitfield_presentation(self):
         descriptor = descriptor_for_model(HostNetworkControllerDriverStatusChangeAen)
@@ -512,28 +460,22 @@ class PayloadDescriptorTests(unittest.TestCase):
             host_driver_status=HostDriverStatusFlags(0x80000001),
         )
 
-        self.assertEqual(descriptor.name, "Host Network Controller Driver Status Change")
-        self.assertEqual(descriptor.cli_name, "host-driver-status-change-aen")
-        self.assertEqual(descriptor.body_length, 8)
-        self.assertEqual(
-            tuple((field.name, field.width, field.reserved) for field in descriptor.body_fields),
+        assert descriptor.name == "Host Network Controller Driver Status Change"
+        assert descriptor.cli_name == "host-driver-status-change-aen"
+        assert descriptor.body_length == 8
+        assert tuple((field.name, field.width, field.reserved) for field in descriptor.body_fields) == \
             (
                 ("reserved", 3, True),
                 ("aen_type", 1, False),
                 ("host_driver_status", 4, False),
-            ),
-        )
-        self.assertEqual(tuple(parameter.option for parameter in descriptor.encode_parameters), ("--host-driver-status",))
-        self.assertEqual(descriptor.encode_body(aen).hex(), "0000000280000001")
-        self.assertEqual(
-            descriptor.decode_body(aen.package_id, aen.channel_id, aen.instance_id, descriptor.encode_body(aen)),
-            aen,
-        )
-        self.assertEqual(
-            descriptor.to_json(aen)["host_driver_status"],
-            {"raw": 0x80000001, "known_flags": ["host_driver_ready"], "unknown_mask": 0x80000000},
-        )
-        self.assertIn("Known Host Driver Status Flags: host_driver_ready", descriptor.human_body_lines(aen))
+            )
+        assert tuple(parameter.option for parameter in descriptor.encode_parameters) == ("--host-driver-status",)
+        assert descriptor.encode_body(aen).hex() == "0000000280000001"
+        assert descriptor.decode_body(aen.package_id, aen.channel_id, aen.instance_id, descriptor.encode_body(aen)) == \
+            aen
+        assert descriptor.to_json(aen)["host_driver_status"] == \
+            {"raw": 0x80000001, "known_flags": ["host_driver_ready"], "unknown_mask": 0x80000000}
+        assert "Known Host Driver Status Flags: host_driver_ready" in descriptor.human_body_lines(aen)
 
     def test_set_vlan_filter_command_descriptor_owns_reserved_wire_fields(self):
         descriptor = descriptor_for_model(SetVlanFilterCommand)
@@ -546,64 +488,50 @@ class PayloadDescriptorTests(unittest.TestCase):
             enable=1,
         )
 
-        self.assertEqual(descriptor.name, "Set VLAN Filter")
-        self.assertEqual(descriptor.cli_name, "set-vlan-filter")
-        self.assertEqual(descriptor.body_length, 8)
-        self.assertEqual(
-            tuple((field.name, field.width, field.reserved) for field in descriptor.body_fields),
+        assert descriptor.name == "Set VLAN Filter"
+        assert descriptor.cli_name == "set-vlan-filter"
+        assert descriptor.body_length == 8
+        assert tuple((field.name, field.width, field.reserved) for field in descriptor.body_fields) == \
             (
                 ("reserved", 2, True),
                 ("vlan_id", 2, False),
                 ("reserved", 2, True),
                 ("filter_index", 1, False),
                 ("enable", 1, False),
-            ),
-        )
-        self.assertEqual(
-            tuple(parameter.option for parameter in descriptor.encode_parameters),
-            ("--vlan-id", "--filter-index", "--enable"),
-        )
-        self.assertEqual(descriptor.encode_body(command).hex(), "0000123400000501")
-        self.assertEqual(
-            descriptor.decode_body(command.package_id, command.channel_id, command.instance_id, descriptor.encode_body(command)),
-            command,
-        )
+            )
+        assert tuple(parameter.option for parameter in descriptor.encode_parameters) == \
+            ("--vlan-id", "--filter-index", "--enable")
+        assert descriptor.encode_body(command).hex() == "0000123400000501"
+        assert descriptor.decode_body(command.package_id, command.channel_id, command.instance_id, descriptor.encode_body(command)) == \
+            command
 
     def test_enable_vlan_command_descriptor_owns_reserved_wire_fields(self):
         descriptor = descriptor_for_model(EnableVlanCommand)
         command = EnableVlanCommand(PackageId(1), ChannelId(2), InstanceId(42), mode=3)
 
-        self.assertEqual(descriptor.name, "Enable VLAN")
-        self.assertEqual(descriptor.cli_name, "enable-vlan")
-        self.assertEqual(descriptor.body_length, 4)
-        self.assertEqual(
-            tuple((field.name, field.width, field.reserved) for field in descriptor.body_fields),
-            (("reserved", 3, True), ("mode", 1, False)),
-        )
-        self.assertEqual(tuple(parameter.option for parameter in descriptor.encode_parameters), ("--mode",))
-        self.assertEqual(descriptor.encode_body(command), b"\x00\x00\x00\x03")
-        self.assertEqual(
-            descriptor.decode_body(command.package_id, command.channel_id, command.instance_id, descriptor.encode_body(command)),
-            command,
-        )
+        assert descriptor.name == "Enable VLAN"
+        assert descriptor.cli_name == "enable-vlan"
+        assert descriptor.body_length == 4
+        assert tuple((field.name, field.width, field.reserved) for field in descriptor.body_fields) == \
+            (("reserved", 3, True), ("mode", 1, False))
+        assert tuple(parameter.option for parameter in descriptor.encode_parameters) == ("--mode",)
+        assert descriptor.encode_body(command) == b"\x00\x00\x00\x03"
+        assert descriptor.decode_body(command.package_id, command.channel_id, command.instance_id, descriptor.encode_body(command)) == \
+            command
 
     def test_flow_control_command_descriptor_owns_reserved_wire_fields(self):
         descriptor = descriptor_for_model(SetNcsiFlowControlCommand)
         command = SetNcsiFlowControlCommand(PackageId(1), ChannelId(2), InstanceId(42), mode=3)
 
-        self.assertEqual(descriptor.name, "Set NC-SI Flow Control")
-        self.assertEqual(descriptor.cli_name, "set-ncsi-flow-control")
-        self.assertEqual(descriptor.body_length, 4)
-        self.assertEqual(
-            tuple((field.name, field.width, field.reserved) for field in descriptor.body_fields),
-            (("reserved", 3, True), ("mode", 1, False)),
-        )
-        self.assertEqual(tuple(parameter.option for parameter in descriptor.encode_parameters), ("--mode",))
-        self.assertEqual(descriptor.encode_body(command), b"\x00\x00\x00\x03")
-        self.assertEqual(
-            descriptor.decode_body(command.package_id, command.channel_id, command.instance_id, descriptor.encode_body(command)),
-            command,
-        )
+        assert descriptor.name == "Set NC-SI Flow Control"
+        assert descriptor.cli_name == "set-ncsi-flow-control"
+        assert descriptor.body_length == 4
+        assert tuple((field.name, field.width, field.reserved) for field in descriptor.body_fields) == \
+            (("reserved", 3, True), ("mode", 1, False))
+        assert tuple(parameter.option for parameter in descriptor.encode_parameters) == ("--mode",)
+        assert descriptor.encode_body(command) == b"\x00\x00\x00\x03"
+        assert descriptor.decode_body(command.package_id, command.channel_id, command.instance_id, descriptor.encode_body(command)) == \
+            command
 
     def test_set_mac_address_command_descriptor_owns_fixed_body_and_cli_metadata(self):
         descriptor = descriptor_for_model(SetMacAddressCommand)
@@ -616,27 +544,21 @@ class PayloadDescriptorTests(unittest.TestCase):
             address_type_and_operation=1,
         )
 
-        self.assertEqual(descriptor.name, "Set MAC Address")
-        self.assertEqual(descriptor.cli_name, "set-mac-address")
-        self.assertEqual(descriptor.body_length, 8)
-        self.assertEqual(
-            tuple((field.name, field.width, field.reserved) for field in descriptor.body_fields),
+        assert descriptor.name == "Set MAC Address"
+        assert descriptor.cli_name == "set-mac-address"
+        assert descriptor.body_length == 8
+        assert tuple((field.name, field.width, field.reserved) for field in descriptor.body_fields) == \
             (
                 ("mac_address", 6, False),
                 ("mac_address_index", 1, False),
                 ("address_type_and_operation", 1, False),
-            ),
-        )
-        self.assertEqual(
-            tuple(parameter.option for parameter in descriptor.encode_parameters),
-            ("--mac-address", "--mac-address-index", "--address-type-and-operation"),
-        )
-        self.assertEqual(descriptor.encode_body(command).hex(), "0a0b0c0d0e0f0501")
-        self.assertEqual(
-            descriptor.decode_body(command.package_id, command.channel_id, command.instance_id, descriptor.encode_body(command)),
-            command,
-        )
-        self.assertEqual(descriptor.to_json(command)["mac_address_hex"], "0a0b0c0d0e0f")
+            )
+        assert tuple(parameter.option for parameter in descriptor.encode_parameters) == \
+            ("--mac-address", "--mac-address-index", "--address-type-and-operation")
+        assert descriptor.encode_body(command).hex() == "0a0b0c0d0e0f0501"
+        assert descriptor.decode_body(command.package_id, command.channel_id, command.instance_id, descriptor.encode_body(command)) == \
+            command
+        assert descriptor.to_json(command)["mac_address_hex"] == "0a0b0c0d0e0f"
 
     def test_filter_mode_command_descriptors_own_fixed_body_and_cli_metadata(self):
         examples = (
@@ -655,20 +577,17 @@ class PayloadDescriptorTests(unittest.TestCase):
         )
 
         for command, name, cli_name, human_line in examples:
-            with self.subTest(command=type(command).__name__):
-                descriptor = descriptor_for_model(type(command))
+            descriptor = descriptor_for_model(type(command))
 
-                self.assertEqual(descriptor.name, name)
-                self.assertEqual(descriptor.cli_name, cli_name)
-                self.assertEqual(descriptor.body_length, 4)
-                self.assertEqual(
-                    tuple((field.name, field.width, field.reserved) for field in descriptor.body_fields),
-                    (("mode", 4, False),),
-                )
-                self.assertEqual(tuple(parameter.option for parameter in descriptor.encode_parameters), ("--mode",))
-                self.assertEqual(descriptor.decode_body(command.package_id, command.channel_id, command.instance_id, descriptor.encode_body(command)), command)
-                self.assertEqual(descriptor.to_json(command)["mode"], command.mode)
-                self.assertIn(human_line, descriptor.human_body_lines(command))
+            assert descriptor.name == name
+            assert descriptor.cli_name == cli_name
+            assert descriptor.body_length == 4
+            assert tuple((field.name, field.width, field.reserved) for field in descriptor.body_fields) == \
+                (("mode", 4, False),)
+            assert tuple(parameter.option for parameter in descriptor.encode_parameters) == ("--mode",)
+            assert descriptor.decode_body(command.package_id, command.channel_id, command.instance_id, descriptor.encode_body(command)) == command
+            assert descriptor.to_json(command)["mode"] == command.mode
+            assert human_line in descriptor.human_body_lines(command)
 
     def test_statistics_descriptors_define_counter_order_widths_and_labels(self):
         command_examples = (
@@ -681,13 +600,12 @@ class PayloadDescriptorTests(unittest.TestCase):
             ),
         )
         for model, name, cli_name in command_examples:
-            with self.subTest(command=model.__name__):
-                descriptor = descriptor_for_model(model)
-                self.assertEqual(descriptor.name, name)
-                self.assertEqual(descriptor.cli_name, cli_name)
-                self.assertEqual(descriptor.body_length, 0)
-                self.assertEqual(descriptor.body_fields, ())
-                self.assertEqual(descriptor.encode_parameters, ())
+            descriptor = descriptor_for_model(model)
+            assert descriptor.name == name
+            assert descriptor.cli_name == cli_name
+            assert descriptor.body_length == 0
+            assert descriptor.body_fields == ()
+            assert descriptor.encode_parameters == ()
 
         response_examples = (
             (
@@ -766,17 +684,12 @@ class PayloadDescriptorTests(unittest.TestCase):
             ),
         )
         for model, body_length, counters in response_examples:
-            with self.subTest(response=model.__name__):
-                descriptor = descriptor_for_model(model)
-                self.assertEqual(descriptor.body_length, body_length)
-                self.assertEqual(
-                    tuple((field.name, field.width, field.label) for field in descriptor.body_fields[2:]),
-                    counters,
-                )
-                self.assertEqual(
-                    tuple(parameter.option for parameter in descriptor.encode_parameters[2:]),
-                    tuple("--" + field.replace("_", "-") for field, _width, _label in counters),
-                )
+            descriptor = descriptor_for_model(model)
+            assert descriptor.body_length == body_length
+            assert tuple((field.name, field.width, field.label) for field in descriptor.body_fields[2:]) == \
+                counters
+            assert tuple(parameter.option for parameter in descriptor.encode_parameters[2:]) == \
+                tuple("--" + field.replace("_", "-") for field, _width, _label in counters)
 
     def test_get_parameters_response_descriptor_derives_counts_from_list_fields(self):
         descriptor = descriptor_for_model(GetParametersResponse)
@@ -800,11 +713,10 @@ class PayloadDescriptorTests(unittest.TestCase):
             vlan_tags=(0x1234, 0x5678),
         )
 
-        self.assertEqual(descriptor.name, "Get Parameters")
-        self.assertEqual(descriptor.cli_name, "get-parameters-response")
-        self.assertEqual(descriptor.body_length, 32)
-        self.assertEqual(
-            tuple((field.name, field.width, field.reserved, field.repeated) for field in descriptor.body_fields),
+        assert descriptor.name == "Get Parameters"
+        assert descriptor.cli_name == "get-parameters-response"
+        assert descriptor.body_length == 32
+        assert tuple((field.name, field.width, field.reserved, field.repeated) for field in descriptor.body_fields) == \
             (
                 ("response_code", 2, False, False),
                 ("reason_code", 2, False, False),
@@ -823,10 +735,8 @@ class PayloadDescriptorTests(unittest.TestCase):
                 ("aen_control_mode", 4, False, False),
                 ("mac_addresses", 6, False, True),
                 ("vlan_tags", 2, False, True),
-            ),
-        )
-        self.assertEqual(
-            tuple(parameter.option for parameter in descriptor.encode_parameters),
+            )
+        assert tuple(parameter.option for parameter in descriptor.encode_parameters) == \
             (
                 "--response-code",
                 "--reason-code",
@@ -840,14 +750,11 @@ class PayloadDescriptorTests(unittest.TestCase):
                 "--aen-control-mode",
                 "--mac-address",
                 "--vlan-tag",
-            ),
-        )
-        self.assertEqual(
-            descriptor.encode_body(response).hex(),
-            "00000000020000a5020000030001000100010203"
-            "0400000105060000000000090a0b0c0d0e0f"
-            "1a1b1c1d1e1f12345678",
-        )
+            )
+        assert descriptor.encode_body(response).hex() == \
+            "00000000020000a5020000030001000100010203" \
+            "0400000105060000000000090a0b0c0d0e0f" \
+            "1a1b1c1d1e1f12345678"
 
     def test_get_parameters_response_descriptor_validates_observed_count_fields_on_decode(self):
         descriptor = descriptor_for_model(GetParametersResponse)
@@ -856,7 +763,7 @@ class PayloadDescriptorTests(unittest.TestCase):
             "0400000105060000000000090a0b0c0d0e0f1234"
         )
 
-        with self.assertRaises(ValidationError):
+        with pytest.raises(ValidationError):
             descriptor.decode_body(PackageId(1), ChannelId(2), InstanceId(42), body)
 
         diagnostics = []
@@ -869,11 +776,11 @@ class PayloadDescriptorTests(unittest.TestCase):
             diagnostics=diagnostics,
         )
 
-        self.assertEqual(diagnostics, ["list count fields do not match body length"])
-        self.assertEqual(decoded.mac_address_count, 1)
-        self.assertEqual(decoded.vlan_tag_count, 0)
-        self.assertEqual(decoded.mac_addresses, (b"\x0a\x0b\x0c\x0d\x0e\x0f",))
-        self.assertEqual(decoded.vlan_tags, ())
+        assert diagnostics == ["list count fields do not match body length"]
+        assert decoded.mac_address_count == 1
+        assert decoded.vlan_tag_count == 0
+        assert decoded.mac_addresses == (b"\x0a\x0b\x0c\x0d\x0e\x0f",)
+        assert decoded.vlan_tags == ()
 
     def test_get_mc_mac_address_response_descriptor_derives_count_from_address_list(self):
         descriptor = descriptor_for_model(GetMcMacAddressResponse)
@@ -888,33 +795,27 @@ class PayloadDescriptorTests(unittest.TestCase):
             ),
         )
 
-        self.assertEqual(descriptor.name, "Get MC MAC Address")
-        self.assertEqual(descriptor.cli_name, "get-mc-mac-address-response")
-        self.assertEqual(descriptor.body_length, 8)
-        self.assertEqual(
-            tuple((field.name, field.width, field.reserved, field.repeated) for field in descriptor.body_fields),
+        assert descriptor.name == "Get MC MAC Address"
+        assert descriptor.cli_name == "get-mc-mac-address-response"
+        assert descriptor.body_length == 8
+        assert tuple((field.name, field.width, field.reserved, field.repeated) for field in descriptor.body_fields) == \
             (
                 ("response_code", 2, False, False),
                 ("reason_code", 2, False, False),
                 ("address_count", 1, False, False),
                 ("reserved", 3, True, False),
                 ("mac_addresses", 6, False, True),
-            ),
-        )
-        self.assertEqual(
-            tuple(parameter.option for parameter in descriptor.encode_parameters),
-            ("--mac-address",),
-        )
-        self.assertEqual(
-            descriptor.encode_body(response).hex(),
-            "00000000020000000a0b0c0d0e0f1a1b1c1d1e1f",
-        )
+            )
+        assert tuple(parameter.option for parameter in descriptor.encode_parameters) == \
+            ("--mac-address",)
+        assert descriptor.encode_body(response).hex() == \
+            "00000000020000000a0b0c0d0e0f1a1b1c1d1e1f"
 
     def test_get_mc_mac_address_response_descriptor_validates_observed_count_field_on_decode(self):
         descriptor = descriptor_for_model(GetMcMacAddressResponse)
         body = bytes.fromhex("00000000020000000a0b0c0d0e0f")
 
-        with self.assertRaises(ValidationError):
+        with pytest.raises(ValidationError):
             descriptor.decode_body(PackageId(1), ChannelId(2), InstanceId(42), body)
 
         diagnostics = []
@@ -927,8 +828,8 @@ class PayloadDescriptorTests(unittest.TestCase):
             diagnostics=diagnostics,
         )
 
-        self.assertEqual(diagnostics, ["list count fields do not match body length"])
-        self.assertEqual(decoded.mac_addresses, (b"\x0a\x0b\x0c\x0d\x0e\x0f",))
+        assert diagnostics == ["list count fields do not match body length"]
+        assert decoded.mac_addresses == (b"\x0a\x0b\x0c\x0d\x0e\x0f",)
 
     def test_payload_field_count_tracer_does_not_expose_derivable_count_field(self):
         response = GetMcMacAddressResponse(
@@ -939,7 +840,7 @@ class PayloadDescriptorTests(unittest.TestCase):
             mac_addresses=(b"\x0a\x0b\x0c\x0d\x0e\x0f",),
         )
 
-        self.assertFalse(hasattr(response, "address_count"))
+        assert not hasattr(response, "address_count")
 
     def test_payload_field_count_tracer_derives_count_and_reserved_fields(self):
         response = GetMcMacAddressResponse(
@@ -955,12 +856,10 @@ class PayloadDescriptorTests(unittest.TestCase):
 
         encoded = encode_payload(response)
 
-        self.assertEqual(
-            encoded.hex(),
-            "0001002ad82200140000000000000000"
-            "00000000020000000a0b0c0d0e0f1a1b1c1d1e1ffffead21",
-        )
-        self.assertEqual(decode_payload(encoded).payload, response)
+        assert encoded.hex() == \
+            "0001002ad82200140000000000000000" \
+            "00000000020000000a0b0c0d0e0f1a1b1c1d1e1ffffead21"
+        assert decode_payload(encoded).payload == response
 
     def test_payload_field_count_tracer_validates_reserved_and_count_fields(self):
         reserved_nonzero = encode_payload(
@@ -986,16 +885,16 @@ class PayloadDescriptorTests(unittest.TestCase):
             )
         )
 
-        with self.assertRaises(ValidationError):
+        with pytest.raises(ValidationError):
             decode_payload(reserved_nonzero)
-        with self.assertRaises(ValidationError):
+        with pytest.raises(ValidationError):
             decode_payload(count_mismatch)
 
         decoded_reserved = decode_payload(reserved_nonzero, strict=False)
         decoded_count = decode_payload(count_mismatch, strict=False)
 
-        self.assertEqual(decoded_reserved.diagnostics, ("reserved response fields",))
-        self.assertEqual(decoded_count.diagnostics, ("list count fields do not match body length",))
+        assert decoded_reserved.diagnostics == ("reserved response fields",)
+        assert decoded_count.diagnostics == ("list count fields do not match body length",)
 
     def test_payload_field_tracer_derives_get_package_status_response_behavior(self):
         descriptor = descriptor_for_model(GetPackageStatusResponse)
@@ -1007,25 +906,19 @@ class PayloadDescriptorTests(unittest.TestCase):
             hardware_arbitration_status=0x11223344,
         )
 
-        self.assertEqual(
-            tuple((field.name, field.width, field.presentation) for field in descriptor.payload_fields),
-            (("hardware_arbitration_status", 4, "hex"),),
-        )
-        self.assertEqual(descriptor.encode_body(response).hex(), "0000000011223344")
-        self.assertEqual(
-            descriptor.decode_body(response.package_id, response.channel_id, response.instance_id, descriptor.encode_body(response)),
-            response,
-        )
-        self.assertEqual(
-            descriptor.to_json(response),
+        assert tuple((field.name, field.width, field.presentation) for field in descriptor.payload_fields) == \
+            (("hardware_arbitration_status", 4, "hex"),)
+        assert descriptor.encode_body(response).hex() == "0000000011223344"
+        assert descriptor.decode_body(response.package_id, response.channel_id, response.instance_id, descriptor.encode_body(response)) == \
+            response
+        assert descriptor.to_json(response) == \
             {
                 "kind": "control_response",
                 "name": "Get Package Status",
                 "response_result": {"code": 0, "reason": 0},
                 "hardware_arbitration_status": 0x11223344,
-            },
-        )
-        self.assertIn("Hardware Arbitration Status: 0x11223344", descriptor.human_body_lines(response))
+            }
+        assert "Hardware Arbitration Status: 0x11223344" in descriptor.human_body_lines(response)
 
     def test_payload_field_tracer_round_trips_get_package_status_response_through_codec(self):
         response = GetPackageStatusResponse(
@@ -1038,8 +931,8 @@ class PayloadDescriptorTests(unittest.TestCase):
 
         encoded = encode_payload(response)
 
-        self.assertEqual(encoded.hex(), "0001002a9b22000800000000000000000000000011223344ffff2045")
-        self.assertEqual(decode_payload(encoded).payload, response)
+        assert encoded.hex() == "0001002a9b22000800000000000000000000000011223344ffff2045"
+        assert decode_payload(encoded).payload == response
 
     def test_payload_field_response_result_is_descriptor_owned_for_encoding(self):
         response = GetPackageStatusResponse(
@@ -1051,7 +944,7 @@ class PayloadDescriptorTests(unittest.TestCase):
 
         encoded = encode_payload(response)
 
-        self.assertEqual(encoded.hex(), "0001002a9b22000800000000000000000000000011223344ffff2045")
+        assert encoded.hex() == "0001002a9b22000800000000000000000000000011223344ffff2045"
 
     def test_payload_field_response_result_is_descriptor_owned_for_decoding(self):
         expected = GetPackageStatusResponse(
@@ -1063,8 +956,8 @@ class PayloadDescriptorTests(unittest.TestCase):
 
         decoded = decode_payload(bytes.fromhex("0001002a9b22000800000000000000000001000211223344ffff2042"))
 
-        self.assertEqual(decoded.payload, expected)
-        self.assertEqual(decoded.response_result, ResponseResult(code=1, reason=2))
+        assert decoded.payload == expected
+        assert decoded.response_result == ResponseResult(code=1, reason=2)
 
     def test_payload_field_tracer_drives_get_package_status_response_cli_encode_and_decode(self):
         encoded = _run_cli(
@@ -1080,16 +973,16 @@ class PayloadDescriptorTests(unittest.TestCase):
             "0x11223344",
         )
 
-        self.assertEqual(encoded.returncode, 0, encoded.stderr)
-        self.assertEqual(encoded.stdout.strip(), "0001002a9b22000800000000000000000000000011223344ffff2045")
+        assert encoded.returncode == 0, encoded.stderr
+        assert encoded.stdout.strip() == "0001002a9b22000800000000000000000000000011223344ffff2045"
 
         decoded_json = _run_cli("decode", "--hex", encoded.stdout.strip(), "--json")
-        self.assertEqual(decoded_json.returncode, 0, decoded_json.stderr)
-        self.assertIn('"hardware_arbitration_status": 287454020', decoded_json.stdout)
+        assert decoded_json.returncode == 0, decoded_json.stderr
+        assert '"hardware_arbitration_status": 287454020' in decoded_json.stdout
 
         decoded_human = _run_cli("decode", "--hex", encoded.stdout.strip())
-        self.assertEqual(decoded_human.returncode, 0, decoded_human.stderr)
-        self.assertIn("Hardware Arbitration Status: 0x11223344", decoded_human.stdout)
+        assert decoded_human.returncode == 0, decoded_human.stderr
+        assert "Hardware Arbitration Status: 0x11223344" in decoded_human.stdout
 
     def test_payload_field_response_result_is_descriptor_owned_for_cli_encode_and_decode(self):
         encoded = _run_cli(
@@ -1105,8 +998,8 @@ class PayloadDescriptorTests(unittest.TestCase):
             "0x11223344",
         )
 
-        self.assertEqual(encoded.returncode, 0, encoded.stderr)
-        self.assertEqual(encoded.stdout.strip(), "0001002a9b22000800000000000000000000000011223344ffff2045")
+        assert encoded.returncode == 0, encoded.stderr
+        assert encoded.stdout.strip() == "0001002a9b22000800000000000000000000000011223344ffff2045"
 
         decoded_json = _run_cli(
             "decode",
@@ -1114,17 +1007,17 @@ class PayloadDescriptorTests(unittest.TestCase):
             "0001002a9b22000800000000000000000001000211223344ffff2042",
             "--json",
         )
-        self.assertEqual(decoded_json.returncode, 0, decoded_json.stderr)
-        self.assertIn('"response_result": {"code": 1, "reason": 2}', decoded_json.stdout)
+        assert decoded_json.returncode == 0, decoded_json.stderr
+        assert '"response_result": {"code": 1, "reason": 2}' in decoded_json.stdout
 
         decoded_human = _run_cli(
             "decode",
             "--hex",
             "0001002a9b22000800000000000000000001000211223344ffff2042",
         )
-        self.assertEqual(decoded_human.returncode, 0, decoded_human.stderr)
-        self.assertIn("Response Code: 1", decoded_human.stdout)
-        self.assertIn("Reason Code: 2", decoded_human.stdout)
+        assert decoded_human.returncode == 0, decoded_human.stderr
+        assert "Response Code: 1" in decoded_human.stdout
+        assert "Reason Code: 2" in decoded_human.stdout
 
     def test_payload_field_response_result_malformed_body_strict_and_lenient_decode(self):
         malformed = encode_payload(
@@ -1139,15 +1032,15 @@ class PayloadDescriptorTests(unittest.TestCase):
             )
         )
 
-        with self.assertRaises(ValidationError):
+        with pytest.raises(ValidationError):
             decode_payload(malformed)
 
         decoded = decode_payload(malformed, strict=False)
 
-        self.assertIsInstance(decoded.payload, RawPayload)
-        self.assertEqual(decoded.payload.response_result, None)
-        self.assertEqual(decoded.response_result, None)
-        self.assertEqual(decoded.diagnostics, ("invalid known body length",))
+        assert isinstance(decoded.payload, RawPayload)
+        assert decoded.payload.response_result == None
+        assert decoded.response_result == None
+        assert decoded.diagnostics == ("invalid known body length",)
 
     def test_opaque_standard_body_command_descriptor_preserves_nested_bytes(self):
         descriptor = descriptor_for_model(PldmRequestOverNcsiOverRbtCommand)
@@ -1158,23 +1051,19 @@ class PayloadDescriptorTests(unittest.TestCase):
             opaque_body=bytes.fromhex("80010203deadbe"),
         )
 
-        self.assertEqual(descriptor.name, "PLDM Request over NC-SI over RBT")
-        self.assertEqual(descriptor.cli_name, "pldm-request-over-ncsi-over-rbt")
-        self.assertEqual(descriptor.body_length, 0)
-        self.assertEqual(
-            tuple((field.name, field.width, field.repeated) for field in descriptor.body_fields),
-            (("opaque_body", 1, True),),
-        )
-        self.assertEqual(tuple(parameter.option for parameter in descriptor.encode_parameters), ("--opaque-body",))
-        self.assertEqual(descriptor.encode_body(command).hex(), "80010203deadbe")
-        self.assertEqual(
-            descriptor.decode_body(command.package_id, command.channel_id, command.instance_id, descriptor.encode_body(command)),
-            command,
-        )
-        self.assertEqual(descriptor.to_json(command)["opaque_body_hex"], "80010203deadbe")
-        self.assertIn("Opaque Standard Body: 80010203deadbe", descriptor.human_body_lines(command))
+        assert descriptor.name == "PLDM Request over NC-SI over RBT"
+        assert descriptor.cli_name == "pldm-request-over-ncsi-over-rbt"
+        assert descriptor.body_length == 0
+        assert tuple((field.name, field.width, field.repeated) for field in descriptor.body_fields) == \
+            (("opaque_body", 1, True),)
+        assert tuple(parameter.option for parameter in descriptor.encode_parameters) == ("--opaque-body",)
+        assert descriptor.encode_body(command).hex() == "80010203deadbe"
+        assert descriptor.decode_body(command.package_id, command.channel_id, command.instance_id, descriptor.encode_body(command)) == \
+            command
+        assert descriptor.to_json(command)["opaque_body_hex"] == "80010203deadbe"
+        assert "Opaque Standard Body: 80010203deadbe" in descriptor.human_body_lines(command)
 
-        with self.assertRaises(ValidationError):
+        with pytest.raises(ValidationError):
             descriptor.decode_body(command.package_id, command.channel_id, command.instance_id, b"\x80\x01\x02")
 
     def test_opaque_standard_body_response_descriptor_preserves_nested_bytes(self):
@@ -1187,28 +1076,22 @@ class PayloadDescriptorTests(unittest.TestCase):
             opaque_body=bytes.fromhex("8001020300cafeba"),
         )
 
-        self.assertEqual(descriptor.name, "PLDM Request over NC-SI over RBT")
-        self.assertEqual(descriptor.cli_name, "pldm-request-over-ncsi-over-rbt-response")
-        self.assertEqual(descriptor.body_length, 4)
-        self.assertEqual(
-            tuple((field.name, field.width, field.repeated) for field in descriptor.body_fields),
-            (("response_code", 2, False), ("reason_code", 2, False), ("opaque_body", 1, True)),
-        )
-        self.assertEqual(
-            tuple(parameter.option for parameter in descriptor.encode_parameters),
-            ("--response-code", "--reason-code", "--opaque-body"),
-        )
-        self.assertEqual(descriptor.encode_body(response).hex(), "000000008001020300cafeba")
-        self.assertEqual(
-            descriptor.decode_body(response.package_id, response.channel_id, response.instance_id, descriptor.encode_body(response)),
-            response,
-        )
-        self.assertEqual(descriptor.to_json(response)["opaque_body_hex"], "8001020300cafeba")
-        self.assertIn("Opaque Standard Body: 8001020300cafeba", descriptor.human_body_lines(response))
+        assert descriptor.name == "PLDM Request over NC-SI over RBT"
+        assert descriptor.cli_name == "pldm-request-over-ncsi-over-rbt-response"
+        assert descriptor.body_length == 4
+        assert tuple((field.name, field.width, field.repeated) for field in descriptor.body_fields) == \
+            (("response_code", 2, False), ("reason_code", 2, False), ("opaque_body", 1, True))
+        assert tuple(parameter.option for parameter in descriptor.encode_parameters) == \
+            ("--response-code", "--reason-code", "--opaque-body")
+        assert descriptor.encode_body(response).hex() == "000000008001020300cafeba"
+        assert descriptor.decode_body(response.package_id, response.channel_id, response.instance_id, descriptor.encode_body(response)) == \
+            response
+        assert descriptor.to_json(response)["opaque_body_hex"] == "8001020300cafeba"
+        assert "Opaque Standard Body: 8001020300cafeba" in descriptor.human_body_lines(response)
 
-        with self.assertRaises(ValidationError):
+        with pytest.raises(ValidationError):
             descriptor.decode_body(response.package_id, response.channel_id, response.instance_id, b"\x00\x00\x00")
-        with self.assertRaises(ValidationError):
+        with pytest.raises(ValidationError):
             descriptor.decode_body(response.package_id, response.channel_id, response.instance_id, b"\x00\x00\x00\x00\x80")
 
     def test_opaque_standard_body_response_descriptor_allows_empty_body_when_standard_allows_it(self):
@@ -1228,28 +1111,24 @@ class PayloadDescriptorTests(unittest.TestCase):
             opaque_body=bytes.fromhex("8001020300cafeba"),
         )
 
-        self.assertEqual(descriptor.name, "Query Pending NC PLDM Request")
-        self.assertEqual(descriptor.cli_name, "query-pending-nc-pldm-request-response")
-        self.assertEqual(descriptor.encode_body(empty_response).hex(), "00000000")
-        self.assertEqual(
-            descriptor.decode_body(
+        assert descriptor.name == "Query Pending NC PLDM Request"
+        assert descriptor.cli_name == "query-pending-nc-pldm-request-response"
+        assert descriptor.encode_body(empty_response).hex() == "00000000"
+        assert descriptor.decode_body(
                 empty_response.package_id,
                 empty_response.channel_id,
                 empty_response.instance_id,
                 descriptor.encode_body(empty_response),
-            ),
-            empty_response,
-        )
-        self.assertEqual(descriptor.encode_body(non_empty_response).hex(), "000000008001020300cafeba")
-        self.assertEqual(
-            descriptor.decode_body(
+            ) == \
+            empty_response
+        assert descriptor.encode_body(non_empty_response).hex() == "000000008001020300cafeba"
+        assert descriptor.decode_body(
                 non_empty_response.package_id,
                 non_empty_response.channel_id,
                 non_empty_response.instance_id,
                 descriptor.encode_body(non_empty_response),
-            ),
-            non_empty_response,
-        )
+            ) == \
+            non_empty_response
 
     def test_send_nc_pldm_reply_command_descriptor_preserves_opaque_standard_body(self):
         descriptor = descriptor_for_model(SendNcPldmReplyCommand)
@@ -1260,15 +1139,13 @@ class PayloadDescriptorTests(unittest.TestCase):
             opaque_body=bytes.fromhex("8001020300cafeba"),
         )
 
-        self.assertEqual(descriptor.name, "Send NC PLDM Reply")
-        self.assertEqual(descriptor.cli_name, "send-nc-pldm-reply")
-        self.assertEqual(tuple(parameter.option for parameter in descriptor.encode_parameters), ("--opaque-body",))
-        self.assertEqual(descriptor.encode_body(command).hex(), "8001020300cafeba")
-        self.assertEqual(
-            descriptor.decode_body(command.package_id, command.channel_id, command.instance_id, descriptor.encode_body(command)),
-            command,
-        )
-        self.assertEqual(descriptor.to_json(command)["opaque_body_hex"], "8001020300cafeba")
+        assert descriptor.name == "Send NC PLDM Reply"
+        assert descriptor.cli_name == "send-nc-pldm-reply"
+        assert tuple(parameter.option for parameter in descriptor.encode_parameters) == ("--opaque-body",)
+        assert descriptor.encode_body(command).hex() == "8001020300cafeba"
+        assert descriptor.decode_body(command.package_id, command.channel_id, command.instance_id, descriptor.encode_body(command)) == \
+            command
+        assert descriptor.to_json(command)["opaque_body_hex"] == "8001020300cafeba"
 
     def test_send_nc_pldm_reply_response_descriptor_owns_reserved_flag_validation(self):
         descriptor = descriptor_for_model(SendNcPldmReplyResponse)
@@ -1280,26 +1157,20 @@ class PayloadDescriptorTests(unittest.TestCase):
             pending_request=1,
         )
 
-        self.assertEqual(descriptor.name, "Send NC PLDM Reply")
-        self.assertEqual(descriptor.cli_name, "send-nc-pldm-reply-response")
-        self.assertEqual(descriptor.body_length, 8)
-        self.assertEqual(
-            tuple((field.name, field.width, field.reserved) for field in descriptor.body_fields),
-            (("response_code", 2, False), ("reason_code", 2, False), ("reserved", 3, True), ("pending_request", 1, False)),
-        )
-        self.assertEqual(
-            tuple(parameter.option for parameter in descriptor.encode_parameters),
-            ("--response-code", "--reason-code", "--pending-request"),
-        )
-        self.assertEqual(descriptor.encode_body(response).hex(), "0000000000000001")
-        self.assertEqual(
-            descriptor.decode_body(response.package_id, response.channel_id, response.instance_id, descriptor.encode_body(response)),
-            response,
-        )
-        self.assertEqual(descriptor.to_json(response)["pending_request"], 1)
-        self.assertIn("Pending Request: 1", descriptor.human_body_lines(response))
+        assert descriptor.name == "Send NC PLDM Reply"
+        assert descriptor.cli_name == "send-nc-pldm-reply-response"
+        assert descriptor.body_length == 8
+        assert tuple((field.name, field.width, field.reserved) for field in descriptor.body_fields) == \
+            (("response_code", 2, False), ("reason_code", 2, False), ("reserved", 3, True), ("pending_request", 1, False))
+        assert tuple(parameter.option for parameter in descriptor.encode_parameters) == \
+            ("--response-code", "--reason-code", "--pending-request")
+        assert descriptor.encode_body(response).hex() == "0000000000000001"
+        assert descriptor.decode_body(response.package_id, response.channel_id, response.instance_id, descriptor.encode_body(response)) == \
+            response
+        assert descriptor.to_json(response)["pending_request"] == 1
+        assert "Pending Request: 1" in descriptor.human_body_lines(response)
 
-        with self.assertRaises(ValidationError):
+        with pytest.raises(ValidationError):
             descriptor.decode_body(response.package_id, response.channel_id, response.instance_id, b"\x00\x00\x00\x00\x00\x00\x00\x81")
 
         diagnostics = []
@@ -1311,8 +1182,8 @@ class PayloadDescriptorTests(unittest.TestCase):
             strict=False,
             diagnostics=diagnostics,
         )
-        self.assertEqual(decoded, response)
-        self.assertEqual(diagnostics, ["reserved response fields"])
+        assert decoded == response
+        assert diagnostics == ["reserved response fields"]
 
     def test_oem_control_command_descriptor_models_envelope_and_preserves_raw_body(self):
         descriptor = descriptor_for_model(OemControlCommand)
@@ -1324,24 +1195,18 @@ class PayloadDescriptorTests(unittest.TestCase):
             raw_body=b"\xde\xad\xbe\xef",
         )
 
-        self.assertEqual(descriptor.name, "OEM")
-        self.assertEqual(descriptor.cli_name, "oem-command")
-        self.assertEqual(
-            tuple((field.name, field.width, field.reserved, field.repeated) for field in descriptor.body_fields),
-            (("reserved", 1, True, False), ("iana_enterprise_number", 3, False, False), ("raw_body", 1, False, True)),
-        )
-        self.assertEqual(
-            tuple(parameter.option for parameter in descriptor.encode_parameters),
-            ("--iana-enterprise-number", "--raw-body"),
-        )
-        self.assertEqual(descriptor.encode_body(command).hex(), "00112233deadbeef")
-        self.assertEqual(
-            descriptor.decode_body(command.package_id, command.channel_id, command.instance_id, descriptor.encode_body(command)),
-            command,
-        )
-        self.assertEqual(descriptor.to_json(command)["iana_enterprise_number"], {"value": 0x112233, "hex": "0x112233"})
-        self.assertEqual(descriptor.to_json(command)["raw_body_hex"], "deadbeef")
-        self.assertIn("Raw Body: deadbeef", descriptor.human_body_lines(command))
+        assert descriptor.name == "OEM"
+        assert descriptor.cli_name == "oem-command"
+        assert tuple((field.name, field.width, field.reserved, field.repeated) for field in descriptor.body_fields) == \
+            (("reserved", 1, True, False), ("iana_enterprise_number", 3, False, False), ("raw_body", 1, False, True))
+        assert tuple(parameter.option for parameter in descriptor.encode_parameters) == \
+            ("--iana-enterprise-number", "--raw-body")
+        assert descriptor.encode_body(command).hex() == "00112233deadbeef"
+        assert descriptor.decode_body(command.package_id, command.channel_id, command.instance_id, descriptor.encode_body(command)) == \
+            command
+        assert descriptor.to_json(command)["iana_enterprise_number"] == {"value": 0x112233, "hex": "0x112233"}
+        assert descriptor.to_json(command)["raw_body_hex"] == "deadbeef"
+        assert "Raw Body: deadbeef" in descriptor.human_body_lines(command)
 
     def test_oem_control_response_descriptor_models_result_envelope_and_preserves_raw_body(self):
         descriptor = descriptor_for_model(OemControlResponse)
@@ -1354,31 +1219,25 @@ class PayloadDescriptorTests(unittest.TestCase):
             raw_body=b"\xca\xfe\xba\xbe",
         )
 
-        self.assertEqual(descriptor.name, "OEM")
-        self.assertEqual(descriptor.cli_name, "oem-response")
-        self.assertEqual(
-            tuple((field.name, field.width, field.reserved, field.repeated) for field in descriptor.body_fields),
+        assert descriptor.name == "OEM"
+        assert descriptor.cli_name == "oem-response"
+        assert tuple((field.name, field.width, field.reserved, field.repeated) for field in descriptor.body_fields) == \
             (
                 ("response_code", 2, False, False),
                 ("reason_code", 2, False, False),
                 ("reserved", 1, True, False),
                 ("iana_enterprise_number", 3, False, False),
                 ("raw_body", 1, False, True),
-            ),
-        )
-        self.assertEqual(
-            tuple(parameter.option for parameter in descriptor.encode_parameters),
-            ("--response-code", "--reason-code", "--iana-enterprise-number", "--raw-body"),
-        )
-        self.assertEqual(descriptor.encode_body(response).hex(), "0001000200112233cafebabe")
-        self.assertEqual(
-            descriptor.decode_body(response.package_id, response.channel_id, response.instance_id, descriptor.encode_body(response)),
-            response,
-        )
-        self.assertEqual(descriptor.to_json(response)["iana_enterprise_number"], {"value": 0x112233, "hex": "0x112233"})
-        self.assertEqual(descriptor.to_json(response)["raw_body_hex"], "cafebabe")
-        self.assertIn("Response Code: 1", descriptor.human_body_lines(response))
-        self.assertIn("Raw Body: cafebabe", descriptor.human_body_lines(response))
+            )
+        assert tuple(parameter.option for parameter in descriptor.encode_parameters) == \
+            ("--response-code", "--reason-code", "--iana-enterprise-number", "--raw-body")
+        assert descriptor.encode_body(response).hex() == "0001000200112233cafebabe"
+        assert descriptor.decode_body(response.package_id, response.channel_id, response.instance_id, descriptor.encode_body(response)) == \
+            response
+        assert descriptor.to_json(response)["iana_enterprise_number"] == {"value": 0x112233, "hex": "0x112233"}
+        assert descriptor.to_json(response)["raw_body_hex"] == "cafebabe"
+        assert "Response Code: 1" in descriptor.human_body_lines(response)
+        assert "Raw Body: cafebabe" in descriptor.human_body_lines(response)
 
     def test_cli_uses_descriptor_metadata_for_oem_encode_and_decode(self):
         encoded = _run_cli(
@@ -1396,21 +1255,21 @@ class PayloadDescriptorTests(unittest.TestCase):
             "deadbeef",
         )
 
-        self.assertEqual(encoded.returncode, 0, encoded.stderr)
-        self.assertEqual(encoded.stdout.strip(), "0001002a50220008000000000000000000112233deadbeeffffdefcb")
+        assert encoded.returncode == 0, encoded.stderr
+        assert encoded.stdout.strip() == "0001002a50220008000000000000000000112233deadbeeffffdefcb"
 
         decoded_json = _run_cli("decode", "--hex", encoded.stdout.strip(), "--json")
-        self.assertEqual(decoded_json.returncode, 0, decoded_json.stderr)
-        self.assertIn('"kind": "control_command"', decoded_json.stdout)
-        self.assertIn('"name": "OEM"', decoded_json.stdout)
-        self.assertIn('"body_kind": "oem_envelope"', decoded_json.stdout)
-        self.assertIn('"raw_body_hex": "deadbeef"', decoded_json.stdout)
+        assert decoded_json.returncode == 0, decoded_json.stderr
+        assert '"kind": "control_command"' in decoded_json.stdout
+        assert '"name": "OEM"' in decoded_json.stdout
+        assert '"body_kind": "oem_envelope"' in decoded_json.stdout
+        assert '"raw_body_hex": "deadbeef"' in decoded_json.stdout
 
         decoded_human = _run_cli("decode", "--hex", encoded.stdout.strip())
-        self.assertEqual(decoded_human.returncode, 0, decoded_human.stderr)
-        self.assertIn("Control Command: OEM", decoded_human.stdout)
-        self.assertIn("IANA Enterprise Number: 1122867 (0x112233)", decoded_human.stdout)
-        self.assertIn("Raw Body: deadbeef", decoded_human.stdout)
+        assert decoded_human.returncode == 0, decoded_human.stderr
+        assert "Control Command: OEM" in decoded_human.stdout
+        assert "IANA Enterprise Number: 1122867 (0x112233)" in decoded_human.stdout
+        assert "Raw Body: deadbeef" in decoded_human.stdout
 
 def _get_version_id_response():
     return GetVersionIdResponse(
@@ -1441,7 +1300,3 @@ def _run_cli(*args):
         stderr=subprocess.PIPE,
         text=True,
     )
-
-
-if __name__ == "__main__":
-    unittest.main()

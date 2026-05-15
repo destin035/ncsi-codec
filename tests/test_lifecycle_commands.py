@@ -1,4 +1,3 @@
-import unittest
 
 from ncsi_codec import ChannelId, InstanceId, PackageId, decode_payload, encode_payload
 from ncsi_codec.models import (
@@ -16,9 +15,10 @@ from ncsi_codec.models import (
     SelectPackageCommand,
     SelectPackageResponse,
 )
+import pytest
 
 
-class LifecycleCommandsTests(unittest.TestCase):
+class LifecycleCommandsTests:
     def test_clear_initial_state_command_encodes_and_decodes_through_public_api(self):
         command = ClearInitialStateCommand(
             package_id=PackageId(1),
@@ -28,8 +28,8 @@ class LifecycleCommandsTests(unittest.TestCase):
 
         encoded = encode_payload(command)
 
-        self.assertEqual(encoded.hex(), "0001002a002200000000000000000000ffffffb3")
-        self.assertEqual(decode_payload(encoded).payload, command)
+        assert encoded.hex() == "0001002a002200000000000000000000ffffffb3"
+        assert decode_payload(encoded).payload == command
 
     def test_clear_initial_state_response_encodes_and_decodes_response_result(self):
         response = ClearInitialStateResponse(
@@ -41,8 +41,8 @@ class LifecycleCommandsTests(unittest.TestCase):
 
         encoded = encode_payload(response)
 
-        self.assertEqual(encoded.hex(), "0001002a80220004000000000000000000000000ffff7faf")
-        self.assertEqual(decode_payload(encoded).payload, response)
+        assert encoded.hex() == "0001002a80220004000000000000000000000000ffff7faf"
+        assert decode_payload(encoded).payload == response
 
     def test_select_package_command_encodes_hardware_arbitration_byte(self):
         command = SelectPackageCommand(
@@ -54,8 +54,8 @@ class LifecycleCommandsTests(unittest.TestCase):
 
         encoded = encode_payload(command)
 
-        self.assertEqual(encoded.hex(), "0001002a01220004000000000000000000000001fffffeae")
-        self.assertEqual(decode_payload(encoded).payload, command)
+        assert encoded.hex() == "0001002a01220004000000000000000000000001fffffeae"
+        assert decode_payload(encoded).payload == command
 
     def test_select_package_response_encodes_and_decodes_response_result(self):
         response = SelectPackageResponse(
@@ -67,8 +67,8 @@ class LifecycleCommandsTests(unittest.TestCase):
 
         encoded = encode_payload(response)
 
-        self.assertEqual(encoded.hex(), "0001002a81220004000000000000000000000000ffff7eaf")
-        self.assertEqual(decode_payload(encoded).payload, response)
+        assert encoded.hex() == "0001002a81220004000000000000000000000000ffff7eaf"
+        assert decode_payload(encoded).payload == response
 
     def test_deselect_package_command_encodes_and_decodes_through_public_api(self):
         command = DeselectPackageCommand(
@@ -79,8 +79,8 @@ class LifecycleCommandsTests(unittest.TestCase):
 
         encoded = encode_payload(command)
 
-        self.assertEqual(encoded.hex(), "0001002a022200000000000000000000fffffdb3")
-        self.assertEqual(decode_payload(encoded).payload, command)
+        assert encoded.hex() == "0001002a022200000000000000000000fffffdb3"
+        assert decode_payload(encoded).payload == command
 
     def test_deselect_package_response_encodes_and_decodes_response_result(self):
         response = DeselectPackageResponse(
@@ -92,8 +92,8 @@ class LifecycleCommandsTests(unittest.TestCase):
 
         encoded = encode_payload(response)
 
-        self.assertEqual(encoded.hex(), "0001002a82220004000000000000000000000000ffff7daf")
-        self.assertEqual(decode_payload(encoded).payload, response)
+        assert encoded.hex() == "0001002a82220004000000000000000000000000ffff7daf"
+        assert decode_payload(encoded).payload == response
 
     def test_enable_channel_command_encodes_and_decodes_through_public_api(self):
         command = EnableChannelCommand(
@@ -104,8 +104,8 @@ class LifecycleCommandsTests(unittest.TestCase):
 
         encoded = encode_payload(command)
 
-        self.assertEqual(encoded.hex(), "0001002a032200000000000000000000fffffcb3")
-        self.assertEqual(decode_payload(encoded).payload, command)
+        assert encoded.hex() == "0001002a032200000000000000000000fffffcb3"
+        assert decode_payload(encoded).payload == command
 
     def test_enable_channel_response_encodes_and_decodes_response_result(self):
         response = EnableChannelResponse(
@@ -117,8 +117,8 @@ class LifecycleCommandsTests(unittest.TestCase):
 
         encoded = encode_payload(response)
 
-        self.assertEqual(encoded.hex(), "0001002a83220004000000000000000000000000ffff7caf")
-        self.assertEqual(decode_payload(encoded).payload, response)
+        assert encoded.hex() == "0001002a83220004000000000000000000000000ffff7caf"
+        assert decode_payload(encoded).payload == response
 
     def test_disable_channel_command_encodes_allow_link_down_byte(self):
         command = DisableChannelCommand(
@@ -130,8 +130,8 @@ class LifecycleCommandsTests(unittest.TestCase):
 
         encoded = encode_payload(command)
 
-        self.assertEqual(encoded.hex(), "0001002a04220004000000000000000000000001fffffbae")
-        self.assertEqual(decode_payload(encoded).payload, command)
+        assert encoded.hex() == "0001002a04220004000000000000000000000001fffffbae"
+        assert decode_payload(encoded).payload == command
 
     def test_disable_channel_response_encodes_and_decodes_response_result(self):
         response = DisableChannelResponse(
@@ -143,8 +143,8 @@ class LifecycleCommandsTests(unittest.TestCase):
 
         encoded = encode_payload(response)
 
-        self.assertEqual(encoded.hex(), "0001002a84220004000000000000000000000000ffff7baf")
-        self.assertEqual(decode_payload(encoded).payload, response)
+        assert encoded.hex() == "0001002a84220004000000000000000000000000ffff7baf"
+        assert decode_payload(encoded).payload == response
 
     def test_reset_channel_command_encodes_reserved_body(self):
         command = ResetChannelCommand(
@@ -155,8 +155,8 @@ class LifecycleCommandsTests(unittest.TestCase):
 
         encoded = encode_payload(command)
 
-        self.assertEqual(encoded.hex(), "0001002a05220004000000000000000000000000fffffaaf")
-        self.assertEqual(decode_payload(encoded).payload, command)
+        assert encoded.hex() == "0001002a05220004000000000000000000000000fffffaaf"
+        assert decode_payload(encoded).payload == command
 
     def test_reset_channel_response_encodes_and_decodes_response_result(self):
         response = ResetChannelResponse(
@@ -168,23 +168,23 @@ class LifecycleCommandsTests(unittest.TestCase):
 
         encoded = encode_payload(response)
 
-        self.assertEqual(encoded.hex(), "0001002a85220004000000000000000000000000ffff7aaf")
-        self.assertEqual(decode_payload(encoded).payload, response)
+        assert encoded.hex() == "0001002a85220004000000000000000000000000ffff7aaf"
+        assert decode_payload(encoded).payload == response
 
     def test_lifecycle_models_reject_invalid_identifiers(self):
-        with self.assertRaises(ValueError):
+        with pytest.raises(ValueError):
             EnableChannelCommand(
                 package_id=PackageId(8),
                 channel_id=ChannelId(2),
                 instance_id=InstanceId(42),
             )
-        with self.assertRaises(ValueError):
+        with pytest.raises(ValueError):
             EnableChannelCommand(
                 package_id=PackageId(1),
                 channel_id=ChannelId(32),
                 instance_id=InstanceId(42),
             )
-        with self.assertRaises(ValueError):
+        with pytest.raises(ValueError):
             EnableChannelCommand(
                 package_id=PackageId(1),
                 channel_id=ChannelId(2),
@@ -196,10 +196,6 @@ class LifecycleCommandsTests(unittest.TestCase):
             bytes.fromhex("0001002a84220004000000000000000000010002ffff7bac")
         )
 
-        self.assertIsInstance(decoded.payload, DisableChannelResponse)
-        self.assertEqual(decoded.payload.response_result, ResponseResult(code=1, reason=2))
-        self.assertTrue(decoded.wire_checksum.valid)
-
-
-if __name__ == "__main__":
-    unittest.main()
+        assert isinstance(decoded.payload, DisableChannelResponse)
+        assert decoded.payload.response_result == ResponseResult(code=1, reason=2)
+        assert decoded.wire_checksum.valid

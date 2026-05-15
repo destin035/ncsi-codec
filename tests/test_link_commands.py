@@ -1,4 +1,3 @@
-import unittest
 
 from ncsi_codec import ChannelId, InstanceId, PackageId, decode_payload, encode_payload
 from ncsi_codec.models import (
@@ -18,7 +17,7 @@ from ncsi_codec.models import (
 )
 
 
-class LinkCommandsTests(unittest.TestCase):
+class LinkCommandsTests:
     def test_set_link_command_preserves_raw_mode_values(self):
         command = SetLinkCommand(
             package_id=PackageId(1),
@@ -30,11 +29,9 @@ class LinkCommandsTests(unittest.TestCase):
 
         encoded = encode_payload(command)
 
-        self.assertEqual(
-            encoded.hex(),
-            "0001002a0922000800000000000000000000000100000002fffff6a8",
-        )
-        self.assertEqual(decode_payload(encoded).payload, command)
+        assert encoded.hex() == \
+            "0001002a0922000800000000000000000000000100000002fffff6a8"
+        assert decode_payload(encoded).payload == command
 
     def test_set_link_response_encodes_and_decodes_response_result(self):
         response = SetLinkResponse(
@@ -46,8 +43,8 @@ class LinkCommandsTests(unittest.TestCase):
 
         encoded = encode_payload(response)
 
-        self.assertEqual(encoded.hex(), "0001002a89220004000000000000000000000000ffff76af")
-        self.assertEqual(decode_payload(encoded).payload, response)
+        assert encoded.hex() == "0001002a89220004000000000000000000000000ffff76af"
+        assert decode_payload(encoded).payload == response
 
     def test_get_link_status_command_encodes_and_decodes_through_public_api(self):
         command = GetLinkStatusCommand(
@@ -58,8 +55,8 @@ class LinkCommandsTests(unittest.TestCase):
 
         encoded = encode_payload(command)
 
-        self.assertEqual(encoded.hex(), "0001002a0a2200000000000000000000fffff5b3")
-        self.assertEqual(decode_payload(encoded).payload, command)
+        assert encoded.hex() == "0001002a0a2200000000000000000000fffff5b3"
+        assert decode_payload(encoded).payload == command
 
     def test_get_link_status_response_preserves_known_and_unknown_status_bits(self):
         response = GetLinkStatusResponse(
@@ -74,15 +71,13 @@ class LinkCommandsTests(unittest.TestCase):
 
         encoded = encode_payload(response)
 
-        self.assertEqual(
-            encoded.hex(),
-            "0001002a8a2200100000000000000000"
-            "00000000800000014000000012345678fffe4cf6",
-        )
+        assert encoded.hex() == \
+            "0001002a8a2200100000000000000000" \
+            "00000000800000014000000012345678fffe4cf6"
         decoded = decode_payload(encoded)
-        self.assertEqual(decoded.payload, response)
-        self.assertEqual(decoded.payload.link_status.known_flags, ("link_up",))
-        self.assertEqual(decoded.payload.link_status.unknown_mask, 0x80000000)
+        assert decoded.payload == response
+        assert decoded.payload.link_status.known_flags == ("link_up",)
+        assert decoded.payload.link_status.unknown_mask == 0x80000000
 
     def test_network_tx_commands_encode_and_decode_through_public_api(self):
         examples = [
@@ -97,11 +92,10 @@ class LinkCommandsTests(unittest.TestCase):
         ]
 
         for command, expected_hex in examples:
-            with self.subTest(command=type(command).__name__):
-                encoded = encode_payload(command)
+            encoded = encode_payload(command)
 
-                self.assertEqual(encoded.hex(), expected_hex)
-                self.assertEqual(decode_payload(encoded).payload, command)
+            assert encoded.hex() == expected_hex
+            assert decode_payload(encoded).payload == command
 
     def test_network_tx_responses_encode_and_decode_response_result(self):
         examples = [
@@ -120,11 +114,10 @@ class LinkCommandsTests(unittest.TestCase):
         ]
 
         for response, expected_hex in examples:
-            with self.subTest(response=type(response).__name__):
-                encoded = encode_payload(response)
+            encoded = encode_payload(response)
 
-                self.assertEqual(encoded.hex(), expected_hex)
-                self.assertEqual(decode_payload(encoded).payload, response)
+            assert encoded.hex() == expected_hex
+            assert decode_payload(encoded).payload == response
 
     def test_aen_enable_command_preserves_mode_flags_and_unknown_bits(self):
         command = AenEnableCommand(
@@ -137,14 +130,12 @@ class LinkCommandsTests(unittest.TestCase):
 
         encoded = encode_payload(command)
 
-        self.assertEqual(
-            encoded.hex(),
-            "0001002a0822000800000000000000000000000580000007ffff779f",
-        )
+        assert encoded.hex() == \
+            "0001002a0822000800000000000000000000000580000007ffff779f"
         decoded = decode_payload(encoded)
-        self.assertEqual(decoded.payload, command)
-        self.assertEqual(decoded.payload.mode.known_flags, ("link_status_change", "configuration_required", "host_driver_status_change"))
-        self.assertEqual(decoded.payload.mode.unknown_mask, 0x80000000)
+        assert decoded.payload == command
+        assert decoded.payload.mode.known_flags == ("link_status_change", "configuration_required", "host_driver_status_change")
+        assert decoded.payload.mode.unknown_mask == 0x80000000
 
     def test_aen_enable_response_encodes_and_decodes_response_result(self):
         response = AenEnableResponse(
@@ -156,8 +147,8 @@ class LinkCommandsTests(unittest.TestCase):
 
         encoded = encode_payload(response)
 
-        self.assertEqual(encoded.hex(), "0001002a88220004000000000000000000000000ffff77af")
-        self.assertEqual(decode_payload(encoded).payload, response)
+        assert encoded.hex() == "0001002a88220004000000000000000000000000ffff77af"
+        assert decode_payload(encoded).payload == response
 
     def test_link_status_failed_response_decodes_as_protocol_data(self):
         decoded = decode_payload(
@@ -167,11 +158,7 @@ class LinkCommandsTests(unittest.TestCase):
             )
         )
 
-        self.assertIsInstance(decoded.payload, GetLinkStatusResponse)
-        self.assertEqual(decoded.payload.response_result, ResponseResult(code=1, reason=2))
-        self.assertEqual(decoded.payload.link_status.raw, 0)
-        self.assertTrue(decoded.wire_checksum.valid)
-
-
-if __name__ == "__main__":
-    unittest.main()
+        assert isinstance(decoded.payload, GetLinkStatusResponse)
+        assert decoded.payload.response_result == ResponseResult(code=1, reason=2)
+        assert decoded.payload.link_status.raw == 0
+        assert decoded.wire_checksum.valid

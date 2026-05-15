@@ -1,10 +1,9 @@
-import unittest
 
 from ncsi_codec import ChannelId, InstanceId, PackageId, decode_payload, encode_payload
 from ncsi_codec.models import GetVersionIdCommand, GetVersionIdResponse, ResponseResult
 
 
-class GetVersionIdTracerTests(unittest.TestCase):
+class GetVersionIdTracerTests:
     def test_get_version_id_command_encodes_and_decodes_through_public_api(self):
         command = GetVersionIdCommand(
             package_id=PackageId(1),
@@ -14,19 +13,17 @@ class GetVersionIdTracerTests(unittest.TestCase):
 
         encoded = encode_payload(command)
 
-        self.assertEqual(
-            encoded.hex(),
-            "0001002a152200000000000000000000ffffeab3",
-        )
+        assert encoded.hex() == \
+            "0001002a152200000000000000000000ffffeab3"
 
         decoded = decode_payload(encoded)
 
-        self.assertEqual(decoded.payload, command)
-        self.assertEqual(decoded.raw, encoded)
-        self.assertEqual(decoded.wire_checksum.value, 0xFFFFEAB3)
-        self.assertTrue(decoded.wire_checksum.valid)
-        self.assertEqual(decoded.diagnostics, ())
-        self.assertEqual(decoded.trailing_bytes, b"")
+        assert decoded.payload == command
+        assert decoded.raw == encoded
+        assert decoded.wire_checksum.value == 0xFFFFEAB3
+        assert decoded.wire_checksum.valid
+        assert decoded.diagnostics == ()
+        assert decoded.trailing_bytes == b""
 
     def test_get_version_id_response_encodes_and_decodes_through_public_api(self):
         response = GetVersionIdResponse(
@@ -50,20 +47,14 @@ class GetVersionIdTracerTests(unittest.TestCase):
 
         encoded = encode_payload(response)
 
-        self.assertEqual(
-            encoded.hex(),
-            "0001002a952200280000000000000000"
-            "00000000010203000000000066772d312e30000000000000"
-            "01020304123456789abcdef000000157fffcbcfc",
-        )
+        assert encoded.hex() == \
+            "0001002a952200280000000000000000" \
+            "00000000010203000000000066772d312e30000000000000" \
+            "01020304123456789abcdef000000157fffcbcfc"
 
         decoded = decode_payload(encoded)
 
-        self.assertEqual(decoded.payload, response)
-        self.assertEqual(decoded.raw, encoded)
-        self.assertEqual(decoded.wire_checksum.value, 0xFFFCBCFC)
-        self.assertTrue(decoded.wire_checksum.valid)
-
-
-if __name__ == "__main__":
-    unittest.main()
+        assert decoded.payload == response
+        assert decoded.raw == encoded
+        assert decoded.wire_checksum.value == 0xFFFCBCFC
+        assert decoded.wire_checksum.valid

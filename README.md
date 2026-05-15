@@ -16,6 +16,15 @@ The CLI can also run as a module entry point from a source checkout:
 python -m ncsi_codec encode get-version-id --package-id 1 --channel-id 2 --instance-id 42
 ```
 
+## Development
+
+Development Python and test dependencies are managed with uv:
+
+```sh
+uv sync
+uv run pytest
+```
+
 ## Python API
 
 Encode and decode an NC-SI Payload through the small top-level API:

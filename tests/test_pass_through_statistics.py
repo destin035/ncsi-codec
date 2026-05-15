@@ -1,4 +1,3 @@
-import unittest
 
 from ncsi_codec import ChannelId, InstanceId, PackageId, ValidationError, decode_payload, encode_payload
 from ncsi_codec.models import (
@@ -7,9 +6,10 @@ from ncsi_codec.models import (
     RawPayload,
     ResponseResult,
 )
+import pytest
 
 
-class PassThroughStatisticsTests(unittest.TestCase):
+class PassThroughStatisticsTests:
     def test_get_ncsi_pass_through_statistics_command_encodes_and_decodes(self):
         command = GetNcsiPassThroughStatisticsCommand(
             package_id=PackageId(1),
@@ -19,9 +19,9 @@ class PassThroughStatisticsTests(unittest.TestCase):
 
         encoded = encode_payload(command)
 
-        self.assertEqual(encoded.hex(), "0001002a1a2200000000000000000000ffffe5b3")
-        self.assertEqual(decode_payload(encoded).payload, command)
-        self.assertEqual(decode_payload(encoded, strict=False).payload, command)
+        assert encoded.hex() == "0001002a1a2200000000000000000000ffffe5b3"
+        assert decode_payload(encoded).payload == command
+        assert decode_payload(encoded, strict=False).payload == command
 
     def test_get_ncsi_pass_through_statistics_response_encodes_and_decodes_counters(self):
         response = GetNcsiPassThroughStatisticsResponse(
@@ -42,14 +42,12 @@ class PassThroughStatisticsTests(unittest.TestCase):
 
         encoded = encode_payload(response)
 
-        self.assertEqual(
-            encoded.hex(),
-            "0001002a9a2200280000000000000000"
-            "0000000000000001000000020000000300000004"
-            "0000000500000006000000070000000800000009ffff655e",
-        )
-        self.assertEqual(decode_payload(encoded).payload, response)
-        self.assertEqual(decode_payload(encoded, strict=False).payload, response)
+        assert encoded.hex() == \
+            "0001002a9a2200280000000000000000" \
+            "0000000000000001000000020000000300000004" \
+            "0000000500000006000000070000000800000009ffff655e"
+        assert decode_payload(encoded).payload == response
+        assert decode_payload(encoded, strict=False).payload == response
 
     def test_pass_through_statistics_failed_response_decodes_as_protocol_data(self):
         decoded = decode_payload(
@@ -60,9 +58,9 @@ class PassThroughStatisticsTests(unittest.TestCase):
             )
         )
 
-        self.assertIsInstance(decoded.payload, GetNcsiPassThroughStatisticsResponse)
-        self.assertEqual(decoded.payload.response_result, ResponseResult(code=1, reason=2))
-        self.assertTrue(decoded.wire_checksum.valid)
+        assert isinstance(decoded.payload, GetNcsiPassThroughStatisticsResponse)
+        assert decoded.payload.response_result == ResponseResult(code=1, reason=2)
+        assert decoded.wire_checksum.valid
 
     def test_strict_decode_rejects_invalid_pass_through_statistics_response_length(self):
         malformed = encode_payload(
@@ -77,9 +75,5 @@ class PassThroughStatisticsTests(unittest.TestCase):
             )
         )
 
-        with self.assertRaises(ValidationError):
+        with pytest.raises(ValidationError):
             decode_payload(malformed)
-
-
-if __name__ == "__main__":
-    unittest.main()
